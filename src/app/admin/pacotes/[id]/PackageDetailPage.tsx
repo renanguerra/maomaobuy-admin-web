@@ -148,6 +148,8 @@ const OVERRIDE_TARGETS = [
 ];
 const BEFORE_PAYMENT = ['AWAITING_FREIGHT_QUOTE', 'AWAITING_FREIGHT_PAYMENT'];
 const BEFORE_DISPATCH = [...BEFORE_PAYMENT, 'READY_FOR_DISPATCH'];
+/** Onde o documento do envio de lojista ainda troca (o backend confere o pré-aviso). */
+const RECIPIENT_DOCUMENT_STATUSES = ['DRAFT', 'AWAITING_APPROVAL', ...BEFORE_DISPATCH];
 
 function overrideTargets(pkg: AdminPackage): string[] {
     return OVERRIDE_TARGETS.filter(
@@ -279,6 +281,25 @@ export function PackageDetailPage() {
         setDialog(null);
         notify({ tone: 'success', title: message });
         void refreshPendingCounts();
+    }
+
+    const [switchingDocument, setSwitchingDocument] = useState(false);
+
+    /** Lojista: CPF do endereço ou CNPJ da conta, até o pré-aviso na transportadora. */
+    async function switchRecipientDocument(document: 'CPF' | 'CNPJ') {
+        setSwitchingDocument(true);
+        try {
+            const updated = await api<AdminPackage>(`/packages/${params.id}/recipient-document`, {
+                method: 'PUT',
+                body: JSON.stringify({ document }),
+            });
+            setPkg(updated);
+            notify({ tone: 'success', title: t('packages.detail.feedback.recipientDocument') });
+        } catch (err) {
+            reportError(err);
+        } finally {
+            setSwitchingDocument(false);
+        }
     }
 
     function reportError(err: unknown) {
@@ -1316,6 +1337,25 @@ export function PackageDetailPage() {
                                 ),
                             )}
                         </address>
+                        {/* Só pacote de lojista (tem declaração) escolhe o documento. */}
+                        {pkg.declaration && !pkg.shippedAt && RECIPIENT_DOCUMENT_STATUSES.includes(pkg.status) && (
+                            <Button
+                                className="mt-3"
+                                loading={switchingDocument}
+                                onClick={() =>
+                                    void switchRecipientDocument(
+                                        pkg.destination.recipientTaxIdType === 'CNPJ' ? 'CPF' : 'CNPJ',
+                                    )
+                                }
+                                size="small"
+                                type="button"
+                                variant="secondary"
+                            >
+                                {pkg.destination.recipientTaxIdType === 'CNPJ'
+                                    ? t('packages.detail.fields.switchToCpf')
+                                    : t('packages.detail.fields.switchToCnpj')}
+                            </Button>
+                        )}
                     </SectionCard>
 
                     <CustomerCard

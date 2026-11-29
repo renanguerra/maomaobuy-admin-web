@@ -792,8 +792,10 @@ export interface AddressSnapshot {
     /** CPF em dígitos ou, no pacote de lojista, o CNPJ; nulo nos pacotes montados antes do campo existir. */
     recipientTaxId?: string | null;
     recipientTaxIdType?: 'CPF' | 'CNPJ';
-    /** Razão social, só no pacote de lojista. */
+    /** Razão social, no pacote de lojista que sai no CNPJ; nulo quando sai no CPF. */
     recipientCompanyName?: string | null;
+    /** CPF do endereço guardado no pacote de lojista, para trocar o documento. */
+    addressTaxId?: string | null;
     countryCode: string;
     postalCode: string;
     administrativeArea: string;
