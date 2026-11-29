@@ -98,16 +98,17 @@ export function useDispatchFields(enabled: boolean) {
     /**
      * Linha de frete consultada para chegar no custo. Obrigatória: é o que
      * ensina o preço das linhas sob consulta. "Outra" quando nenhuma
-     * cadastrada serviu. `channelCode` vem da cotação pela API da Westlink.
+     * cadastrada serviu. `channelCode` vem da cotação pela API (Westlink ou LTSD).
      */
     function quoteLineField(pkg: AdminPackage, channelCode?: string): ActionDialogField {
         const country = pkg.destination?.countryCode || 'BR';
         const lines = (options?.quoteLines ?? []).filter(
             (line) => line.destinationCountry === country && (line.isActive || line.id === pkg.freightRateLineId),
         );
-        // Código da Westlink só vale para a linha da Westlink: outra linha pode ter o mesmo código.
+        // Código da cotação pela API só vale para linha com API (Westlink ou LTSD):
+        // uma linha manual pode ter o mesmo código.
         const fromApi = channelCode
-            ? lines.find((line) => line.integration === 'WESTLINK' && line.code === channelCode)?.id
+            ? lines.find((line) => line.integration !== null && line.code === channelCode)?.id
             : undefined;
         return {
             name: 'freightRateLineId',

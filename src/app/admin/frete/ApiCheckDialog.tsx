@@ -21,7 +21,7 @@ function defaultWeights(maxGrams: number): string {
 }
 
 /**
- * Confere a linha com a API da Westlink e, se o operador quiser, troca a
+ * Confere a linha com a API da transportadora (Westlink ou LTSD) e, se o operador quiser, troca a
  * tabela pelos valores cobrados (faixas de peso). A consulta fica gravada na
  * linha para comparar depois.
  */
@@ -102,11 +102,14 @@ export function ApiCheckDialog({
     return (
         <Modal
             closeLabel={t('common.actions.cancel')}
-            description={t('shippingTable.api.hint')}
+            description={line.integration === 'LTSD' ? t('shippingTable.api.hintLtsd') : t('shippingTable.api.hint')}
             onClose={onClose}
             open
             size="large"
-            title={t('shippingTable.api.title', { code: line.code })}
+            title={t('shippingTable.api.title', {
+                code: line.code,
+                carrier: line.integration === 'LTSD' ? 'LTSD' : 'Westlink',
+            })}
             footer={
                 <div className="flex w-full flex-wrap justify-end gap-2">
                     <Button onClick={onClose} type="button" variant="secondary">
@@ -126,7 +129,11 @@ export function ApiCheckDialog({
             <div className="grid gap-4">
                 {!configured && (
                     <Alert tone="warning" title={t('carrier.page.notConfiguredTitle')}>
-                        <p>{t('shippingTable.api.notConfigured')}</p>
+                        <p>
+                            {t('shippingTable.api.notConfigured', {
+                                carrier: line.integration === 'LTSD' ? 'LTSD' : 'Westlink',
+                            })}
+                        </p>
                     </Alert>
                 )}
                 {error && (

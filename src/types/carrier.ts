@@ -1,7 +1,17 @@
 /**
- * Envio pela transportadora (Westlink, API ITS). Espelha
+ * Envio pela transportadora com API: Westlink (ITS) e LTSD. Espelha
  * `libs/types/src/shipping/carrier-shipment.response.ts` do backend.
  */
+
+/** Transportadora da linha/envio. */
+export type CarrierIntegration = 'WESTLINK' | 'LTSD';
+
+/** Nome de cada transportadora, para os textos do painel. */
+export const CARRIER_NAMES: Record<CarrierIntegration, string> = { WESTLINK: 'Westlink', LTSD: 'LTSD' };
+
+export function carrierName(provider: string): string {
+    return CARRIER_NAMES[provider as CarrierIntegration] ?? provider;
+}
 
 export type CarrierCargoType = 'GENERAL' | 'BATTERY_INTERNAL' | 'BATTERY_STANDALONE';
 
@@ -28,11 +38,22 @@ export interface CarrierChannel {
     requirements: string[];
     taxDisclaimer: string | null;
     enabledForAccount: boolean | null;
+    integration: CarrierIntegration;
+}
+
+export interface CarrierProviderStatus {
+    integration: CarrierIntegration;
+    name: string;
+    configured: boolean;
+    /** Saldo pré-pago (LTSD), na moeda da conta. */
+    balance: { amount: number; currency: string } | null;
+    accountError: string | null;
 }
 
 export interface CarrierChannels {
     provider: string;
     configured: boolean;
+    providers: CarrierProviderStatus[];
     channels: CarrierChannel[];
     otherAccountChannels: { code: string; name: string }[];
     accountError: string | null;
@@ -45,6 +66,7 @@ export interface CarrierFee {
 }
 
 export interface CarrierQuoteLine {
+    integration: CarrierIntegration;
     channelCode: string;
     channelName: string;
     preferred: boolean;
@@ -110,6 +132,10 @@ export interface CarrierDraftItem {
     unitNetWeightGrams: number;
     unitDeclaredUsdCents: number;
     unitPaidAmountMinor: string;
+    /** Valor declarado por unidade em centavos de real (LTSD); `null` sem cotação. */
+    unitDeclaredBrlCents: number | null;
+    /** Link da venda (página do produto) — a LTSD pede. */
+    saleUrl: string;
 }
 
 export interface CarrierDraft {
@@ -127,6 +153,7 @@ export interface CarrierDraft {
     };
     consignee: CarrierConsignee;
     usdToCnyRate: number;
+    cnyToBrlRate: string | null;
     items: CarrierDraftItem[];
 }
 
@@ -176,17 +203,31 @@ export interface CarrierShipment {
         fetchedAt: string;
     } | null;
     declared: {
+        /** `USD` (Westlink) ou `BRL` (LTSD). */
         currency: string;
         totalUsdCents: number;
+        totalBrlCents: number | null;
         items: {
             englishName: string;
             chineseName: string;
             quantity: number;
             unitDeclaredUsdCents: number;
+            unitDeclaredBrlCents: number | null;
             hsCode: string | null;
         }[];
         parcel: CarrierParcel | null;
     };
+    /** Só LTSD: pedido lá e o que ela calculou (em reais). */
+    ltsd: {
+        orderId: string;
+        importTaxBrl: string | null;
+        icmsTaxBrl: string | null;
+        shippingFeeBrl: string | null;
+        totalAmountBrl: string | null;
+        trackingUrl: string | null;
+        packageStatusLabel: string | null;
+        exception: string | null;
+    } | null;
     createdAt: string;
     createdByAdminId: string;
     cancelledAt: string | null;
@@ -196,6 +237,11 @@ export interface CarrierRefresh {
     shipment: CarrierShipment;
     warnings: string[];
     packageStatus: string | null;
+}
+
+/** Centavos de real em R$ 12,50. */
+export function brl(cents: number) {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
 }
 
 /** Centavos de dólar em US$ 12,50. */

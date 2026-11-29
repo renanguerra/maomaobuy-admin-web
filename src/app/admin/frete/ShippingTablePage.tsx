@@ -373,21 +373,20 @@ export function ShippingTablePage() {
                                                                         >
                                                                             {t('shippingTable.learned.open')}
                                                                         </Button>
-                                                                        {canWrite &&
-                                                                            line.integration === 'WESTLINK' && (
-                                                                                <Button
-                                                                                    onClick={() =>
-                                                                                        setEditing({
-                                                                                            type: 'api',
-                                                                                            line,
-                                                                                        })
-                                                                                    }
-                                                                                    size="small"
-                                                                                    variant="ghost"
-                                                                                >
-                                                                                    {t('shippingTable.api.check')}
-                                                                                </Button>
-                                                                            )}
+                                                                        {canWrite && line.integration !== null && (
+                                                                            <Button
+                                                                                onClick={() =>
+                                                                                    setEditing({
+                                                                                        type: 'api',
+                                                                                        line,
+                                                                                    })
+                                                                                }
+                                                                                size="small"
+                                                                                variant="ghost"
+                                                                            >
+                                                                                {t('shippingTable.api.check')}
+                                                                            </Button>
+                                                                        )}
                                                                         {canWrite && (
                                                                             <Button
                                                                                 onClick={() =>
