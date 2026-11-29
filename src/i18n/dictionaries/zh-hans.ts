@@ -3835,6 +3835,7 @@ export const zhHans: Messages = {
             documentCnpj: 'CNPJ（公司名称）',
             documentHint: '在这里切换会同时更换证件号和收件人名称，与海关核对一致。',
             englishNameHint: '{{count}}/25 — Westlink 要求英文品名至少 25 个字符',
+            englishNameTooShort: '英文品名少于 {{count}} 个字符（Westlink 会拒绝）：{{names}}。',
             postalCode: '邮编',
             address: '地址（街道与门牌）',
             address2: '地址 2',

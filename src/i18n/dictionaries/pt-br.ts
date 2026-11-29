@@ -3954,6 +3954,7 @@ export const ptBR = {
             documentCnpj: 'CNPJ (razão social)',
             documentHint: 'Trocar aqui muda o documento e o nome juntos, como a alfândega confere.',
             englishNameHint: '{{count}}/25 — a Westlink pede pelo menos 25 caracteres',
+            englishNameTooShort: 'Nome em inglês com menos de {{count}} caracteres (a Westlink recusa): {{names}}.',
             postalCode: 'CEP',
             address: 'Endereço (rua e número)',
             address2: 'Complemento',

@@ -12,7 +12,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
-import { cny } from '@/types/api';
+import { cny, type AdminPackage } from '@/types/api';
 import {
     usd,
     type CarrierChannel,
@@ -25,6 +25,8 @@ import {
 import { CarrierChannelBadges, CarrierChannelDetails } from './CarrierChannelDetails';
 
 const FORM_ID = 'create-carrier-shipment-form';
+/** A Westlink recusa nome em inglês mais curto (30/11/2026). */
+const ENGLISH_NAME_MIN_LENGTH = 25;
 
 interface CreateCarrierShipmentDialogProps {
     packageId: string;
@@ -32,6 +34,8 @@ interface CreateCarrierShipmentDialogProps {
     initialChannelCode?: string;
     onClose: () => void;
     onCreated: (result: CarrierRefresh) => void;
+    /** Documento trocado no diálogo: a página do pacote mostra o novo. */
+    onPackageChanged?: (updated: AdminPackage) => void;
 }
 
 interface ItemForm {
@@ -54,6 +58,7 @@ export function CreateCarrierShipmentDialog({
     initialChannelCode,
     onClose,
     onCreated,
+    onPackageChanged,
 }: CreateCarrierShipmentDialogProps) {
     const { t } = useTranslation();
     const needsEnrollment = useTotpEnrollmentGate(true, true);
@@ -126,6 +131,20 @@ export function CreateCarrierShipmentDialog({
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!draft || !consignee) return;
+        // O minLength do navegador só confere campo editado: nome curto que veio
+        // do cadastro passaria, e a recusa da Westlink já gasta o TOTP.
+        const short = draft.items.filter(
+            (_, index) => items[index].englishName.trim().length < ENGLISH_NAME_MIN_LENGTH,
+        );
+        if (short.length > 0) {
+            setError(
+                t('carrier.create.englishNameTooShort', {
+                    count: ENGLISH_NAME_MIN_LENGTH,
+                    names: short.map((item) => item.productName).join(', '),
+                }),
+            );
+            return;
+        }
         const data = new FormData(event.currentTarget);
         setSubmitting(true);
         setError(undefined);
@@ -177,10 +196,11 @@ export function CreateCarrierShipmentDialog({
         setSwitchingDocument(true);
         setError(undefined);
         try {
-            await api(`/packages/${packageId}/recipient-document`, {
+            const updated = await api<AdminPackage>(`/packages/${packageId}/recipient-document`, {
                 method: 'PUT',
                 body: JSON.stringify({ document: next }),
             });
+            onPackageChanged?.(updated);
             const reloaded = await api<CarrierDraft>(`/packages/${packageId}/carrier-shipments/draft`);
             setDraft((current) => (current ? { ...current, recipientDocument: reloaded.recipientDocument } : reloaded));
             setConsignee((current) =>
@@ -416,10 +436,11 @@ function ConsigneeFields({
             />
             <Input
                 fieldClassName="sm:col-span-2"
-                inputMode="numeric"
+                // CNPJ novo pode ter letras nas 12 primeiras posições.
+                inputMode={isCnpj ? 'text' : 'numeric'}
                 label={isCnpj ? t('carrier.create.taxIdCnpj') : t('carrier.create.taxId')}
                 onChange={set('taxId')}
-                pattern={isCnpj ? '\\d{14}' : '\\d{11}'}
+                pattern={isCnpj ? '[0-9A-Z]{12}\\d{2}' : '\\d{11}'}
                 required
                 value={consignee.taxId ?? ''}
             />
@@ -510,7 +531,7 @@ function DeclarationItem({
                     label={t('carrier.create.englishName')}
                     maxLength={64}
                     // A Westlink recusa abaixo de 25 (30/11/2026) e o TOTP já foi gasto.
-                    minLength={25}
+                    minLength={ENGLISH_NAME_MIN_LENGTH}
                     onChange={set('englishName')}
                     placeholder="Trading cards"
                     required

@@ -413,6 +413,7 @@ export function CarrierShipmentSection({
                         setDialog(null);
                         announce(result, t('carrier.section.createdToast'));
                     }}
+                    onPackageChanged={onPackageChanged}
                     packageId={pkg.id}
                 />
             )}
