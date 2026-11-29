@@ -131,6 +131,8 @@ export interface CarrierDraft {
     };
     consignee: CarrierConsignee;
     usdToCnyRate: number;
+    /** Documento do envio; `switchable` só no pacote de lojista (troca nome e documento juntos). */
+    recipientDocument?: { current: 'CPF' | 'CNPJ'; switchable: boolean };
     items: CarrierDraftItem[];
 }
 
