@@ -106,8 +106,8 @@ function itemFormFrom(item: CarrierDraftItem, remembered: Record<string, Remembe
 
 function productRows(draft: CarrierDraft): InvoiceRow[] {
     return draft.items.map((item) => ({
-        key: item.orderItemId,
-        title: item.productName,
+        key: item.lineKey,
+        title: item.boxName ? `${item.productName} (${item.boxName})` : item.productName,
         quantity: item.quantity,
         source: item,
         locked: false,

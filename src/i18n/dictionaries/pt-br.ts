@@ -3946,6 +3946,7 @@ export const ptBR = {
             declarationHint:
                 'Nome em inglês e em chinês são obrigatórios na Westlink. Valor por unidade, em dólar: declare o valor real — subdeclarar gera multa da Receita e da Westlink.',
             quantity: '{{count}} un.',
+            fromBox: 'Dentro da {{name}}',
             paid: 'pago {{amount}} por unidade',
             englishName: 'Nome em inglês',
             chineseName: 'Nome em chinês',

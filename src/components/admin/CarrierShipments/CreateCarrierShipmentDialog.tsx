@@ -147,6 +147,7 @@ export function CreateCarrierShipmentDialog({
                     },
                     items: draft.items.map((item, index) => ({
                         orderItemId: item.orderItemId,
+                        productId: item.boxName ? item.productId : null,
                         quantity: item.quantity,
                         englishName: items[index].englishName.trim(),
                         chineseName: items[index].chineseName.trim(),
@@ -270,7 +271,7 @@ export function CreateCarrierShipmentDialog({
                             <DeclarationItem
                                 form={items[index]}
                                 item={item}
-                                key={item.orderItemId}
+                                key={item.lineKey}
                                 onChange={(next) =>
                                     setItems((current) =>
                                         current.map((entry, position) => (position === index ? next : entry)),
@@ -434,7 +435,14 @@ function DeclarationItem({
     return (
         <div className="grid gap-3 rounded-lg border border-line p-3 dark:border-night-line">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <strong className="text-sm text-ink dark:text-night-text">{item.productName}</strong>
+                <strong className="text-sm text-ink dark:text-night-text">
+                    {item.productName}
+                    {item.boxName && (
+                        <span className="ml-2 text-xs font-normal text-muted dark:text-night-muted">
+                            {t('carrier.create.fromBox', { name: item.boxName })}
+                        </span>
+                    )}
+                </strong>
                 <span className="text-xs text-muted dark:text-night-muted">
                     {t('carrier.create.quantity', { count: item.quantity })} ·{' '}
                     {t('carrier.create.paid', { amount: cny(item.unitPaidAmountMinor) })}
