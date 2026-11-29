@@ -12,7 +12,8 @@ import { Select } from '@/components/ui/Select';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api } from '@/services/api';
 import { cny } from '@/types/api';
-import { OTHER_RATE_LINE, type ShippingSimulation } from '@/types/shipping-table';
+import { lineSummary } from '@/services/admin/shipping-modalities';
+import type { DispatchLine, ShippingSimulation } from '@/types/shipping-table';
 
 const FORM_ID = 'freight-quote-form';
 const SIDES = ['lengthMillimeters', 'widthMillimeters', 'heightMillimeters'] as const;
@@ -35,6 +36,8 @@ interface FreightQuoteDialogProps {
     };
     /** O campo de linha do `useDispatchFields`: opções e linha sugerida. */
     lineField: ActionDialogField;
+    /** Linhas carregadas, para dizer o que a escolhida define. */
+    lines?: readonly DispatchLine[];
     onCancel: () => void;
     onConfirm: (values: FreightQuoteValues) => Promise<void>;
 }
@@ -69,6 +72,7 @@ function FreightQuoteForm({
     destinationCountry,
     defaults,
     lineField,
+    lines,
     onCancel,
     onConfirm,
 }: FreightQuoteDialogProps) {
@@ -95,7 +99,7 @@ function FreightQuoteForm({
     const [error, setError] = useState<string>();
 
     const parcelReady = Number(weight) > 0 && SIDES.every((side) => Number(sides[side]) > 0);
-    const lineReady = lineId !== '' && lineId !== OTHER_RATE_LINE;
+    const lineReady = lineId !== '';
     const requestKey = [weight, sides.lengthMillimeters, sides.widthMillimeters, sides.heightMillimeters, lineId].join(
         '|',
     );
@@ -253,7 +257,12 @@ function FreightQuoteForm({
                 ))}
                 <Select
                     fieldClassName="sm:col-span-2"
-                    hint={lineField.hint}
+                    hint={(() => {
+                        const chosen = lines?.find((line) => line.id === lineId);
+                        return chosen
+                            ? lineSummary(chosen, (carrier) => t('shippingTable.lines.deliveredBy', { carrier }))
+                            : lineField.hint;
+                    })()}
                     label={lineField.label}
                     name="freightRateLineId"
                     onChange={(event) => {

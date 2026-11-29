@@ -9,7 +9,18 @@ import { useTranslation } from '@/i18n/LanguageProvider';
 const COPIED_MS = 2000;
 
 /** Copia um texto pronto e confirma no próprio botão. */
-export function CopyButton({ text, label, disabled }: { text: string; label: string; disabled?: boolean }) {
+export function CopyButton({
+    text,
+    label,
+    disabled,
+    iconOnly = false,
+}: {
+    text: string;
+    label: string;
+    disabled?: boolean;
+    /** Só o ícone (ao lado de um código): o rótulo vira dica e nome acessível. */
+    iconOnly?: boolean;
+}) {
     const { t } = useTranslation();
     const { notify } = useToast();
     const [copied, setCopied] = useState(false);
@@ -31,6 +42,23 @@ export function CopyButton({ text, label, disabled }: { text: string; label: str
     }
 
     const Icon = copied ? Check : Copy;
+
+    if (iconOnly)
+        return (
+            <Button
+                aria-label={copied ? t('common.actions.copied') : label}
+                className="-my-1"
+                disabled={disabled}
+                iconOnly
+                onClick={() => void copy()}
+                size="small"
+                title={copied ? t('common.actions.copied') : label}
+                type="button"
+                variant="ghost"
+            >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+            </Button>
+        );
 
     return (
         <Button

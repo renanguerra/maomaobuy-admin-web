@@ -126,8 +126,10 @@ export const ptBR = {
         unpacked: 'Sem pacote',
     },
     freightTabs: {
+        simulate: 'Simular',
+        performance: 'Desempenho',
         label: 'Assuntos de frete',
-        shippingTable: 'Tabela de frete',
+        shippingTable: 'Modalidades e linhas',
         shippingBoxes: 'Embalagens',
         carriers: 'Transportadoras',
     },
@@ -828,7 +830,8 @@ export const ptBR = {
                 until: 'Termina em',
                 priceNote: 'O desconto e o custo são calculados pelos produtos da box.',
                 weightHint: 'Peso da box pronta, em gramas. O frete usa esse valor.',
-                invoiceNote: 'Declaração e invoice da box saem pelos produtos de dentro, com os dados aduaneiros de cada um.',
+                invoiceNote:
+                    'Declaração e invoice da box saem pelos produtos de dentro, com os dados aduaneiros de cada um.',
             },
             backLink: 'Voltar para produtos',
             title: 'Novo produto',
@@ -1743,6 +1746,8 @@ export const ptBR = {
                     confirmLabel: 'Cancelar pacote',
                 },
                 shipment: {
+                    rateLineEmpty: 'Nenhuma linha ativa e completa para este destino. Cadastre ou complete em Frete.',
+                    rateLineInactive: '{{label}} (inativa)',
                     title: 'Definir frete do pacote',
                     description:
                         'Peso, dimensões e o custo da transportadora. A margem da MaoMaoBuy é aplicada pelo sistema — não some nada aqui.',
@@ -1758,7 +1763,7 @@ export const ptBR = {
                     amountHint: 'Valor de tabela, sem margem. O cliente paga este custo mais a margem configurada.',
                     rateLine: 'Linha consultada',
                     rateLineHint:
-                        'A linha de frete usada para chegar neste custo. Alimenta a estimativa das linhas sob consulta.',
+                        'A linha define modalidade, transportadora e quem entrega. Também alimenta a estimativa das linhas sob consulta.',
                     rateLineError: 'Não foi possível carregar as linhas. Feche e abra de novo.',
                     rateLinePlaceholder: 'Escolha a linha',
                     rateLineOnRequest: 'sob consulta',
@@ -1794,7 +1799,8 @@ export const ptBR = {
                     notifyNo: 'Não enviar e-mail',
                     notifyYes: 'Enviar um e-mail sobre o novo status',
                     notifyHint: 'As etapas puladas nunca geram e-mail. "Pronto para despacho" não tem e-mail.',
-                    carrierHint: 'Opcional. Usado se o pacote ainda não tinha despacho registrado.',
+                    carrierHint:
+                        'Opcional. Usado se o pacote ainda não tinha despacho registrado: a linha define modalidade e transportadora.',
                 },
                 shippingFailure: {
                     title: 'Problema no envio',
@@ -1818,12 +1824,21 @@ export const ptBR = {
                 correctDispatch: {
                     title: 'Corrigir rastreio',
                     description:
-                        'Ajusta transportadora, modalidade e código de um pacote já a caminho. Não muda o status — o cliente passa a ver o código novo.',
+                        'Ajusta a linha e o código de rastreio de um pacote já a caminho. Não muda o status: o cliente passa a ver o código novo.',
                     confirmLabel: 'Salvar correção',
                 },
                 dispatch: {
+                    line: 'Linha do envio',
+                    lineHint: 'A linha define modalidade, transportadora e quem entrega.',
+                    realCost: 'Custo real nesta linha',
+                    realCostHint:
+                        'A linha mudou. Cotado: {{quoted}}. O cliente não paga diferença; o custo entra no lucro e no preço aprendido.',
+                    sendTo: 'Enviar do armazém para {{carrier}}',
+                    noAddress:
+                        'Esta transportadora não tem endereço de recebimento. Cadastre em Frete › Transportadoras.',
                     title: 'Despachar pacote',
-                    description: 'Informe a transportadora e o código de rastreio para notificar o cliente.',
+                    description:
+                        'Confira a linha, mande o pacote para o endereço da transportadora e informe o código de rastreio. O cliente é avisado.',
                     confirmLabel: 'Despachar',
                     carrier: 'Transportadora',
                     carrierPlaceholder: 'Ex.: China Post',
@@ -3233,6 +3248,20 @@ export const ptBR = {
             sizeMegabytes: '{{size}} MB',
         },
         form: {
+            carrierReadOnly: 'Só armazém, financeiro e SUPERADMIN mudam a API e o endereço de recebimento.',
+            carrier: 'Transportadora',
+            carrierHint:
+                'Fornecedor de frete é transportadora: as linhas de frete dele ficam em Frete, e o pacote mostra para onde mandar.',
+            integration: 'API',
+            noIntegration: 'Sem API (cotação e despacho manuais)',
+            integrationHint: 'Com API, o painel cria o envio e acompanha o rastreio na transportadora.',
+            addressRecipient: 'Destinatário (armazém dela)',
+            addressPhone: 'Telefone',
+            addressText: 'Endereço de recebimento',
+            addressHint: 'Para onde o nosso armazém manda os pacotes. Escreva como vai na etiqueta, em chinês.',
+            addressNotes: 'Observação',
+            addressNotesPlaceholder: 'Horário, código da conta na caixa, contato do armazém…',
+            addressIncomplete: 'Preencha destinatário, telefone e endereço, ou deixe os três vazios.',
             createTitle: 'Novo fornecedor',
             editTitle: 'Editar fornecedor',
             createdToast: 'Fornecedor cadastrado.',
@@ -3535,6 +3564,10 @@ export const ptBR = {
         },
     },
     shippingTable: {
+        simulatePage: {
+            description:
+                'Cota um volume em todas as linhas da tabela e mostra o que cada modalidade daria no site. Com a Westlink configurada, a cotação da própria API aparece embaixo.',
+        },
         tabs: {
             label: 'Partes da tabela de frete',
             table: 'Modalidades e linhas',
@@ -3542,9 +3575,12 @@ export const ptBR = {
             performance: 'Desempenho',
         },
         page: {
+            noCarriersTitle: 'Nenhuma transportadora cadastrada',
+            noCarriers:
+                'Toda linha pertence a uma transportadora. Cadastre a primeira em Transportadoras antes de criar linhas.',
             title: 'Tabela de frete',
             description:
-                'Modalidades com o nosso nome (o que o cliente vê) e as linhas de cada fornecedor por trás delas. A estimativa do site usa, em cada modalidade ativa, a linha ativa mais barata que aceita o volume, com a margem de frete ({{markup}}).',
+                'Cada modalidade (o nome que o cliente vê) com as linhas das transportadoras por trás dela. Escolher a linha no pacote é escolher modalidade e transportadora. O site usa, em cada modalidade ativa, a linha ativa mais barata que aceita o volume, com a margem de frete ({{markup}}).',
             newModality: 'Nova modalidade',
             newLine: 'Nova linha',
             edit: 'Editar',
@@ -3553,6 +3589,7 @@ export const ptBR = {
             deleted: 'Excluído.',
         },
         modalities: {
+            addLine: 'Linha',
             title: 'Modalidades',
             hint: 'Só modalidade ativa e com linha ativa aparece no site (página /frete e carrinho).',
             empty: 'Nenhuma modalidade cadastrada. Crie a primeira (ex.: Econômico) e ligue linhas a ela.',
@@ -3577,6 +3614,16 @@ export const ptBR = {
             overall: 'Todos',
         },
         lines: {
+            incompleteTitle: 'Linhas a completar ({{count}})',
+            incompleteHint:
+                'Sem modalidade, transportadora ou quem entrega. Ficam inativas e fora da cotação e do despacho até serem completadas.',
+            toComplete: 'A completar',
+            complete: 'Completar',
+            noCarrier: 'Sem transportadora',
+            noDelivery: 'Quem entrega: não informado',
+            noModalityShort: 'sem modalidade',
+            deliveredBy: 'entrega {{carrier}}',
+            upTo: 'até {{weight}}',
             title: 'Linhas de fornecedor',
             hint: 'Linha sem modalidade é de uso interno: o armazém usa, o site não mostra.',
             empty: 'Nenhuma linha cadastrada.',
@@ -3606,9 +3653,16 @@ export const ptBR = {
             position: 'Ordem',
             active: 'Ativa no site',
             delete: 'Excluir modalidade',
-            deleteConfirm: 'Excluir a modalidade {{name}}? As linhas dela ficam como uso interno.',
+            deleteConfirm: 'Excluir a modalidade {{name}}? Só dá para excluir modalidade sem linhas.',
         },
         lineForm: {
+            carrier: 'Transportadora',
+            choose: 'Escolha…',
+            carrierApiHint: 'Com API ({{api}}): o código da linha é o canal na conta.',
+            modalityHint: 'O nome que o cliente vê no site.',
+            deliveryCarrier: 'Entrega no Brasil',
+            deliveryCarrierHint:
+                'Quem entrega e rastreia (Correios, Anjun…). Vai para o pacote e para o cliente no despacho.',
             createTitle: 'Nova linha de frete',
             editTitle: 'Editar linha {{code}}',
             sectionIdentity: 'Linha',
@@ -3770,6 +3824,27 @@ export const ptBR = {
             addFromAccount: 'Cadastrar',
         },
     },
+    carriers: {
+        description:
+            'Quem contratamos para levar o pacote, com a API e o endereço do armazém dela na China, para onde o nosso armazém manda os pacotes. As linhas de cada uma ficam em Modalidades e linhas.',
+        new: 'Transportadora',
+        edit: 'Editar',
+        empty: 'Nenhuma transportadora cadastrada.',
+        apiOn: 'API {{api}}',
+        apiNotConfigured: 'API {{api}} sem credenciais neste ambiente',
+        manual: 'Sem API',
+        lineCount: '{{active}} de {{total}} linhas ativas',
+        receivingAddress: 'Endereço de recebimento',
+        noAddress: 'Sem endereço de recebimento. Cadastre em Editar para o despacho mostrar para onde mandar.',
+        copy: 'Copiar',
+        addressCopied: 'Endereço copiado.',
+        copyFailed: 'O navegador não deixou copiar.',
+        lines: 'Linhas',
+        noLines: 'Nenhuma linha ainda.',
+        openLines: 'Ver em Modalidades e linhas',
+        account: 'Conta na transportadora',
+        accountOk: 'Conta conferida: todos os canais liberados já estão na tabela.',
+    },
     carrier: {
         page: {
             title: 'Transportadoras',
@@ -3863,6 +3938,32 @@ export const ptBR = {
                 'Este pacote ainda não tem fatura da Westlink. Ela chega depois da pesagem no armazém dela; use Atualizar no pacote.',
         },
         section: {
+            chargeableWeight: 'Peso cobrado',
+            codesBlock: 'Códigos',
+            freightBlock: 'Frete',
+            noCodes: 'Sem rastreio ainda.',
+            noLine: 'Linha ainda não escolhida',
+            openTracking: 'Abrir rastreio',
+            billedWeightPending: 'vem da transportadora',
+            received: 'Recebido · {{date}}',
+            costBilled: 'Custo faturado',
+            costNotBilled: 'Custo · sem fatura',
+            result: 'Resultado do frete',
+            importTaxInform: 'Informar',
+            importTaxEdit: 'Corrigir',
+            createOn: 'Criar envio na {{carrier}}',
+            declaredSummary: 'Itens: {{count}} · {{total}} · como foi para a alfândega',
+            stage: {
+                quoted: 'Cotado',
+                paid: 'Pago',
+                shipped: 'Enviado',
+                transit: 'Em trânsito',
+                delivered: 'Entregue',
+                pending: 'aguardando',
+                noEvent: 'sem evento ainda',
+                done: 'concluído',
+                deliveredIn: '{{date}} · {{days}} dias',
+            },
             provider: 'Westlink pela API',
             documents: 'Documentos',
             volumeBlock: 'Volume',
