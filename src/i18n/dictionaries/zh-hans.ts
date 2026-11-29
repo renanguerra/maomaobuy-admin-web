@@ -805,6 +805,7 @@ export const zhHans: Messages = {
                 until: '结束时间',
                 priceNote: '折扣和成本根据礼盒商品自动计算。',
                 weightHint: '礼盒成品重量（克），用于计算运费。',
+                invoiceNote: '礼盒的报关和发票按里面的商品逐项申报，使用各商品的报关资料。',
             },
             backLink: '返回商品列表',
             title: '新增商品',

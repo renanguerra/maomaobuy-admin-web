@@ -347,83 +347,88 @@ export function ProductFormFields({
                 )}
             </SectionCard>
 
-            <FoldableSection
-                description={t('products.new.invoice.description')}
-                hasData={[
-                    values.customsNameEn,
-                    values.customsNameZh,
-                    values.hsCode,
-                    values.customsBrand,
-                    values.customsMaterial,
-                    values.customsPurpose,
-                    values.customsElectricMagnetic,
-                ].some((value) => value.trim() !== '')}
-                title={t('products.new.invoice.title')}
-            >
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <Input
-                        label={t('products.new.invoice.nameEn')}
-                        maxLength={64}
-                        onChange={(event) => patch({ customsNameEn: event.target.value })}
-                        placeholder="Trading cards"
-                        value={values.customsNameEn}
-                    />
-                    <Input
-                        label={t('products.new.invoice.nameZh')}
-                        maxLength={100}
-                        onChange={(event) => patch({ customsNameZh: event.target.value })}
-                        placeholder="卡牌"
-                        value={values.customsNameZh}
-                    />
-                    <Input
-                        hint={t('products.new.invoice.hsCodeHint')}
-                        inputMode="numeric"
-                        label={t('products.new.invoice.hsCode')}
-                        maxLength={12}
-                        onChange={(event) => patch({ hsCode: event.target.value })}
-                        pattern="\d{4,12}"
-                        placeholder="9504400000"
-                        value={values.hsCode}
-                    />
-                    <Input
-                        label={t('products.new.invoice.brand')}
-                        maxLength={100}
-                        onChange={(event) => patch({ customsBrand: event.target.value })}
-                        placeholder="Pokemon"
-                        value={values.customsBrand}
-                    />
-                    <Input
-                        label={t('products.new.invoice.material')}
-                        maxLength={100}
-                        onChange={(event) => patch({ customsMaterial: event.target.value })}
-                        placeholder="Paper"
-                        value={values.customsMaterial}
-                    />
-                    <Input
-                        label={t('products.new.invoice.purpose')}
-                        maxLength={200}
-                        onChange={(event) => patch({ customsPurpose: event.target.value })}
-                        placeholder="Collectible card game"
-                        value={values.customsPurpose}
-                    />
-                    <Select
-                        label={t('products.new.invoice.electricMagnetic')}
-                        name="customsElectricMagnetic"
-                        onChange={(event) =>
-                            patch({
-                                customsElectricMagnetic: event.target
-                                    .value as ProductForm['values']['customsElectricMagnetic'],
-                            })
-                        }
-                        options={[
-                            { value: '', label: t('products.new.invoice.notInformed') },
-                            { value: 'NO', label: t('products.new.invoice.no') },
-                            { value: 'YES', label: t('products.new.invoice.yes') },
-                        ]}
-                        value={values.customsElectricMagnetic}
-                    />
-                </div>
-            </FoldableSection>
+            {/* A declaração da box sai pelos produtos de dentro (30/11/2026). */}
+            {isBox ? (
+                <p className="m-0 text-sm text-muted dark:text-night-muted">{t('products.new.box.invoiceNote')}</p>
+            ) : (
+                <FoldableSection
+                    description={t('products.new.invoice.description')}
+                    hasData={[
+                        values.customsNameEn,
+                        values.customsNameZh,
+                        values.hsCode,
+                        values.customsBrand,
+                        values.customsMaterial,
+                        values.customsPurpose,
+                        values.customsElectricMagnetic,
+                    ].some((value) => value.trim() !== '')}
+                    title={t('products.new.invoice.title')}
+                >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <Input
+                            label={t('products.new.invoice.nameEn')}
+                            maxLength={64}
+                            onChange={(event) => patch({ customsNameEn: event.target.value })}
+                            placeholder="Trading cards"
+                            value={values.customsNameEn}
+                        />
+                        <Input
+                            label={t('products.new.invoice.nameZh')}
+                            maxLength={100}
+                            onChange={(event) => patch({ customsNameZh: event.target.value })}
+                            placeholder="卡牌"
+                            value={values.customsNameZh}
+                        />
+                        <Input
+                            hint={t('products.new.invoice.hsCodeHint')}
+                            inputMode="numeric"
+                            label={t('products.new.invoice.hsCode')}
+                            maxLength={12}
+                            onChange={(event) => patch({ hsCode: event.target.value })}
+                            pattern="\d{4,12}"
+                            placeholder="9504400000"
+                            value={values.hsCode}
+                        />
+                        <Input
+                            label={t('products.new.invoice.brand')}
+                            maxLength={100}
+                            onChange={(event) => patch({ customsBrand: event.target.value })}
+                            placeholder="Pokemon"
+                            value={values.customsBrand}
+                        />
+                        <Input
+                            label={t('products.new.invoice.material')}
+                            maxLength={100}
+                            onChange={(event) => patch({ customsMaterial: event.target.value })}
+                            placeholder="Paper"
+                            value={values.customsMaterial}
+                        />
+                        <Input
+                            label={t('products.new.invoice.purpose')}
+                            maxLength={200}
+                            onChange={(event) => patch({ customsPurpose: event.target.value })}
+                            placeholder="Collectible card game"
+                            value={values.customsPurpose}
+                        />
+                        <Select
+                            label={t('products.new.invoice.electricMagnetic')}
+                            name="customsElectricMagnetic"
+                            onChange={(event) =>
+                                patch({
+                                    customsElectricMagnetic: event.target
+                                        .value as ProductForm['values']['customsElectricMagnetic'],
+                                })
+                            }
+                            options={[
+                                { value: '', label: t('products.new.invoice.notInformed') },
+                                { value: 'NO', label: t('products.new.invoice.no') },
+                                { value: 'YES', label: t('products.new.invoice.yes') },
+                            ]}
+                            value={values.customsElectricMagnetic}
+                        />
+                    </div>
+                </FoldableSection>
+            )}
 
             {isStore && (
                 <SectionCard

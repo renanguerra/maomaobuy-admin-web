@@ -828,6 +828,7 @@ export const ptBR = {
                 until: 'Termina em',
                 priceNote: 'O desconto e o custo são calculados pelos produtos da box.',
                 weightHint: 'Peso da box pronta, em gramas. O frete usa esse valor.',
+                invoiceNote: 'Declaração e invoice da box saem pelos produtos de dentro, com os dados aduaneiros de cada um.',
             },
             backLink: 'Voltar para produtos',
             title: 'Novo produto',
