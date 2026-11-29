@@ -3830,6 +3830,7 @@ export const zhHans: Messages = {
             declarationHint:
                 'Westlink 要求填写英文和中文品名。单价以美元填写，请如实申报——低报会被巴西海关和 Westlink 罚款。',
             quantity: '{{count}} 件',
+            fromBox: '来自礼盒 {{name}}',
             paid: '实付每件 {{amount}}',
             englishName: '英文品名',
             chineseName: '中文品名',
