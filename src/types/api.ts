@@ -1,3 +1,4 @@
+import type { ReceivingAddress } from './shipping-table';
 import { LOCALE_INTL_TAG, type Locale } from '@/i18n/locale';
 import { getStoreLocale } from '@/i18n/locale-store';
 
@@ -852,6 +853,9 @@ export interface AdminPackage {
     shippingModalityId: string | null;
     /** Linha de frete consultada na cotação; nula = outra/não informada. */
     freightRateLineId: string | null;
+    /** Transportadora do despacho e o endereço de recebimento dela, copiado no despacho. */
+    shippingSupplierId: string | null;
+    carrierReceivingAddress: ReceivingAddress | null;
     freightSampleExcluded: boolean;
     /** Imposto pago à Receita, em centavos de real; `'0'` = não foi taxado. */
     importTaxAmountMinor: string | null;
@@ -1787,6 +1791,10 @@ export interface Supplier {
     paymentTerms: string | null;
     currency: string | null;
     priceReference: string | null;
+    /** Transportadora: API e armazém onde recebe (30/11/2026). */
+    integration: 'WESTLINK' | null;
+    receivingAddress: ReceivingAddress | null;
+    rateLineCount: number;
     attachments: SupplierAttachment[];
     createdBy: { id: string; name: string } | null;
     updatedBy: { id: string; name: string } | null;

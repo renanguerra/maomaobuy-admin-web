@@ -115,6 +115,10 @@ export interface ShippingRateLine {
     supplierId: string | null;
     supplierName: string | null;
     integration: 'WESTLINK' | null;
+    /** Quem entrega no Brasil (Correios, Anjun…): vai para o pacote no despacho. */
+    deliveryCarrier: string | null;
+    /** Linha de antes de 30/11/2026 sem modalidade, transportadora ou entrega. */
+    needsCompletion: boolean;
     code: string;
     name: string;
     originalName: string | null;
@@ -155,7 +159,32 @@ export interface ShippingTable {
     westlinkConfigured: boolean;
     modalities: ShippingModality[];
     lines: ShippingRateLine[];
-    suppliers: { id: string; name: string }[];
+    /** Transportadoras = fornecedores de frete. */
+    carriers: ShippingCarrier[];
+}
+
+/** Armazém da transportadora na China, para onde o nosso armazém manda os pacotes. */
+export interface ReceivingAddress {
+    recipient: string;
+    phone: string;
+    address: string;
+    notes: string | null;
+}
+
+/** Texto do endereço para colar na etiqueta ou no WeChat. */
+export function receivingAddressText(address: ReceivingAddress): string {
+    return [address.recipient, address.phone, address.address].join('\n');
+}
+
+/** Nome da API para quem lê (o código WESTLINK é interno). */
+export const INTEGRATION_LABELS: Record<'WESTLINK', string> = { WESTLINK: 'Westlink' };
+
+export interface ShippingCarrier {
+    id: string;
+    name: string;
+    status: string;
+    integration: 'WESTLINK' | null;
+    receivingAddress: ReceivingAddress | null;
 }
 
 export interface ShippingSimulation {
@@ -191,26 +220,31 @@ export interface ShippingSimulation {
     }[];
 }
 
-/** Modalidades para o despacho escolher (`GET /shipping-table/dispatch-options`). */
-export interface DispatchOptions {
-    modalities: Pick<ShippingModality, 'id' | 'name' | 'isActive'>[];
-    /** Código da linha da Westlink (BR025) → modalidade. */
-    westlinkModalities: Record<string, string>;
-    /** Linhas para a cotação dizer qual foi consultada. */
-    quoteLines: {
-        id: string;
-        integration: 'WESTLINK' | null;
-        code: string;
-        name: string;
-        modalityId: string | null;
-        destinationCountry: string;
-        isActive: boolean;
-        onRequest: boolean;
-    }[];
+/**
+ * Linhas completas para cotar e despachar (30/11/2026): escolher a linha é
+ * escolher modalidade, transportadora e quem entrega.
+ */
+export interface DispatchLine {
+    id: string;
+    code: string;
+    name: string;
+    modalityId: string;
+    modalityName: string;
+    modalityActive: boolean;
+    carrierId: string;
+    carrierName: string;
+    integration: 'WESTLINK' | null;
+    deliveryCarrier: string;
+    receivingAddress: ReceivingAddress | null;
+    destinationCountry: string;
+    isActive: boolean;
+    isPreferred: boolean;
+    onRequest: boolean;
 }
 
-/** Valor do seletor de linha na cotação quando nenhuma cadastrada serviu. */
-export const OTHER_RATE_LINE = 'other';
+export interface DispatchOptions {
+    lines: DispatchLine[];
+}
 
 /** Prazo real e imposto do histórico (`GET /shipping-table/performance`). */
 export interface ShippingPerformanceEntry {
@@ -234,8 +268,8 @@ export interface ShippingPerformance {
     overall: ShippingPerformanceEntry;
 }
 
-/** Transportadoras que usamos; o campo aceita outra, mas sugere estas. */
-export const SHIPPING_CARRIERS = ['China Post', 'EMS', 'DHL', 'FedEx', 'UPS', 'Correios'] as const;
+/** Quem entrega no Brasil: o campo da linha aceita outro, mas sugere estes. */
+export const DELIVERY_CARRIERS = ['Correios', 'Anjun', 'Jadlog', 'DHL', 'FedEx', 'UPS'] as const;
 
 /** Quem pode mexer na tabela (o backend é a fonte da verdade). */
 export function canWriteShippingTable(role: string | undefined): boolean {

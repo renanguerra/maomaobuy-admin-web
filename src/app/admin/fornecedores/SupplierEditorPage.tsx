@@ -14,6 +14,8 @@ import { Textarea } from '@/components/ui/Textarea';
 import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
+import { useAdminAccountAuth } from '@/services/auth/admin-account-auth';
+import { canWriteShippingTable } from '@/types/shipping-table';
 import type { Supplier, SupplierKind, SupplierModality, SupplierStatus } from '@/types/api';
 import { MODALITY_PRESETS, SUPPLIER_CURRENCIES, SUPPLIER_KINDS, SUPPLIER_STATUSES } from './supplier-format';
 
@@ -45,6 +47,12 @@ interface Draft {
     paymentTerms: string;
     currency: string;
     priceReference: string;
+    /** Só transportadora (fornecedor de frete). */
+    integration: '' | 'WESTLINK';
+    addressRecipient: string;
+    addressPhone: string;
+    addressText: string;
+    addressNotes: string;
 }
 
 let contactKey = 0;
@@ -54,9 +62,9 @@ function emptyContact(): ContactDraft {
     return { key: contactKey, name: '', role: '', phone: '', email: '', wechat: '', notes: '' };
 }
 
-function emptyDraft(): Draft {
+function emptyDraft(kind: SupplierKind = 'PRODUCT'): Draft {
     return {
-        kind: 'PRODUCT',
+        kind,
         status: 'EVALUATING',
         name: '',
         country: '',
@@ -73,6 +81,11 @@ function emptyDraft(): Draft {
         paymentTerms: '',
         currency: '',
         priceReference: '',
+        integration: '',
+        addressRecipient: '',
+        addressPhone: '',
+        addressText: '',
+        addressNotes: '',
     };
 }
 
@@ -103,6 +116,11 @@ function draftOf(supplier: Supplier): Draft {
         paymentTerms: supplier.paymentTerms ?? '',
         currency: supplier.currency ?? '',
         priceReference: supplier.priceReference ?? '',
+        integration: supplier.integration ?? '',
+        addressRecipient: supplier.receivingAddress?.recipient ?? '',
+        addressPhone: supplier.receivingAddress?.phone ?? '',
+        addressText: supplier.receivingAddress?.address ?? '',
+        addressNotes: supplier.receivingAddress?.notes ?? '',
     };
 }
 
@@ -117,7 +135,18 @@ export function SupplierEditorPage() {
     const router = useRouter();
     const { t } = useTranslation();
     const { notify } = useToast();
-    const [draft, setDraft] = useState<Draft | undefined>(id ? undefined : emptyDraft());
+    const { admin } = useAdminAccountAuth();
+    // API e endereço mudam o despacho: só quem edita a tabela de frete troca.
+    const canEditCarrier = canWriteShippingTable(admin?.role);
+    // Vindo de Frete › Transportadoras: já abre como fornecedor de frete.
+    const [draft, setDraft] = useState<Draft | undefined>(() => {
+        if (id) return undefined;
+        const kind =
+            typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tipo') === 'SHIPPING'
+                ? 'SHIPPING'
+                : 'PRODUCT';
+        return emptyDraft(kind);
+    });
     const [loadError, setLoadError] = useState<string>();
     const [saveError, setSaveError] = useState<string>();
     const [saving, setSaving] = useState(false);
@@ -218,6 +247,12 @@ export function SupplierEditorPage() {
     }
 
     const nameMissing = current.name.trim() === '';
+    // Endereço de recebimento: tudo ou nada (destinatário, telefone e endereço).
+    const addressParts = [current.addressRecipient, current.addressPhone, current.addressText].map((value) =>
+        value.trim(),
+    );
+    const addressStarted = current.kind === 'SHIPPING' && addressParts.some(Boolean);
+    const addressMissing = (value: string) => addressStarted && value.trim() === '';
     const contactMissing = (contact: ContactDraft) =>
         contact.name.trim() === '' &&
         [contact.role, contact.phone, contact.email, contact.wechat, contact.notes].some((value) => value.trim());
@@ -225,7 +260,7 @@ export function SupplierEditorPage() {
     async function submit(event: FormEvent) {
         event.preventDefault();
         setAttempted(true);
-        if (nameMissing || current.contacts.some(contactMissing)) {
+        if (nameMissing || current.contacts.some(contactMissing) || (addressStarted && addressParts.some((v) => !v))) {
             // O erro só aparece no próximo render; leva o foco ao primeiro campo marcado.
             requestAnimationFrame(() => document.querySelector<HTMLElement>('form [aria-invalid="true"]')?.focus());
             return;
@@ -247,10 +282,20 @@ export function SupplierEditorPage() {
         setSaving(true);
         setSaveError(undefined);
         try {
+            const { integration, addressRecipient, addressPhone, addressText, addressNotes, ...base } = current;
             const saved = await api<Supplier>(id ? `/suppliers/${id}` : '/suppliers', {
                 method: id ? 'PUT' : 'POST',
                 body: JSON.stringify({
-                    ...current,
+                    ...base,
+                    integration: current.kind === 'SHIPPING' && integration ? integration : null,
+                    receivingAddress: addressStarted
+                        ? {
+                              recipient: addressRecipient,
+                              phone: addressPhone,
+                              address: addressText,
+                              notes: addressNotes,
+                          }
+                        : null,
                     contacts,
                     modalities,
                     ...(id ? { expectedUpdatedAt: loadedUpdatedAt } : {}),
@@ -344,6 +389,73 @@ export function SupplierEditorPage() {
                     />
                 </div>
             </SectionCard>
+
+            {current.kind === 'SHIPPING' && (
+                <SectionCard
+                    description={canEditCarrier ? t('suppliers.form.carrierHint') : t('suppliers.form.carrierReadOnly')}
+                    title={t('suppliers.form.carrier')}
+                >
+                    <fieldset className="m-0 border-0 p-0" disabled={!canEditCarrier}>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <Select
+                                hint={t('suppliers.form.integrationHint')}
+                                label={t('suppliers.form.integration')}
+                                onChange={(event) => update('integration', event.target.value as Draft['integration'])}
+                                options={[
+                                    { value: '', label: t('suppliers.form.noIntegration') },
+                                    { value: 'WESTLINK', label: 'Westlink (ITS)' },
+                                ]}
+                                value={current.integration}
+                            />
+                            <span className="hidden sm:block" />
+                            <Input
+                                error={
+                                    attempted && addressMissing(current.addressRecipient)
+                                        ? t('suppliers.form.addressIncomplete')
+                                        : undefined
+                                }
+                                label={t('suppliers.form.addressRecipient')}
+                                maxLength={120}
+                                onChange={(event) => update('addressRecipient', event.target.value)}
+                                value={current.addressRecipient}
+                            />
+                            <Input
+                                error={
+                                    attempted && addressMissing(current.addressPhone)
+                                        ? t('suppliers.form.addressIncomplete')
+                                        : undefined
+                                }
+                                label={t('suppliers.form.addressPhone')}
+                                maxLength={60}
+                                onChange={(event) => update('addressPhone', event.target.value)}
+                                value={current.addressPhone}
+                            />
+                            <Textarea
+                                error={
+                                    attempted && addressMissing(current.addressText)
+                                        ? t('suppliers.form.addressIncomplete')
+                                        : undefined
+                                }
+                                fieldClassName="sm:col-span-2"
+                                hint={t('suppliers.form.addressHint')}
+                                label={t('suppliers.form.addressText')}
+                                maxLength={500}
+                                onChange={(event) => update('addressText', event.target.value)}
+                                rows={3}
+                                value={current.addressText}
+                            />
+                            <Input
+                                fieldClassName="sm:col-span-2"
+                                label={t('suppliers.form.addressNotes')}
+                                maxLength={500}
+                                onChange={(event) => update('addressNotes', event.target.value)}
+                                placeholder={t('suppliers.form.addressNotesPlaceholder')}
+                                value={current.addressNotes}
+                            />
+                        </div>
+                    </fieldset>
+                </SectionCard>
+            )}
 
             <SectionCard title={t('suppliers.form.offer')}>
                 <div className="grid gap-4">

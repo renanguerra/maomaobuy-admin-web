@@ -4,8 +4,8 @@ import { RouteTabs } from '@/components/admin/RouteTabs';
 import { useTranslation } from '@/i18n/LanguageProvider';
 
 /**
- * Frete é uma tela só no menu, com três assuntos. Cada aba mantém o endereço
- * que já tinha, então link antigo abre a aba certa.
+ * Frete é uma tela só no menu, com cinco assuntos, cada um no seu endereço
+ * (30/11/2026: Simular e Desempenho deixaram de ser abas dentro da tabela).
  */
 export function FreightTabs() {
     const { t } = useTranslation();
@@ -14,8 +14,10 @@ export function FreightTabs() {
             label={t('freightTabs.label')}
             tabs={[
                 { href: '/admin/frete', label: t('freightTabs.shippingTable') },
-                { href: '/admin/embalagens', label: t('freightTabs.shippingBoxes') },
                 { href: '/admin/transportadoras', label: t('freightTabs.carriers') },
+                { href: '/admin/frete/simular', label: t('freightTabs.simulate') },
+                { href: '/admin/embalagens', label: t('freightTabs.shippingBoxes') },
+                { href: '/admin/frete/desempenho', label: t('freightTabs.performance') },
             ]}
         />
     );
