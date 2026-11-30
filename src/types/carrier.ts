@@ -1,13 +1,13 @@
 /**
- * Envio pela transportadora com API: Westlink (ITS) e LTSD. Espelha
+ * Envio pela transportadora com API: Westlink (ITS) e 3CQ. Espelha
  * `libs/types/src/shipping/carrier-shipment.response.ts` do backend.
  */
 
 /** Transportadora da linha/envio. */
-export type CarrierIntegration = 'WESTLINK' | 'LTSD';
+export type CarrierIntegration = 'WESTLINK' | '3CQ';
 
 /** Nome de cada transportadora, para os textos do painel. */
-export const CARRIER_NAMES: Record<CarrierIntegration, string> = { WESTLINK: 'Westlink', LTSD: 'LTSD' };
+export const CARRIER_NAMES: Record<CarrierIntegration, string> = { WESTLINK: 'Westlink', '3CQ': '3CQ' };
 
 export function carrierName(provider: string): string {
     return CARRIER_NAMES[provider as CarrierIntegration] ?? provider;
@@ -45,7 +45,7 @@ export interface CarrierProviderStatus {
     integration: CarrierIntegration;
     name: string;
     configured: boolean;
-    /** Saldo pré-pago (LTSD), na moeda da conta. */
+    /** Saldo pré-pago (3CQ), na moeda da conta. */
     balance: { amount: number; currency: string } | null;
     accountError: string | null;
 }
@@ -132,9 +132,9 @@ export interface CarrierDraftItem {
     unitNetWeightGrams: number;
     unitDeclaredUsdCents: number;
     unitPaidAmountMinor: string;
-    /** Valor declarado por unidade em centavos de real (LTSD); `null` sem cotação. */
+    /** Valor declarado por unidade em centavos de real (3CQ); `null` sem cotação. */
     unitDeclaredBrlCents: number | null;
-    /** Link da venda (página do produto) — a LTSD pede. */
+    /** Link da venda (página do produto) — a 3CQ pede. */
     saleUrl: string;
 }
 
@@ -203,7 +203,7 @@ export interface CarrierShipment {
         fetchedAt: string;
     } | null;
     declared: {
-        /** `USD` (Westlink) ou `BRL` (LTSD). */
+        /** `USD` (Westlink) ou `BRL` (3CQ). */
         currency: string;
         totalUsdCents: number;
         totalBrlCents: number | null;
@@ -217,8 +217,8 @@ export interface CarrierShipment {
         }[];
         parcel: CarrierParcel | null;
     };
-    /** Só LTSD: pedido lá e o que ela calculou (em reais). */
-    ltsd: {
+    /** Só 3CQ: pedido lá e o que ela calculou (em reais). */
+    threeCq: {
         orderId: string;
         importTaxBrl: string | null;
         icmsTaxBrl: string | null;

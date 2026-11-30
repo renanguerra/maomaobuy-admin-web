@@ -3615,7 +3615,7 @@ export const ptBR = {
             integration: 'API',
             noIntegration: 'Sem API (cotação manual)',
             westlink: 'Westlink (ITS)',
-            ltsd: 'LTSD',
+            threeCq: '3CQ',
             integrationHint: 'Com API, o código precisa ser o da API (ex.: BR025).',
             code: 'Código',
             name: 'Nome interno',
@@ -3744,8 +3744,8 @@ export const ptBR = {
             check: 'Consultar API',
             title: 'Conferir {{code}} com a API da {{carrier}}',
             hint: 'Cota cada peso na API (endereço de referência em São Paulo, caixa abaixo) e mostra ao lado do que a tabela daria. Nada muda até você aplicar.',
-            hintLtsd:
-                'Cota cada peso nos 6 CEPs de referência da LTSD (um por zona) e mostra a média ponderada pelo volume de cada zona, convertida para yuan quando vier em reais. Nada muda até você aplicar.',
+            hintThreeCq:
+                'Cota cada peso nos 6 CEPs de referência da 3CQ (um por zona) e mostra a média ponderada pelo volume de cada zona, convertida para yuan quando vier em reais. Nada muda até você aplicar.',
             notConfigured: 'A API da {{carrier}} não está configurada neste ambiente.',
             weights: 'Pesos de amostra (g, separados por vírgula)',
             run: 'Consultar',
@@ -3768,7 +3768,7 @@ export const ptBR = {
         page: {
             title: 'Transportadoras',
             description:
-                'Linhas da Westlink e da LTSD para o Brasil. Preço, limites e prazo de cada linha são editados na Tabela de frete. Cotação, etiqueta e rastreio ficam na página de cada pacote.',
+                'Linhas da Westlink e da 3CQ para o Brasil. Preço, limites e prazo de cada linha são editados na Tabela de frete. Cotação, etiqueta e rastreio ficam na página de cada pacote.',
             checkAccount: 'Conferir linhas da conta',
             notConfiguredTitle: 'Integração desligada',
             notConfigured:
@@ -3778,8 +3778,8 @@ export const ptBR = {
             providerOn: 'Ligada',
             providerOff: 'Desligada',
             balance: 'Saldo {{amount}}',
-            ltsdNotConfigured:
-                'Preencha LTSD_API_BASE_URL, LTSD_STORE_ID, LTSD_ACCESS_TOKEN e LTSD_PICKUP_ADDRESS_ID no backend (admin e público) para criar envios na LTSD.',
+            threeCqNotConfigured:
+                'Preencha THREECQ_API_BASE_URL, THREECQ_STORE_ID, THREECQ_ACCESS_TOKEN e THREECQ_PICKUP_ADDRESS_ID no backend (admin e público) para criar envios na 3CQ.',
             enabled: 'Liberada na conta',
             notEnabled: 'Não liberada na conta',
             otherChannels: 'Outras linhas da conta',
@@ -3886,12 +3886,12 @@ export const ptBR = {
             postal: 'Número postal',
             lastMile: 'Última milha',
             trackingNumber: 'Rastreio da {{carrier}}',
-            ltsdOrder: 'Pedido na LTSD',
-            ltsdStatus: 'Situação na LTSD',
+            threeCqOrder: 'Pedido na 3CQ',
+            threeCqStatus: 'Situação na 3CQ',
             trackingLink: 'Acompanhar',
-            ltsdTax: 'Imposto (DDP, sai do saldo)',
-            ltsdTaxValue: '{{total}} — II {{importTax}} + ICMS {{icms}}',
-            ltsdException: 'Erro na LTSD',
+            threeCqTax: 'Imposto (DDP, sai do saldo)',
+            threeCqTaxValue: '{{total}} — II {{importTax}} + ICMS {{icms}}',
+            threeCqException: 'Erro na 3CQ',
             created: 'Envio criado',
             createdAt: 'Criado em {{date}}',
             syncedAt: 'Rastreio consultado em {{date}}',
@@ -3944,7 +3944,7 @@ export const ptBR = {
         create: {
             title: 'Gerar envio na transportadora',
             description:
-                'Cria o envio na transportadora da linha escolhida (Westlink ou LTSD), busca o número de rastreio e guarda a etiqueta. A transportadora cobra por este envio.',
+                'Cria o envio na transportadora da linha escolhida (Westlink ou 3CQ), busca o número de rastreio e guarda a etiqueta. A transportadora cobra por este envio.',
             loading: 'Carregando dados do pacote…',
             blocked: 'Não dá para criar o envio agora',
             channel: 'Linha',
@@ -3963,8 +3963,8 @@ export const ptBR = {
             declaration: 'Declaração aduaneira',
             declarationHint:
                 'Nome em inglês e em chinês são obrigatórios na Westlink. Valor por unidade, em dólar: declare o valor real — subdeclarar gera multa da Receita e da Westlink.',
-            declarationHintLtsd:
-                'LTSD: nome em inglês ou português e em chinês (3 caracteres chineses ou mais), NCM de 8 dígitos e o preço de venda em reais. O valor declarado tem de ser o que o cliente pagou — subdeclarar gera multa no valor do lote.',
+            declarationHintThreeCq:
+                '3CQ: nome em inglês ou português e em chinês (3 caracteres chineses ou mais), NCM de 8 dígitos e o preço de venda em reais. O valor declarado tem de ser o que o cliente pagou — subdeclarar gera multa no valor do lote.',
             quantity: '{{count}} un.',
             paid: 'pago {{amount}} por unidade',
             englishName: 'Nome em inglês',

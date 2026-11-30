@@ -207,7 +207,7 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
         ])
             .then(([loaded, shipments]) => {
                 // O invoice repete a declaração em dólar: só a da Westlink serve (a
-                // da LTSD é em reais e segue o pedido dela).
+                // da 3CQ é em reais e segue o pedido dela).
                 const shipment =
                     shipments.find((entry) => entry.status === 'CREATED' && entry.provider === 'WESTLINK') ?? null;
                 setDraft(loaded);

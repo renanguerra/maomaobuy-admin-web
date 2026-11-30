@@ -43,15 +43,15 @@ interface ItemForm {
     unitNetWeightGrams: string;
     /** Em dólares, como o admin digita ("12.50"). */
     unitDeclaredUsd: string;
-    /** Em reais (LTSD): o preço de venda, que é o valor declarado. */
+    /** Em reais (3CQ): o preço de venda, que é o valor declarado. */
     unitDeclaredBrl: string;
 }
 
 /**
- * Cria o envio na transportadora (Westlink ou LTSD, pela linha escolhida).
+ * Cria o envio na transportadora (Westlink ou 3CQ, pela linha escolhida).
  * Tudo vem preenchido do pacote: o admin confere a linha, a caixa, o
  * destinatário e completa a declaração aduaneira. Na Westlink o valor é em
- * dólar; na LTSD é o preço de venda em reais, com NCM de 8 dígitos e bairro
+ * dólar; na 3CQ é o preço de venda em reais, com NCM de 8 dígitos e bairro
  * obrigatório. Montado só enquanto aberto.
  */
 export function CreateCarrierShipmentDialog({
@@ -117,17 +117,17 @@ export function CreateCarrierShipmentDialog({
     }, [packageId, initialChannelCode, t]);
 
     const channel = channels.find((candidate) => candidate.code === channelCode);
-    const isLtsd = channel?.integration === 'LTSD';
+    const isThreeCq = channel?.integration === '3CQ';
     const declaredTotalCents = useMemo(
         () =>
             items.reduce(
                 (total, item, index) =>
                     total +
-                    Math.round(Number(isLtsd ? item.unitDeclaredBrl : item.unitDeclaredUsd) * 100) *
+                    Math.round(Number(isThreeCq ? item.unitDeclaredBrl : item.unitDeclaredUsd) * 100) *
                         (draft?.items[index]?.quantity ?? 0),
                 0,
             ),
-        [items, draft, isLtsd],
+        [items, draft, isThreeCq],
     );
 
     if (needsEnrollment) return <TotpEnrollmentDialog onCancel={onClose} onEnrolled={() => undefined} open />;
@@ -163,7 +163,7 @@ export function CreateCarrierShipmentDialog({
                         hsCode: items[index].hsCode.trim() || null,
                         unitNetWeightGrams: Number(items[index].unitNetWeightGrams),
                         unitDeclaredUsdCents: Math.max(1, Math.round(Number(items[index].unitDeclaredUsd) * 100)),
-                        unitDeclaredBrlCents: isLtsd ? Math.round(Number(items[index].unitDeclaredBrl) * 100) : null,
+                        unitDeclaredBrlCents: isThreeCq ? Math.round(Number(items[index].unitDeclaredBrl) * 100) : null,
                     })),
                     rememberOnProducts: remember,
                 }),
@@ -268,19 +268,21 @@ export function CreateCarrierShipmentDialog({
                         ))}
                     </fieldset>
 
-                    <ConsigneeFields consignee={consignee} districtRequired={isLtsd} onChange={setConsignee} />
+                    <ConsigneeFields consignee={consignee} districtRequired={isThreeCq} onChange={setConsignee} />
 
                     <fieldset className="m-0 grid gap-3 border-0 p-0">
                         <legend className="mb-1 text-sm font-semibold text-ink dark:text-night-text">
                             {t('carrier.create.declaration')}
                         </legend>
                         <p className="m-0 text-xs leading-relaxed text-muted dark:text-night-muted">
-                            {isLtsd ? t('carrier.create.declarationHintLtsd') : t('carrier.create.declarationHint')}
+                            {isThreeCq
+                                ? t('carrier.create.declarationHintThreeCq')
+                                : t('carrier.create.declarationHint')}
                         </p>
                         {draft.items.map((item, index) => (
                             <DeclarationItem
                                 form={items[index]}
-                                isLtsd={isLtsd}
+                                isThreeCq={isThreeCq}
                                 item={item}
                                 key={item.orderItemId}
                                 onChange={(next) =>
@@ -292,7 +294,7 @@ export function CreateCarrierShipmentDialog({
                         ))}
                         <p className="m-0 text-right text-sm font-semibold text-ink dark:text-night-text">
                             {t('carrier.create.total', {
-                                amount: isLtsd ? brl(declaredTotalCents) : usd(declaredTotalCents),
+                                amount: isThreeCq ? brl(declaredTotalCents) : usd(declaredTotalCents),
                             })}
                         </p>
                         <Checkbox
@@ -336,7 +338,7 @@ function ConsigneeFields({
     onChange,
 }: {
     consignee: CarrierConsignee;
-    /** A LTSD (importação comercial) exige o bairro. */
+    /** A 3CQ (importação comercial) exige o bairro. */
     districtRequired: boolean;
     onChange: (next: CarrierConsignee) => void;
 }) {
@@ -439,13 +441,13 @@ function ConsigneeFields({
 function DeclarationItem({
     item,
     form,
-    isLtsd,
+    isThreeCq,
     onChange,
 }: {
     item: CarrierDraftItem;
     form: ItemForm;
-    /** LTSD: NCM de 6 a 8 dígitos obrigatória e valor em reais. */
-    isLtsd: boolean;
+    /** 3CQ: NCM de 6 a 8 dígitos obrigatória e valor em reais. */
+    isThreeCq: boolean;
     onChange: (next: ItemForm) => void;
 }) {
     const { t } = useTranslation();
@@ -459,7 +461,7 @@ function DeclarationItem({
                 <span className="text-xs text-muted dark:text-night-muted">
                     {t('carrier.create.quantity', { count: item.quantity })} ·{' '}
                     {t('carrier.create.paid', { amount: cny(item.unitPaidAmountMinor) })}
-                    {isLtsd && (
+                    {isThreeCq && (
                         <>
                             {' · '}
                             <a
@@ -496,12 +498,12 @@ function DeclarationItem({
                 />
                 <Input
                     fieldClassName="sm:col-span-2"
-                    hint={isLtsd ? t('carrier.create.ncmHint') : undefined}
+                    hint={isThreeCq ? t('carrier.create.ncmHint') : undefined}
                     inputMode="numeric"
-                    label={isLtsd ? t('carrier.create.ncm') : t('carrier.create.hsCode')}
+                    label={isThreeCq ? t('carrier.create.ncm') : t('carrier.create.hsCode')}
                     onChange={set('hsCode')}
-                    pattern={isLtsd ? '\\d{6,8}' : '\\d{4,12}'}
-                    required={isLtsd}
+                    pattern={isThreeCq ? '\\d{6,8}' : '\\d{4,12}'}
+                    required={isThreeCq}
                     value={form.hsCode}
                 />
                 <Input
@@ -515,7 +517,7 @@ function DeclarationItem({
                     type="number"
                     value={form.unitNetWeightGrams}
                 />
-                {isLtsd ? (
+                {isThreeCq ? (
                     <Input
                         fieldClassName="sm:col-span-2"
                         inputMode="decimal"

@@ -3503,7 +3503,7 @@ export const zhHans: Messages = {
             integration: 'API',
             noIntegration: '无 API（手动报价）',
             westlink: '西游跨境（ITS）',
-            ltsd: 'LTSD',
+            threeCq: '3CQ',
             integrationHint: '使用 API 时，代码必须与 API 一致（如 BR025）。',
             code: '代码',
             name: '内部名称',
@@ -3630,8 +3630,8 @@ export const zhHans: Messages = {
             check: '查询 API',
             title: '用{{carrier}} API 核对 {{code}}',
             hint: '在 API 中按每个重量报价（圣保罗参考地址，下方箱子尺寸），并与价格表对比。应用前不会更改任何内容。',
-            hintLtsd:
-                '在 LTSD 的 6 个参考邮编（每个分区一个）按各重量报价，并按各分区货量加权平均；若以雷亚尔计价则换算为人民币。点击应用前不会修改任何内容。',
+            hintThreeCq:
+                '在 3CQ 的 6 个参考邮编（每个分区一个）按各重量报价，并按各分区货量加权平均；若以雷亚尔计价则换算为人民币。点击应用前不会修改任何内容。',
             notConfigured: '此环境未配置{{carrier}} API。',
             weights: '样本重量（克，用逗号分隔）',
             run: '查询',
@@ -3654,7 +3654,7 @@ export const zhHans: Messages = {
         page: {
             title: '物流渠道',
             description:
-                '西游跨境（Westlink）和 LTSD 的巴西渠道。各渠道的价格、限制和时效在“运费表”中编辑。报价、面单和轨迹在每个包裹页面操作。',
+                '西游跨境（Westlink）和 3CQ 的巴西渠道。各渠道的价格、限制和时效在“运费表”中编辑。报价、面单和轨迹在每个包裹页面操作。',
             checkAccount: '核对账户渠道',
             notConfiguredTitle: '对接未启用',
             notConfigured:
@@ -3664,8 +3664,8 @@ export const zhHans: Messages = {
             providerOn: '已启用',
             providerOff: '未启用',
             balance: '余额 {{amount}}',
-            ltsdNotConfigured:
-                '请在后端（admin 和 public）填写 LTSD_API_BASE_URL、LTSD_STORE_ID、LTSD_ACCESS_TOKEN 和 LTSD_PICKUP_ADDRESS_ID，才能在 LTSD 下单。',
+            threeCqNotConfigured:
+                '请在后端（admin 和 public）填写 THREECQ_API_BASE_URL、THREECQ_STORE_ID、THREECQ_ACCESS_TOKEN 和 THREECQ_PICKUP_ADDRESS_ID，才能在 3CQ 下单。',
             enabled: '账户已开通',
             notEnabled: '账户未开通',
             otherChannels: '账户的其他渠道',
@@ -3771,12 +3771,12 @@ export const zhHans: Messages = {
             postal: '邮政单号',
             lastMile: '尾程',
             trackingNumber: '{{carrier}} 追踪号',
-            ltsdOrder: 'LTSD 订单',
-            ltsdStatus: 'LTSD 状态',
+            threeCqOrder: '3CQ 订单',
+            threeCqStatus: '3CQ 状态',
             trackingLink: '查看轨迹',
-            ltsdTax: '税费（DDP，从余额扣除）',
-            ltsdTaxValue: '{{total}} — 进口税 {{importTax}} + ICMS {{icms}}',
-            ltsdException: 'LTSD 异常',
+            threeCqTax: '税费（DDP，从余额扣除）',
+            threeCqTaxValue: '{{total}} — 进口税 {{importTax}} + ICMS {{icms}}',
+            threeCqException: '3CQ 异常',
             created: '已创建',
             createdAt: '创建于 {{date}}',
             syncedAt: '轨迹查询于 {{date}}',
@@ -3825,7 +3825,7 @@ export const zhHans: Messages = {
         },
         create: {
             title: '在物流商下单',
-            description: '按所选渠道在物流商（Westlink 或 LTSD）创建订单、获取追踪号并保存面单。此订单将由物流商计费。',
+            description: '按所选渠道在物流商（Westlink 或 3CQ）创建订单、获取追踪号并保存面单。此订单将由物流商计费。',
             loading: '正在加载包裹信息…',
             blocked: '暂时无法下单',
             channel: '渠道',
@@ -3844,8 +3844,8 @@ export const zhHans: Messages = {
             declaration: '海关申报',
             declarationHint:
                 'Westlink 要求填写英文和中文品名。单价以美元填写，请如实申报——低报会被巴西海关和 Westlink 罚款。',
-            declarationHintLtsd:
-                'LTSD：英文或葡萄牙文品名、中文品名（至少 3 个汉字）、8 位 NCM，以及以雷亚尔计的售价。申报价值必须等于客户实付——低报将按整批货值罚款。',
+            declarationHintThreeCq:
+                '3CQ：英文或葡萄牙文品名、中文品名（至少 3 个汉字）、8 位 NCM，以及以雷亚尔计的售价。申报价值必须等于客户实付——低报将按整批货值罚款。',
             quantity: '{{count}} 件',
             paid: '实付每件 {{amount}}',
             englishName: '英文品名',

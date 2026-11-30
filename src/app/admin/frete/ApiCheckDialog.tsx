@@ -21,7 +21,7 @@ function defaultWeights(maxGrams: number): string {
 }
 
 /**
- * Confere a linha com a API da transportadora (Westlink ou LTSD) e, se o operador quiser, troca a
+ * Confere a linha com a API da transportadora (Westlink ou 3CQ) e, se o operador quiser, troca a
  * tabela pelos valores cobrados (faixas de peso). A consulta fica gravada na
  * linha para comparar depois.
  */
@@ -102,13 +102,13 @@ export function ApiCheckDialog({
     return (
         <Modal
             closeLabel={t('common.actions.cancel')}
-            description={line.integration === 'LTSD' ? t('shippingTable.api.hintLtsd') : t('shippingTable.api.hint')}
+            description={line.integration === '3CQ' ? t('shippingTable.api.hintThreeCq') : t('shippingTable.api.hint')}
             onClose={onClose}
             open
             size="large"
             title={t('shippingTable.api.title', {
                 code: line.code,
-                carrier: line.integration === 'LTSD' ? 'LTSD' : 'Westlink',
+                carrier: line.integration === '3CQ' ? '3CQ' : 'Westlink',
             })}
             footer={
                 <div className="flex w-full flex-wrap justify-end gap-2">
@@ -131,7 +131,7 @@ export function ApiCheckDialog({
                     <Alert tone="warning" title={t('carrier.page.notConfiguredTitle')}>
                         <p>
                             {t('shippingTable.api.notConfigured', {
-                                carrier: line.integration === 'LTSD' ? 'LTSD' : 'Westlink',
+                                carrier: line.integration === '3CQ' ? '3CQ' : 'Westlink',
                             })}
                         </p>
                     </Alert>

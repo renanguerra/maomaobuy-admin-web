@@ -114,7 +114,7 @@ export interface ShippingRateLine {
     modalityName: string | null;
     supplierId: string | null;
     supplierName: string | null;
-    integration: 'WESTLINK' | 'LTSD' | null;
+    integration: 'WESTLINK' | '3CQ' | null;
     code: string;
     name: string;
     originalName: string | null;
@@ -194,12 +194,12 @@ export interface ShippingSimulation {
 /** Modalidades para o despacho escolher (`GET /shipping-table/dispatch-options`). */
 export interface DispatchOptions {
     modalities: Pick<ShippingModality, 'id' | 'name' | 'isActive'>[];
-    /** Código da linha com API (Westlink BR025, LTSD LTSDBR) → modalidade. */
+    /** Código da linha com API (Westlink BR025, 3CQ LTSDBR) → modalidade. */
     westlinkModalities: Record<string, string>;
     /** Linhas para a cotação dizer qual foi consultada. */
     quoteLines: {
         id: string;
-        integration: 'WESTLINK' | 'LTSD' | null;
+        integration: 'WESTLINK' | '3CQ' | null;
         code: string;
         name: string;
         modalityId: string | null;

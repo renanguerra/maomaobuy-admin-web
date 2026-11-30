@@ -49,7 +49,7 @@ type Dialog = 'create' | 'dispatch' | 'cancel' | null;
 /**
  * O cartão "Envio" do pacote, igual para todo envio: Transporte e Volume à
  * esquerda, Cobrança e Custo à direita, Declaração e Rastreio embaixo. Um
- * provedor pela API (Westlink ou LTSD) só acrescenta: linhas nos mesmos
+ * provedor pela API (Westlink ou 3CQ) só acrescenta: linhas nos mesmos
  * blocos, documentos, a tabela da declaração, os eventos e as ações dele no
  * mesmo cabeçalho. Nada aparece duas vezes: número igual ao rastreio, custo
  * zerado e medida igual à faturada ficam de fora.
@@ -93,7 +93,7 @@ export function CarrierShipmentSection({
     const hasActive = Boolean(active);
     const carrier = active ? carrierName(active.provider) : '';
     const isWestlink = active?.provider === 'WESTLINK';
-    const ltsd = active?.ltsd ?? null;
+    const threeCq = active?.threeCq ?? null;
     const { modalityField } = useDispatchFields(dialog === 'dispatch');
 
     useEffect(() => {
@@ -197,20 +197,20 @@ export function CarrierShipmentSection({
                   label: t('packages.detail.fields.carrier'),
                   value: `${carrier} · ${active.channelCode} ${active.channelName}`,
               },
-              ...(ltsd
+              ...(threeCq
                   ? [
-                        { label: t('carrier.section.ltsdOrder'), value: ltsd.orderId },
-                        ...(ltsd.packageStatusLabel
-                            ? [{ label: t('carrier.section.ltsdStatus'), value: ltsd.packageStatusLabel }]
+                        { label: t('carrier.section.threeCqOrder'), value: threeCq.orderId },
+                        ...(threeCq.packageStatusLabel
+                            ? [{ label: t('carrier.section.threeCqStatus'), value: threeCq.packageStatusLabel }]
                             : []),
-                        ...(ltsd.trackingUrl
+                        ...(threeCq.trackingUrl
                             ? [
                                   {
                                       label: t('carrier.section.trackingLink'),
                                       value: (
                                           <a
                                               className="underline underline-offset-2"
-                                              href={ltsd.trackingUrl}
+                                              href={threeCq.trackingUrl}
                                               rel="noreferrer"
                                               target="_blank"
                                           >
@@ -252,26 +252,26 @@ export function CarrierShipmentSection({
             ? [{ label: t('carrier.section.measured'), value: kilograms(Math.round(measuredKg * 1000)) }]
             : []),
     ];
-    const ltsdTax =
-        ltsd && (ltsd.importTaxBrl !== null || ltsd.icmsTaxBrl !== null)
-            ? Math.round((Number(ltsd.importTaxBrl ?? 0) + Number(ltsd.icmsTaxBrl ?? 0)) * 100)
+    const threeCqTax =
+        threeCq && (threeCq.importTaxBrl !== null || threeCq.icmsTaxBrl !== null)
+            ? Math.round((Number(threeCq.importTaxBrl ?? 0) + Number(threeCq.icmsTaxBrl ?? 0)) * 100)
             : null;
     const costRows: SummaryRow[] = [
         ...(freightCost ? [{ label: t('carrier.section.quotedCost'), value: cny(freightCost) }] : []),
-        ...(ltsdTax !== null
+        ...(threeCqTax !== null
             ? [
                   {
-                      label: t('carrier.section.ltsdTax'),
-                      value: t('carrier.section.ltsdTaxValue', {
-                          total: brl(ltsdTax),
-                          importTax: brl(Math.round(Number(ltsd?.importTaxBrl ?? 0) * 100)),
-                          icms: brl(Math.round(Number(ltsd?.icmsTaxBrl ?? 0) * 100)),
+                      label: t('carrier.section.threeCqTax'),
+                      value: t('carrier.section.threeCqTaxValue', {
+                          total: brl(threeCqTax),
+                          importTax: brl(Math.round(Number(threeCq?.importTaxBrl ?? 0) * 100)),
+                          icms: brl(Math.round(Number(threeCq?.icmsTaxBrl ?? 0) * 100)),
                       }),
                   },
               ]
             : []),
-        ...(ltsd?.exception
-            ? [{ label: t('carrier.section.ltsdException'), value: ltsd.exception, emphasis: true }]
+        ...(threeCq?.exception
+            ? [{ label: t('carrier.section.threeCqException'), value: threeCq.exception, emphasis: true }]
             : []),
         ...(active
             ? [

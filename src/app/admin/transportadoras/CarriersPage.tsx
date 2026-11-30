@@ -22,9 +22,9 @@ import {
 } from '@/types/carrier';
 
 /**
- * As linhas da Westlink e da LTSD para o Brasil, com tudo o que a tabela de
+ * As linhas da Westlink e da 3CQ para o Brasil, com tudo o que a tabela de
  * preços diz de cada uma. "Conferir conta" pergunta às APIs quais linhas
- * estão liberadas (Westlink) e o saldo (LTSD) — é também o teste mais rápido
+ * estão liberadas (Westlink) e o saldo (3CQ) — é também o teste mais rápido
  * de que as credenciais funcionam.
  */
 export function CarriersPage() {
@@ -272,8 +272,8 @@ function ProviderAccounts({ providers }: { providers: CarrierProviderStatus[] })
                         )}
                         {!provider.configured && (
                             <span className="text-xs leading-relaxed text-muted dark:text-night-muted">
-                                {provider.integration === 'LTSD'
-                                    ? t('carrier.page.ltsdNotConfigured')
+                                {provider.integration === '3CQ'
+                                    ? t('carrier.page.threeCqNotConfigured')
                                     : t('carrier.page.notConfigured')}
                             </span>
                         )}

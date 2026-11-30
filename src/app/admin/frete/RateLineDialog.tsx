@@ -25,7 +25,7 @@ import { emptyPricing, PricingEditor } from './PricingEditor';
 
 /** Valores já preenchidos ao cadastrar (ex.: linha da conta Westlink). */
 export interface RateLinePreset {
-    integration?: 'WESTLINK' | 'LTSD';
+    integration?: 'WESTLINK' | '3CQ';
     code?: string;
     originalName?: string;
 }
@@ -34,7 +34,7 @@ export interface RateLinePreset {
 interface FormState {
     modalityId: string;
     supplierId: string;
-    integration: '' | 'WESTLINK' | 'LTSD';
+    integration: '' | 'WESTLINK' | '3CQ';
     code: string;
     name: string;
     originalName: string;
@@ -324,7 +324,7 @@ export function RateLineDialog({
                             options={[
                                 { value: '', label: t('shippingTable.lineForm.noIntegration') },
                                 { value: 'WESTLINK', label: t('shippingTable.lineForm.westlink') },
-                                { value: 'LTSD', label: t('shippingTable.lineForm.ltsd') },
+                                { value: '3CQ', label: t('shippingTable.lineForm.threeCq') },
                             ]}
                             value={form.integration}
                         />
