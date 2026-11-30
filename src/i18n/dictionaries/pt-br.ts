@@ -689,7 +689,7 @@ export const ptBR = {
             schemaHelp: {
                 title: 'Formato esperado',
                 description:
-                    'Cada produto aceita os mesmos campos do formulário de novo produto. Categorias e subcategorias são referenciadas pelo slug, não pelo ID. O campo opcional "images" aceita URLs https de fotos — elas são baixadas e enviadas ao nosso armazenamento automaticamente. Produtos são sempre criados como rascunho — publicar continua sendo feito produto a produto depois da importação. Para PJ, use "salesChannel" (RETAIL_ONLY, WHOLESALE_ONLY ou BOTH), "wholesaleAmountMinor", "wholesaleMinQuantity" (só em BOTH) e "unitsPerPackage". Produto na categoria "caixa-master" entra como WHOLESALE_ONLY quando o canal não é informado e precisa de "weightGrams". Para o invoice, use "customsNameEn", "customsNameZh", "hsCode" (só dígitos), "customsBrand", "customsMaterial", "customsPurpose" e "customsElectricMagnetic" (true ou false).',
+                    'Cada produto aceita os mesmos campos do formulário de novo produto. Categorias e subcategorias são referenciadas pelo slug, não pelo ID. O campo opcional "images" aceita URLs https de fotos — elas são baixadas e enviadas ao nosso armazenamento automaticamente. Produtos são sempre criados como rascunho — publicar continua sendo feito produto a produto depois da importação. Para PJ, use "salesChannel" (RETAIL_ONLY, WHOLESALE_ONLY ou BOTH), "wholesaleAmountMinor", "wholesaleMinQuantity" (só em BOTH) e "unitsPerPackage". Produto de atacado precisa informar "salesChannel" e "weightGrams". Para o invoice, use "customsNameEn", "customsNameZh", "hsCode" (só dígitos), "customsBrand", "customsMaterial", "customsPurpose" e "customsElectricMagnetic" (true ou false).',
             },
             previewTitle: 'Produtos encontrados',
             previewCaption: 'Lista de produtos do arquivo',
@@ -961,7 +961,8 @@ export const ptBR = {
             languageHint: 'Etiqueta do card e filtro da loja.',
             notInformed: 'Não informado',
             languages: {
-                ZH: 'Chinês',
+                ZH: 'Chinês simplificado',
+                ZH_HANT: 'Chinês tradicional',
                 JA: 'Japonês',
                 EN: 'Inglês',
                 KO: 'Coreano',
@@ -996,6 +997,7 @@ export const ptBR = {
                 createdTitle: '{{name}} criado como rascunho',
             },
             categoriesDescription: 'Onde o produto aparece na navegação da loja.',
+            categoryGroups: { TYPE: 'Tipo de produto', COLLECTION: 'Coleções' },
             publishHint: 'Só publique depois de enviar as imagens.',
             finishedToast: '{{name}} está pronto.',
         },
@@ -1047,14 +1049,20 @@ export const ptBR = {
                 'Produto novo desta categoria já vem com estes dados no invoice. Só preenche o que estiver vazio no produto.',
             wholesaleOnlyHint:
                 'A categoria aparece só na vitrine de atacado. Onde cada produto aparece continua definido pelo canal de venda dele.',
+            kindLabel: 'Tipo',
+            kindHint:
+                'Tipo de produto entra no filtro "Tipo" e no menu da loja. Coleção é uma campanha (ex.: Pokémon 30 anos), com filtro próprio; o produto da coleção também precisa de um tipo.',
+            kinds: { TYPE: 'Tipo de produto', COLLECTION: 'Coleção' },
         },
         wholesaleOnlyBadge: 'Só PJ',
+        collectionBadge: 'Coleção',
         deleteCategoryConfirm: 'Remover esta categoria e suas subcategorias?',
         deleteSubcategoryConfirm: 'Remover esta subcategoria?',
         subcategories: {
             empty: 'Nenhuma subcategoria.',
             addButton: 'Adicionar subcategoria',
-            description: 'Subdivisão dentro da categoria.',
+            description:
+                'Franquia dentro da categoria (ex.: Pokémon). Use o mesmo slug em todas as categorias: é ele que liga o filtro "Franquia" da loja.',
             editTitle: 'Editar subcategoria',
             deleteTitle: 'Excluir {{name}}',
             createdFeedback: 'Subcategoria criada.',

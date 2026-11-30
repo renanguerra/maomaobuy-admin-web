@@ -179,11 +179,13 @@ export function CategoriesPage() {
                 <div className="grid gap-4">
                     {categories.map((category) => (
                         <SectionCard
-                            description={
-                                category.wholesaleOnly
-                                    ? `/${category.slug} · ${t('categories.wholesaleOnlyBadge')}`
-                                    : `/${category.slug}`
-                            }
+                            description={[
+                                `/${category.slug}`,
+                                category.kind === 'COLLECTION' && t('categories.collectionBadge'),
+                                category.wholesaleOnly && t('categories.wholesaleOnlyBadge'),
+                            ]
+                                .filter(Boolean)
+                                .join(' · ')}
                             flush
                             key={category.id}
                             title={category.name}
@@ -292,6 +294,7 @@ export function CategoriesPage() {
                         ? {
                               name: dialog.category.name,
                               slug: dialog.category.slug,
+                              kind: dialog.category.kind,
                               wholesaleOnly: dialog.category.wholesaleOnly,
                               invoiceDefaults: {
                                   customsNameEn: dialog.category.customsNameEn,

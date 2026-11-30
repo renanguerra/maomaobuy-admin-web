@@ -63,7 +63,7 @@ const TEMPLATE = [
         salesChannel: 'WHOLESALE_ONLY',
         wholesaleAmountMinor: '100000',
         unitsPerPackage: 20,
-        categories: ['caixa-master'],
+        categories: ['booster-box'],
     },
 ];
 
