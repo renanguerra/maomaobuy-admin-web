@@ -3496,6 +3496,7 @@ export const ptBR = {
             influencer_commission_basis_points: 'Comissão padrão',
             influencer_coupon_max_uses_per_user: 'Usos do cupom por cliente',
             user_address_limit: 'Endereços por cliente',
+            japanese_min_order_brl_minor: 'Pedido mínimo de produtos japoneses',
         },
     },
     messages: {

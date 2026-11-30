@@ -56,6 +56,7 @@ const KNOWN = {
     influencer_commission_basis_points: { group: 'influencers', unit: 'percent' },
     influencer_coupon_max_uses_per_user: { group: 'influencers' },
     user_address_limit: { group: 'other' },
+    japanese_min_order_brl_minor: { group: 'other', unit: 'brl' },
 } as const satisfies Record<string, { group: SettingGroup; unit?: SettingUnit }>;
 
 export type KnownSettingKey = keyof typeof KNOWN;
