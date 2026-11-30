@@ -79,7 +79,8 @@ export type BulkImportImage = { kind: 'url'; url: string } | { kind: 'file'; fil
 /** Arquivos da pasta escolhida, pelo caminho relativo à pasta (ex.: `slug/1-vitrine.png`). */
 export type BulkImportLocalFiles = ReadonlyMap<string, File>;
 
-const IMAGE_EXTENSIONS = /\.(png|jpe?g|webp|gif|avif)$/i;
+/** Só imagem entra pela pasta: PDF ou vídeo citado por engano não vira mídia do produto. */
+export const IMAGE_EXTENSIONS = /\.(png|jpe?g|webp|gif|avif)$/i;
 const MAX_IMAGES = 10;
 
 export type BulkImportRowResult = { ok: true; payload: BulkImportPayload } | { ok: false; error: string };
@@ -152,6 +153,8 @@ function resolveImages(raw: unknown, slug: string, localFiles?: BulkImportLocalF
                 `Campo "images[${index}]" precisa começar com https:// — para usar arquivos, importe a pasta.`,
             );
         const path = normalizePath(value);
+        if (!IMAGE_EXTENSIONS.test(path))
+            throw new Error(`Imagem "${value}" precisa ser PNG, JPG, WebP, GIF ou AVIF.`);
         for (const candidate of [path, `${slug}/${path}`]) {
             const file = localFiles.get(candidate);
             if (file) return { kind: 'file', file, path: candidate };

@@ -15,7 +15,12 @@ import { api, ApiError } from '@/services/api';
 import type { AdminCategory, AdminProduct } from '@/types/api';
 import { money } from '@/types/api';
 import { uploadProductMediaFile } from '../upload-product-media';
-import { parseBulkImportDocument, type BulkImportLocalFiles, type BulkImportRow } from './bulk-import-parser';
+import {
+    IMAGE_EXTENSIONS,
+    parseBulkImportDocument,
+    type BulkImportLocalFiles,
+    type BulkImportRow,
+} from './bulk-import-parser';
 
 /** Produtos importados ao mesmo tempo. */
 const IMPORT_CONCURRENCY = 3;
@@ -184,7 +189,7 @@ export function BulkImportProductsPage() {
             setFolderInfo({
                 name: rootName,
                 json: json.name,
-                images: [...files.keys()].filter((path) => /\.(png|jpe?g|webp|gif|avif)$/i.test(path)).length,
+                images: [...files.keys()].filter((path) => IMAGE_EXTENSIONS.test(path)).length,
             });
             if (categoriesState === 'ready') handleParse(text, files);
         } catch {
@@ -233,7 +238,15 @@ export function BulkImportProductsPage() {
                 }),
             );
 
-            if (publish) {
+            // Produto que devia ter foto e não ficou com nenhuma não vai à loja
+            // vazio: fica como rascunho, com o aviso de publicação falha.
+            const missingAllImages = images.length > 0 && imagesImported === 0;
+            if (publish && missingAllImages) {
+                setOutcomes((current) => ({
+                    ...current,
+                    [row.index]: { ...current[row.index], publishFailed: true },
+                }));
+            } else if (publish) {
                 try {
                     await api(`/products/${created.id}`, {
                         method: 'PATCH',
