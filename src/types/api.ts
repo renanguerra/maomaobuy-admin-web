@@ -964,10 +964,14 @@ export interface AdminSubcategory {
     slug: string;
 }
 
+export type CategoryKind = 'TYPE' | 'COLLECTION';
+
 export interface AdminCategory {
     id: string;
     name: string;
     slug: string;
+    /** Tipo de produto ou coleção (campanha), 30/11/2026. */
+    kind: CategoryKind;
     wholesaleOnly: boolean;
     /** Padrões do invoice para o produto novo da categoria (26/11/2026). */
     customsNameEn: string | null;

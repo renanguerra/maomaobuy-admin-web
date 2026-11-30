@@ -318,7 +318,7 @@ export function ProductFormFields({
                             onChange={(event) => patch({ language: event.target.value })}
                             options={[
                                 { value: '', label: t('products.new.notInformed') },
-                                ...(['ZH', 'JA', 'EN', 'KO', 'PT', 'MULTI'] as const).map((code) => ({
+                                ...(['ZH', 'ZH_HANT', 'JA', 'EN', 'KO', 'PT', 'MULTI'] as const).map((code) => ({
                                     value: code,
                                     label: t(`products.new.languages.${code}`),
                                 })),
@@ -499,39 +499,50 @@ export function ProductFormFields({
                     description={t('products.new.categoriesDescription')}
                     title={t('products.new.categoriesTitle')}
                 >
-                    <div className="grid gap-4">
-                        {categories.map((category) => (
-                            <div key={category.id}>
-                                <Checkbox
-                                    checked={values.categoryIds.includes(category.id)}
-                                    label={category.name}
-                                    onChange={() => {
-                                        // Marcar a categoria completa o invoice vazio com os padrões dela.
-                                        if (!values.categoryIds.includes(category.id)) {
-                                            const defaults = invoiceDefaultsFor(category, values);
-                                            if (defaults) patch(defaults);
-                                        }
-                                        toggleCategory(category.id);
-                                    }}
-                                />
-                                {category.subcategories.length > 0 && (
-                                    <div className="mt-2 ml-6 flex flex-wrap gap-x-5 gap-y-2">
-                                        {category.subcategories.map((subcategory) => (
+                    <div className="grid gap-6">
+                        {(['TYPE', 'COLLECTION'] as const).map((kind) => {
+                            const group = categories.filter((category) => (category.kind ?? 'TYPE') === kind);
+                            if (group.length === 0) return null;
+                            return (
+                                <div className="grid gap-4" key={kind}>
+                                    <p className="m-0 text-xs font-semibold tracking-wide text-muted uppercase dark:text-night-muted">
+                                        {t(`products.new.categoryGroups.${kind}`)}
+                                    </p>
+                                    {group.map((category) => (
+                                        <div key={category.id}>
                                             <Checkbox
-                                                checked={values.subcategoryIds.includes(subcategory.id)}
-                                                key={subcategory.id}
-                                                label={
-                                                    <span className="font-normal text-muted dark:text-night-muted">
-                                                        {subcategory.name}
-                                                    </span>
-                                                }
-                                                onChange={() => toggleSubcategory(subcategory.id)}
+                                                checked={values.categoryIds.includes(category.id)}
+                                                label={category.name}
+                                                onChange={() => {
+                                                    // Marcar a categoria completa o invoice vazio com os padrões dela.
+                                                    if (!values.categoryIds.includes(category.id)) {
+                                                        const defaults = invoiceDefaultsFor(category, values);
+                                                        if (defaults) patch(defaults);
+                                                    }
+                                                    toggleCategory(category.id);
+                                                }}
                                             />
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        ))}
+                                            {category.subcategories.length > 0 && (
+                                                <div className="mt-2 ml-6 flex flex-wrap gap-x-5 gap-y-2">
+                                                    {category.subcategories.map((subcategory) => (
+                                                        <Checkbox
+                                                            checked={values.subcategoryIds.includes(subcategory.id)}
+                                                            key={subcategory.id}
+                                                            label={
+                                                                <span className="font-normal text-muted dark:text-night-muted">
+                                                                    {subcategory.name}
+                                                                </span>
+                                                            }
+                                                            onChange={() => toggleSubcategory(subcategory.id)}
+                                                        />
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            );
+                        })}
                     </div>
                 </SectionCard>
             )}
