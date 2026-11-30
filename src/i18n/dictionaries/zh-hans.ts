@@ -3386,6 +3386,7 @@ export const zhHans: Messages = {
             influencer_commission_basis_points: '默认佣金',
             influencer_coupon_max_uses_per_user: '每位客户优惠券使用次数',
             user_address_limit: '每位客户地址上限',
+            japanese_min_order_brl_minor: '日版商品最低订单金额',
         },
     },
     messages: {
