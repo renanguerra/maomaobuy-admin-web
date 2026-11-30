@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Alert } from '@/components/admin/Alert';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -13,6 +13,8 @@ import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
 import { CARRIER_CARGO_TYPES, type CarrierCargoType } from '@/types/carrier';
 import {
+    DELIVERY_CARRIERS,
+    INTEGRATION_LABELS,
     TAX_MODES,
     TRACKING_LEVELS,
     type RatePricing,
@@ -23,18 +25,20 @@ import {
 } from '@/types/shipping-table';
 import { emptyPricing, PricingEditor } from './PricingEditor';
 
-/** Valores já preenchidos ao cadastrar (ex.: linha da conta Westlink). */
+/** Valores já preenchidos ao cadastrar (linha da conta Westlink, "+ Linha" de uma modalidade). */
 export interface RateLinePreset {
     integration?: 'WESTLINK' | '3CQ';
     code?: string;
     originalName?: string;
+    modalityId?: string;
+    supplierId?: string;
 }
 
 /** Campos numéricos como texto: o formulário aceita vazio. */
 interface FormState {
     modalityId: string;
     supplierId: string;
-    integration: '' | 'WESTLINK' | '3CQ';
+    deliveryCarrier: string;
     code: string;
     name: string;
     originalName: string;
@@ -69,11 +73,21 @@ interface FormState {
 const text = (value: number | null | undefined) => (value === null || value === undefined ? '' : String(value));
 const cm = (mm: number | null | undefined) => (mm === null || mm === undefined ? '' : String(mm / 10));
 
-function initialState(line: ShippingRateLine | null, preset: RateLinePreset | undefined): FormState {
+function initialState(
+    line: ShippingRateLine | null,
+    preset: RateLinePreset | undefined,
+    table: ShippingTable,
+): FormState {
+    // Linha da conta Westlink: já vem com a transportadora que tem essa API.
+    const presetCarrier =
+        preset?.supplierId ??
+        (preset?.integration
+            ? table.carriers.find((carrier) => carrier.integration === preset.integration)?.id
+            : undefined);
     return {
-        modalityId: line?.modalityId ?? '',
-        supplierId: line?.supplierId ?? '',
-        integration: line?.integration ?? preset?.integration ?? '',
+        modalityId: line?.modalityId ?? preset?.modalityId ?? '',
+        supplierId: line?.supplierId ?? presetCarrier ?? '',
+        deliveryCarrier: line?.deliveryCarrier ?? (preset?.integration ? 'Correios' : ''),
         code: line?.code ?? preset?.code ?? '',
         name: line?.name ?? '',
         originalName: line?.originalName ?? preset?.originalName ?? '',
@@ -171,10 +185,12 @@ export function RateLineDialog({
 }) {
     const { t } = useTranslation();
     const confirm = useConfirm();
-    const [form, setForm] = useState<FormState>(() => initialState(line, preset));
+    const [form, setForm] = useState<FormState>(() => initialState(line, preset, table));
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string>();
 
+    const deliveryListId = useId();
+    const carrier = table.carriers.find((option) => option.id === form.supplierId);
     const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
         setForm((current) => ({ ...current, [key]: value }));
     const optional = (label: string) => `${label} (${t('shippingTable.lineForm.optional')})`;
@@ -187,9 +203,9 @@ export function RateLineDialog({
             await api(line ? `/shipping-table/lines/${line.id}` : '/shipping-table/lines', {
                 method: line ? 'PUT' : 'POST',
                 body: JSON.stringify({
-                    modalityId: form.modalityId || null,
-                    supplierId: form.supplierId || null,
-                    integration: form.integration || null,
+                    modalityId: form.modalityId,
+                    supplierId: form.supplierId,
+                    deliveryCarrier: form.deliveryCarrier,
                     code: form.code,
                     name: form.name,
                     originalName: form.originalName,
@@ -300,34 +316,48 @@ export function RateLineDialog({
                 <Section title={t('shippingTable.lineForm.sectionIdentity')}>
                     <div className="grid gap-3 sm:grid-cols-2">
                         <Select
-                            label={t('shippingTable.lineForm.modality')}
-                            onChange={(event) => set('modalityId', event.target.value)}
-                            options={[
-                                { value: '', label: t('shippingTable.lineForm.noModality') },
-                                ...table.modalities.map((modality) => ({ value: modality.id, label: modality.name })),
-                            ]}
-                            value={form.modalityId}
-                        />
-                        <Select
-                            label={t('shippingTable.lineForm.supplier')}
+                            hint={
+                                carrier?.integration
+                                    ? t('shippingTable.lineForm.carrierApiHint', {
+                                          api: INTEGRATION_LABELS[carrier.integration],
+                                      })
+                                    : undefined
+                            }
+                            label={t('shippingTable.lineForm.carrier')}
                             onChange={(event) => set('supplierId', event.target.value)}
                             options={[
-                                { value: '', label: t('shippingTable.lineForm.noSupplier') },
-                                ...table.suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name })),
+                                { value: '', label: t('shippingTable.lineForm.choose') },
+                                ...table.carriers.map((option) => ({ value: option.id, label: option.name })),
                             ]}
+                            required
                             value={form.supplierId}
                         />
                         <Select
-                            hint={t('shippingTable.lineForm.integrationHint')}
-                            label={t('shippingTable.lineForm.integration')}
-                            onChange={(event) => set('integration', event.target.value as FormState['integration'])}
+                            hint={t('shippingTable.lineForm.modalityHint')}
+                            label={t('shippingTable.lineForm.modality')}
+                            onChange={(event) => set('modalityId', event.target.value)}
                             options={[
-                                { value: '', label: t('shippingTable.lineForm.noIntegration') },
-                                { value: 'WESTLINK', label: t('shippingTable.lineForm.westlink') },
-                                { value: '3CQ', label: t('shippingTable.lineForm.threeCq') },
+                                { value: '', label: t('shippingTable.lineForm.choose') },
+                                ...table.modalities.map((modality) => ({ value: modality.id, label: modality.name })),
                             ]}
-                            value={form.integration}
+                            required
+                            value={form.modalityId}
                         />
+                        <Input
+                            hint={t('shippingTable.lineForm.deliveryCarrierHint')}
+                            label={t('shippingTable.lineForm.deliveryCarrier')}
+                            list={deliveryListId}
+                            maxLength={80}
+                            minLength={2}
+                            onChange={(event) => set('deliveryCarrier', event.target.value)}
+                            required
+                            value={form.deliveryCarrier}
+                        />
+                        <datalist id={deliveryListId}>
+                            {DELIVERY_CARRIERS.map((value) => (
+                                <option key={value} value={value} />
+                            ))}
+                        </datalist>
                         <div className="grid grid-cols-[1fr_6rem] gap-3">
                             <Input
                                 label={t('shippingTable.lineForm.code')}

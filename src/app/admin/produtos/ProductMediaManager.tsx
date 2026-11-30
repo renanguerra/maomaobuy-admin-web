@@ -10,9 +10,9 @@ import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { Input } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/LanguageProvider';
-import { api, uploadToPresignedUrl } from '@/services/api';
-import type { AdminProductMedia, PresignedUpload } from '@/types/api';
-import { mediaTypeFromMimeType } from './media-utils';
+import { api } from '@/services/api';
+import type { AdminProductMedia } from '@/types/api';
+import { ProductMediaUploadError, uploadProductMediaFile } from './upload-product-media';
 
 interface ProductMediaManagerProps {
     productId: string;
@@ -53,20 +53,13 @@ export function ProductMediaManager({ productId, media, onChanged }: ProductMedi
     }
 
     async function uploadOne(file: File, sortOrder: number) {
-        const type = mediaTypeFromMimeType(file.type);
-        if (!type) throw new Error(t('products.media.unsupportedType', { name: file.name }));
-
-        const presigned = await api<PresignedUpload>(`/products/${productId}/media/upload-url`, {
-            method: 'POST',
-            body: JSON.stringify({ type, mimeType: file.type, sizeBytes: file.size }),
-        });
-        const uploadResponse = await uploadToPresignedUrl(presigned, file);
-        if (!uploadResponse.ok) throw new Error(t('products.media.uploadFailed', { name: file.name }));
-
-        await api(`/products/${productId}/media`, {
-            method: 'POST',
-            body: JSON.stringify({ key: presigned.key, type, mimeType: file.type, sizeBytes: file.size, sortOrder }),
-        });
+        try {
+            await uploadProductMediaFile(productId, file, sortOrder);
+        } catch (err) {
+            if (err instanceof ProductMediaUploadError)
+                throw new Error(t(`products.media.${err.reason}`, { name: err.fileName }));
+            throw err;
+        }
     }
 
     async function handleFiles(files: File[]) {

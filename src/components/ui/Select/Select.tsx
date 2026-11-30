@@ -7,6 +7,41 @@ export interface SelectOption {
     value: string;
     label: string;
     disabled?: boolean;
+    /** Opções seguidas com o mesmo grupo saem juntas num `<optgroup>`. */
+    group?: string;
+}
+
+function renderOption(option: SelectOption) {
+    return (
+        <option disabled={option.disabled} key={option.value} value={option.value}>
+            {option.label}
+        </option>
+    );
+}
+
+/** Agrupa opções seguidas do mesmo `group`; as sem grupo ficam soltas. */
+function renderOptions(options: readonly SelectOption[]) {
+    const nodes: ReactNode[] = [];
+    let index = 0;
+    while (index < options.length) {
+        const group = options[index].group;
+        if (!group) {
+            nodes.push(renderOption(options[index]));
+            index += 1;
+            continue;
+        }
+        const members: SelectOption[] = [];
+        while (index < options.length && options[index].group === group) {
+            members.push(options[index]);
+            index += 1;
+        }
+        nodes.push(
+            <optgroup key={`group:${group}:${index}`} label={group}>
+                {members.map(renderOption)}
+            </optgroup>,
+        );
+    }
+    return nodes;
 }
 
 export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children'> {
@@ -55,11 +90,7 @@ export function Select({
                 {...props}
             >
                 {placeholderOption !== undefined && <option value="">{placeholderOption}</option>}
-                {options.map((option) => (
-                    <option disabled={option.disabled} key={option.value} value={option.value}>
-                        {option.label}
-                    </option>
-                ))}
+                {renderOptions(options)}
             </select>
         </Field>
     );

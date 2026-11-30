@@ -32,7 +32,7 @@ import { EmptyState } from '@/components/admin/EmptyState';
 import { ListRow, ListRows } from '@/components/admin/ListRow';
 import { MediaGrid, MediaTile } from '@/components/admin/MediaGrid';
 import { MessageThread } from '@/components/admin/MessageThread';
-import { PageActions } from '@/components/admin/PageActions';
+import { PageActions, type PageAction } from '@/components/admin/PageActions';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { PageNotices } from '@/components/admin/PageNotices';
 import { CopyButton } from '@/components/admin/CopyButton';
@@ -49,7 +49,6 @@ import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import type { MessageKey } from '@/i18n/translations';
 import { useDispatchFields } from '@/services/admin/shipping-modalities';
-import { OTHER_RATE_LINE } from '@/types/shipping-table';
 import { refreshPendingCounts } from '@/services/admin/pending-counts';
 import type { ShippingBox } from '@/types/shipping-box';
 import { useAdminAccountAuth } from '@/services/auth/admin-account-auth';
@@ -70,6 +69,7 @@ import {
 } from '@/types/api';
 import { QuantityBadge } from '@/components/admin/QuantityBadge';
 import { AddPackageItemsDialog } from './AddPackageItemsDialog';
+import { DispatchDialog } from './DispatchDialog';
 import { FreightQuoteDialog } from './FreightQuoteDialog';
 import { PackageHistory } from './PackageHistory';
 import { RemovePackageItemDialog } from './RemovePackageItemDialog';
@@ -148,6 +148,8 @@ const OVERRIDE_TARGETS = [
 ];
 const BEFORE_PAYMENT = ['AWAITING_FREIGHT_QUOTE', 'AWAITING_FREIGHT_PAYMENT'];
 const BEFORE_DISPATCH = [...BEFORE_PAYMENT, 'READY_FOR_DISPATCH'];
+/** Onde o documento do envio de lojista ainda troca (o backend confere o pré-aviso). */
+const RECIPIENT_DOCUMENT_STATUSES = ['DRAFT', 'AWAITING_APPROVAL', ...BEFORE_DISPATCH];
 
 function overrideTargets(pkg: AdminPackage): string[] {
     return OVERRIDE_TARGETS.filter(
@@ -253,13 +255,8 @@ export function PackageDetailPage() {
     const attachmentInputRef = useRef<HTMLInputElement>(null);
     const [invoiceOpen, setInvoiceOpen] = useState(false);
 
-    const { carrierField, modalityField, quoteLineField } = useDispatchFields(
-        dialog === 'dispatch' ||
-            dialog === 'correct-dispatch' ||
-            dialog === 'override-status' ||
-            dialog === 'shipment' ||
-            dialog === 'approve-quote',
-    );
+    // As linhas também descrevem o envio no cartão: carregam sempre.
+    const { lines: dispatchLines, failed: dispatchLinesFailed, lineField, westlinkLineId } = useDispatchFields(true);
 
     const load = useCallback(() => {
         api<AdminPackage>(`/packages/${params.id}`)
@@ -281,6 +278,25 @@ export function PackageDetailPage() {
         void refreshPendingCounts();
     }
 
+    const [switchingDocument, setSwitchingDocument] = useState(false);
+
+    /** Lojista: CPF do endereço ou CNPJ da conta, até o pré-aviso na transportadora. */
+    async function switchRecipientDocument(document: 'CPF' | 'CNPJ') {
+        setSwitchingDocument(true);
+        try {
+            const updated = await api<AdminPackage>(`/packages/${params.id}/recipient-document`, {
+                method: 'PUT',
+                body: JSON.stringify({ document }),
+            });
+            setPkg(updated);
+            notify({ tone: 'success', title: t('packages.detail.feedback.recipientDocument') });
+        } catch (err) {
+            reportError(err);
+        } finally {
+            setSwitchingDocument(false);
+        }
+    }
+
     function reportError(err: unknown) {
         notify({
             tone: 'danger',
@@ -300,9 +316,8 @@ export function PackageDetailPage() {
                     reason: values.reason,
                     status: values.status,
                     notifyCustomer: values.notifyCustomer === 'yes',
-                    carrier: values.carrier || undefined,
                     trackingCode: values.trackingCode || undefined,
-                    shippingModalityId: values.shippingModalityId || undefined,
+                    freightRateLineId: values.freightRateLineId || undefined,
                 }),
             });
             applyUpdate(updated, t('packages.detail.feedback.statusOverridden'));
@@ -347,16 +362,11 @@ export function PackageDetailPage() {
         }
 
         if (action === 'shipment' || action === 'approve-quote') {
-            // "Outra" = nenhuma linha cadastrada serviu; o backend guarda nulo.
             try {
                 const route = action === 'approve-quote' ? 'approve-and-quote' : 'shipment';
                 const updated = await api<AdminPackage>(`/packages/${params.id}/${route}`, {
                     method: 'POST',
-                    body: JSON.stringify({
-                        ...values,
-                        freightRateLineId:
-                            values.freightRateLineId === OTHER_RATE_LINE ? null : values.freightRateLineId,
-                    }),
+                    body: JSON.stringify(values),
                 });
                 applyUpdate(
                     updated,
@@ -630,173 +640,63 @@ export function PackageDetailPage() {
     // O backend aceita armazém, financeiro e SUPERADMIN; para os outros o campo só mostra.
     const canEditPackaging = ['WAREHOUSE', 'FINANCE', 'SUPERADMIN'].includes(admin?.role ?? '');
 
-    /** O valor e o lápis que o corrige, na mesma linha. */
-    const editable = (value: ReactNode, label: string, target: Exclude<DialogKind, null>, allowed: boolean) =>
-        allowed ? (
-            <span className="inline-flex items-center gap-1">
-                {value}
-                <Button
-                    aria-label={label}
-                    className="-my-2"
-                    iconOnly
-                    onClick={() => setDialog(target)}
-                    size="small"
-                    title={label}
-                    variant="ghost"
-                >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-            </span>
-        ) : (
-            value
-        );
-    const dash = t('common.dash');
-    const hasSize = pkg.lengthMillimeters && pkg.widthMillimeters && pkg.heightMillimeters;
-    const transportRows: SummaryRow[] = [
-        // Com envio na Westlink, transportadora e linha já estão no bloco dela.
-        ...(hasCarrierShipment ? [] : [{ label: t('packages.detail.fields.carrier'), value: pkg.carrier ?? dash }]),
-        ...(pkg.carrierService && !hasCarrierShipment
-            ? [{ label: t('packages.detail.fields.carrierService'), value: pkg.carrierService }]
-            : []),
-        {
-            label: t('packages.detail.fields.trackingCode'),
-            value: editable(
-                <span className="min-w-0 break-all">{pkg.trackingCode ?? dash}</span>,
-                t('packages.detail.actions.correctDispatch'),
-                'correct-dispatch',
-                canCorrectDispatch,
-            ),
+    // Linha do pacote, como está na tabela (para o cartão Envio e o despacho).
+    const packageLine = dispatchLines?.find((candidate) => candidate.id === pkg.freightRateLineId);
+    const lineHasApi = Boolean(packageLine?.integration);
+    // Ações do envio, no cartão Envio: o próximo passo em destaque, o resto em "Mais ações".
+    const envioActions: (PageAction | false)[] = [
+        pkg.status === 'AWAITING_FREIGHT_QUOTE' && {
+            key: 'quote-freight',
+            label: t('packages.detail.actions.quoteFreight'),
+            icon: Wallet,
+            tone: 'primary',
+            onClick: () => setDialog('shipment'),
         },
-        ...(pkg.shippedAt
-            ? [
-                  { label: t('packages.detail.fields.shippedAt'), value: formatDate(pkg.shippedAt) },
-                  ...(pkg.deliveredAt
-                      ? [
-                            { label: t('packages.detail.fields.deliveredAt'), value: formatDate(pkg.deliveredAt) },
-                            {
-                                label: t('packages.detail.fields.transitTime'),
-                                value: t('packages.detail.fields.transitDays', {
-                                    count: transitDays(pkg.shippedAt, pkg.deliveredAt),
-                                }),
-                            },
-                        ]
-                      : []),
-              ]
-            : []),
-    ];
-    const volumeRows: SummaryRow[] = [
-        {
-            label: t('packages.detail.fields.weight'),
-            value: editable(
-                pkg.weightGrams ? kilograms(pkg.weightGrams) : dash,
-                t('packages.detail.actions.editMeasurements'),
-                'measurements',
-                true,
-            ),
+        canEditItems &&
+            !freightPaid && {
+                key: 'set-shipping',
+                label: t('packages.detail.actions.setShipping'),
+                icon: Wallet,
+                onClick: () => setDialog('shipment'),
+            },
+        canRequoteFreight && {
+            key: 'requote',
+            label: t('packages.detail.actions.requoteFreight'),
+            icon: Wallet,
+            onClick: () => setDialog('shipment'),
+        },
+        canQuoteCarrier && {
+            key: 'carrier-quote',
+            label: t('carrier.quote.action'),
+            icon: Truck,
+            onClick: () => setDialog('carrier-quote'),
+        },
+        // Linha com API: o próximo passo é criar o envio nela (no cartão);
+        // informar o rastreio à mão fica como alternativa.
+        pkg.status === 'READY_FOR_DISPATCH' && {
+            key: 'dispatch',
+            label:
+                lineHasApi || hasCarrierShipment
+                    ? t('carrier.section.manualDispatch')
+                    : t('packages.detail.actions.dispatch'),
+            icon: Send,
+            tone: lineHasApi || hasCarrierShipment ? 'default' : 'primary',
+            inline: !(lineHasApi || hasCarrierShipment),
+            onClick: () => setDialog('dispatch'),
+        },
+        canCorrectDispatch && {
+            key: 'correct-dispatch',
+            label: t('packages.detail.actions.correctDispatch'),
+            icon: Pencil,
+            onClick: () => setDialog('correct-dispatch'),
         },
         {
-            label: t('packages.detail.fields.dimensions'),
-            value: hasSize
-                ? `${Number(pkg.lengthMillimeters) / 10} × ${Number(pkg.widthMillimeters) / 10} × ${Number(pkg.heightMillimeters) / 10} cm`
-                : dash,
+            key: 'measurements',
+            label: t('packages.detail.actions.editMeasurements'),
+            icon: Pencil,
+            onClick: () => setDialog('measurements'),
         },
     ];
-    const chargeRows: SummaryRow[] = [
-        {
-            label: t('packages.detail.fields.shipping'),
-            value: editable(
-                pkg.shippingAmountMinor && pkg.shippingCurrency
-                    ? money(pkg.shippingAmountMinor, pkg.shippingCurrency)
-                    : dash,
-                t('packages.detail.actions.requoteFreight'),
-                'shipment',
-                canRequoteFreight,
-            ),
-        },
-        {
-            label: t('packages.detail.fields.storageFee'),
-            value: money(pkg.storageFeeAmountMinor, pkg.shippingCurrency ?? 'CNY'),
-        },
-        ...(pkg.couponCode
-            ? [
-                  {
-                      label: t('packages.detail.fields.coupon', { code: pkg.couponCode }),
-                      value: `−${money(pkg.discountAmountMinor, pkg.shippingCurrency ?? 'CNY')}`,
-                  },
-              ]
-            : []),
-        {
-            label: t('packages.detail.fields.totalDue'),
-            value:
-                pkg.totalDueAmountMinor && pkg.shippingCurrency
-                    ? money(pkg.totalDueAmountMinor, pkg.shippingCurrency)
-                    : dash,
-            emphasis: true,
-        },
-        ...(pkg.totalDueAmountMinor || pkg.paidAt
-            ? [
-                  {
-                      label: t('packages.detail.paymentStatus'),
-                      value: pkg.paidAt
-                          ? t('packages.detail.paidAt', { date: formatDate(pkg.paidAt) })
-                          : t('packages.detail.notPaid'),
-                  },
-              ]
-            : []),
-        ...(pkg.shippedAt && shipsToBrazil
-            ? [
-                  {
-                      label: t('packages.detail.fields.importTax'),
-                      value: editable(
-                          pkg.importTaxAmountMinor === null
-                              ? t('packages.detail.fields.importTaxUnknown')
-                              : pkg.importTaxAmountMinor === '0'
-                                ? t('packages.detail.fields.importTaxNone')
-                                : money(pkg.importTaxAmountMinor, 'BRL'),
-                          t('packages.detail.actions.importTax'),
-                          'import-tax',
-                          canEditPackaging,
-                      ),
-                  },
-              ]
-            : []),
-    ];
-    // O que ainda define o envio; corrigir um dado é o lápis da linha dele.
-    const shippingActions = [
-        canEditItems && !freightPaid && (
-            <Button
-                key="set-shipping"
-                leadingIcon={<Wallet className="h-4 w-4" aria-hidden="true" />}
-                onClick={() => setDialog('shipment')}
-                size="small"
-                variant="secondary"
-            >
-                {t('packages.detail.actions.setShipping')}
-            </Button>
-        ),
-        canQuoteCarrier && (
-            <Button
-                key="carrier-quote"
-                leadingIcon={<Truck className="h-4 w-4" aria-hidden="true" />}
-                onClick={() => setDialog('carrier-quote')}
-                size="small"
-                variant="secondary"
-            >
-                {t('carrier.quote.action')}
-            </Button>
-        ),
-        pkg.status === 'READY_FOR_DISPATCH' && hasCarrierShipment && (
-            <Button
-                key="manual-dispatch"
-                leadingIcon={<Send className="h-4 w-4" aria-hidden="true" />}
-                onClick={() => setDialog('dispatch')}
-                size="small"
-                variant="secondary"
-            >
-                {t('carrier.section.manualDispatch')}
-            </Button>
-        ),
-    ].filter(Boolean);
 
     return (
         <div className="grid gap-4">
@@ -863,23 +763,6 @@ export function PackageDetailPage() {
                                     icon: Wallet,
                                     tone: 'primary',
                                     onClick: () => setDialog('approve-quote'),
-                                },
-                            pkg.status === 'AWAITING_FREIGHT_QUOTE' && {
-                                key: 'quote-freight',
-                                label: t('packages.detail.actions.quoteFreight'),
-                                icon: Wallet,
-                                tone: 'primary',
-                                onClick: () => setDialog('shipment'),
-                            },
-                            // Com envio Westlink criado, o despacho é pelo envio
-                            // (mesmo rastreio da etiqueta); o manual fica no card.
-                            pkg.status === 'READY_FOR_DISPATCH' &&
-                                !hasCarrierShipment && {
-                                    key: 'dispatch',
-                                    label: t('packages.detail.actions.dispatch'),
-                                    icon: Send,
-                                    tone: 'primary',
-                                    onClick: () => setDialog('dispatch'),
                                 },
                             trackingStep && {
                                 key: 'tracking',
@@ -1046,9 +929,10 @@ export function PackageDetailPage() {
                     </SectionCard>
 
                     <CarrierShipmentSection
-                        actions={shippingActions}
+                        actions={envioActions}
                         carrierEnabled={pkg.status === 'READY_FOR_DISPATCH' || Boolean(pkg.shippedAt)}
-                        chargeRows={chargeRows}
+                        line={packageLine}
+                        onImportTax={canEditPackaging ? () => setDialog('import-tax') : undefined}
                         declaration={
                             pkg.declaration && (
                                 <div className="grid gap-2">
@@ -1090,8 +974,6 @@ export function PackageDetailPage() {
                         }}
                         pkg={pkg}
                         preferredChannelCode={carrierSelection?.channelCode}
-                        transportRows={transportRows}
-                        volumeRows={volumeRows}
                     />
 
                     {invoiceOpen && (
@@ -1316,6 +1198,25 @@ export function PackageDetailPage() {
                                 ),
                             )}
                         </address>
+                        {/* Só pacote de lojista (tem declaração) escolhe o documento. */}
+                        {pkg.declaration && !pkg.shippedAt && RECIPIENT_DOCUMENT_STATUSES.includes(pkg.status) && (
+                            <Button
+                                className="mt-3"
+                                loading={switchingDocument}
+                                onClick={() =>
+                                    void switchRecipientDocument(
+                                        pkg.destination.recipientTaxIdType === 'CNPJ' ? 'CPF' : 'CNPJ',
+                                    )
+                                }
+                                size="small"
+                                type="button"
+                                variant="secondary"
+                            >
+                                {pkg.destination.recipientTaxIdType === 'CNPJ'
+                                    ? t('packages.detail.fields.switchToCpf')
+                                    : t('packages.detail.fields.switchToCnpj')}
+                            </Button>
+                        )}
                     </SectionCard>
 
                     <CustomerCard
@@ -1440,7 +1341,8 @@ export function PackageDetailPage() {
                         : t('packages.detail.dialogs.shipment.description')
                 }
                 destinationCountry={pkg.destination.countryCode || 'BR'}
-                lineField={quoteLineField(pkg, carrierSelection?.channelCode)}
+                lineField={lineField(pkg, { preferredLineId: westlinkLineId(carrierSelection?.channelCode) })}
+                lines={dispatchLines}
                 onCancel={() => setDialog(null)}
                 onConfirm={handleActionConfirm}
                 open={dialog === 'shipment'}
@@ -1456,54 +1358,30 @@ export function PackageDetailPage() {
                 }}
                 description={t('packages.detail.dialogs.approveQuote.description')}
                 destinationCountry={pkg.destination.countryCode || 'BR'}
-                lineField={quoteLineField(pkg, carrierSelection?.channelCode)}
+                lineField={lineField(pkg, { preferredLineId: westlinkLineId(carrierSelection?.channelCode) })}
+                lines={dispatchLines}
                 onCancel={() => setDialog(null)}
                 onConfirm={handleActionConfirm}
                 open={dialog === 'approve-quote'}
                 title={t('packages.detail.dialogs.approveQuote.title')}
             />
-            <ActionDialog
-                confirmLabel={t('packages.detail.dialogs.dispatch.confirmLabel')}
-                description={t('packages.detail.dialogs.dispatch.description')}
-                onCancel={() => setDialog(null)}
-                onConfirm={handleActionConfirm}
-                open={dialog === 'dispatch'}
-                requireTotp={false}
-                title={t('packages.detail.dialogs.dispatch.title')}
-                fields={[
-                    modalityField(pkg),
-                    carrierField(),
-                    {
-                        name: 'trackingCode',
-                        label: t('packages.detail.dialogs.dispatch.trackingCode'),
-                        placeholder: t('packages.detail.dialogs.dispatch.trackingCodePlaceholder'),
-                        minLength: 2,
-                        maxLength: 100,
-                        wide: true,
-                    },
-                ]}
-            />
-            <ActionDialog
-                confirmLabel={t('packages.detail.dialogs.correctDispatch.confirmLabel')}
-                description={t('packages.detail.dialogs.correctDispatch.description')}
-                onCancel={() => setDialog(null)}
-                onConfirm={handleActionConfirm}
-                open={dialog === 'correct-dispatch'}
-                requireTotp={false}
-                title={t('packages.detail.dialogs.correctDispatch.title')}
-                fields={[
-                    modalityField(pkg),
-                    carrierField({ defaultValue: pkg.carrier ?? undefined }),
-                    {
-                        name: 'trackingCode',
-                        label: t('packages.detail.dialogs.dispatch.trackingCode'),
-                        defaultValue: pkg.trackingCode ?? undefined,
-                        minLength: 2,
-                        maxLength: 100,
-                        wide: true,
-                    },
-                ]}
-            />
+            {(dialog === 'dispatch' || dialog === 'correct-dispatch') && (
+                <DispatchDialog
+                    lines={dispatchLines}
+                    linesFailed={dispatchLinesFailed}
+                    mode={dialog === 'dispatch' ? 'dispatch' : 'correct'}
+                    onClose={() => setDialog(null)}
+                    onDone={(updated) =>
+                        applyUpdate(
+                            updated,
+                            dialog === 'dispatch'
+                                ? t('packages.detail.feedback.dispatch')
+                                : t('packages.detail.feedback.correctDispatch'),
+                        )
+                    }
+                    pkg={pkg}
+                />
+            )}
             <ActionDialog
                 confirmLabel={t('packages.detail.dialogs.overrideStatus.confirmLabel')}
                 description={t('packages.detail.dialogs.overrideStatus.description')}
@@ -1534,11 +1412,9 @@ export function PackageDetailPage() {
                     ...(pkg.shippedAt
                         ? []
                         : [
-                              modalityField(pkg, { optional: true }),
-                              carrierField({
-                                  hint: t('packages.detail.dialogs.overrideStatus.carrierHint'),
-                                  minLength: undefined,
+                              lineField(pkg, {
                                   optional: true,
+                                  hint: t('packages.detail.dialogs.overrideStatus.carrierHint'),
                               }),
                               {
                                   name: 'trackingCode',

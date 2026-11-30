@@ -15,6 +15,7 @@ const ACTION_LABELS: Record<string, MessageKey> = {
     CANCEL_PACKAGE: 'packages.detail.history.cancelled',
     SET_PACKAGE_SHIPMENT_DETAILS: 'packages.detail.history.freightSet',
     SET_PACKAGE_MEASUREMENTS: 'packages.detail.history.measurements',
+    SET_PACKAGE_RECIPIENT_DOCUMENT: 'packages.detail.history.recipientDocument',
     DISPATCH_PACKAGE: 'packages.detail.history.dispatched',
     CORRECT_PACKAGE_SHIPMENT: 'packages.detail.history.trackingCorrected',
     FAIL_PACKAGE_SHIPMENT: 'packages.detail.history.shippingFailure',

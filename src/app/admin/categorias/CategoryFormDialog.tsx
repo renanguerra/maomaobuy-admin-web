@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { Select } from '@/components/ui/Select';
+import type { CategoryKind } from '@/types/api';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { slugify } from './slugify';
 
@@ -14,6 +16,8 @@ const FORM_ID = 'category-form';
 export interface CategoryFormValues {
     name: string;
     slug: string;
+    /** Só categoria: tipo de produto ou coleção. */
+    kind?: CategoryKind;
     /** Só categoria: subcategoria segue a visibilidade da categoria. */
     wholesaleOnly?: boolean;
     /** Só categoria: padrões do invoice que o produto novo herda. Vazio = nulo. */
@@ -105,6 +109,7 @@ function CategoryForm({
     const [slug, setSlug] = useState(initialValues?.slug ?? '');
     const [slugTouched, setSlugTouched] = useState(Boolean(initialValues));
     const [wholesaleOnly, setWholesaleOnly] = useState(initialValues?.wholesaleOnly ?? false);
+    const [kind, setKind] = useState<CategoryKind>(initialValues?.kind ?? 'TYPE');
     const [invoice, setInvoice] = useState<Record<string, string>>(() =>
         Object.fromEntries(INVOICE_DEFAULT_FIELDS.map(({ key }) => [key, initialValues?.invoiceDefaults?.[key] ?? ''])),
     );
@@ -119,6 +124,7 @@ function CategoryForm({
                 name: name.trim(),
                 slug,
                 ...(showWholesaleOnly && {
+                    kind,
                     wholesaleOnly,
                     invoiceDefaults: Object.fromEntries(
                         INVOICE_DEFAULT_FIELDS.map(({ key }) => [key, invoice[key].trim() || null]),
@@ -157,6 +163,18 @@ function CategoryForm({
                 required
                 value={slug}
             />
+            {showWholesaleOnly && (
+                <Select
+                    hint={t('categories.newCategory.kindHint')}
+                    label={t('categories.newCategory.kindLabel')}
+                    onChange={(event) => setKind(event.target.value as CategoryKind)}
+                    options={(['TYPE', 'COLLECTION'] as const).map((value) => ({
+                        value,
+                        label: t(`categories.newCategory.kinds.${value}`),
+                    }))}
+                    value={kind}
+                />
+            )}
             {showWholesaleOnly && (
                 <Checkbox
                     checked={wholesaleOnly}

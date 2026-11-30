@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api } from '@/services/api';
 import type { ActionDialogField } from '@/components/admin/ActionDialog';
+import type { SelectOption } from '@/components/ui/Select';
 import type { AdminPackage } from '@/types/api';
-import { OTHER_RATE_LINE, SHIPPING_CARRIERS, type DispatchOptions } from '@/types/shipping-table';
+import type { DispatchLine, DispatchOptions } from '@/types/shipping-table';
 
 /**
- * Modalidades cadastradas em Frete. Só busca com `enabled` (diálogo aberto):
- * ver um pacote não precisa delas. Falhou, reabrir o diálogo tenta de novo.
+ * Linhas completas para cotar e despachar (`GET /shipping-table/dispatch-options`).
+ * Só busca com `enabled`. Falhou, mudar `enabled` tenta de novo.
  */
-export function useDispatchOptions(enabled: boolean) {
-    const [options, setOptions] = useState<DispatchOptions>();
+export function useDispatchLines(enabled: boolean) {
+    const [lines, setLines] = useState<DispatchLine[]>();
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
@@ -19,7 +20,7 @@ export function useDispatchOptions(enabled: boolean) {
         api<DispatchOptions>('/shipping-table/dispatch-options')
             .then((loaded) => {
                 if (!current) return;
-                setOptions(loaded);
+                setLines(loaded.lines);
                 setFailed(false);
             })
             .catch(() => current && setFailed(true));
@@ -28,108 +29,79 @@ export function useDispatchOptions(enabled: boolean) {
         };
     }, [enabled]);
 
-    return { options, failed };
+    return { lines, failed };
+}
+
+/** "Econômico · Westlink · entrega Correios": o que escolher a linha define. */
+export function lineSummary(line: DispatchLine, deliveredBy: (carrier: string) => string): string {
+    return [line.modalityName, line.carrierName, deliveredBy(line.deliveryCarrier)].join(' · ');
 }
 
 /**
- * Campos de despacho do `ActionDialog`. A modalidade é sempre uma das
- * cadastradas; a que o pacote já usa continua na lista mesmo depois de
- * excluída, para corrigir o rastreio sem trocar a modalidade.
+ * Opções do seletor de linha (30/11/2026): agrupadas pela modalidade, com a
+ * transportadora no rótulo. Só linhas ativas do país do pacote; a linha que
+ * o pacote já usa continua na lista mesmo desativada.
+ */
+export function lineOptions(
+    lines: readonly DispatchLine[],
+    pkg: Pick<AdminPackage, 'freightRateLineId' | 'destination'>,
+    inactiveLabel: (label: string) => string,
+): SelectOption[] {
+    const country = pkg.destination?.countryCode || 'BR';
+    return lines
+        .filter((line) => line.id === pkg.freightRateLineId || (line.isActive && line.destinationCountry === country))
+        .map((line) => {
+            const label = `${line.code} · ${line.name} · ${line.carrierName}`;
+            return {
+                value: line.id,
+                label: line.isActive ? label : inactiveLabel(label),
+                group: line.modalityName,
+            };
+        });
+}
+
+/**
+ * Campos de linha para `ActionDialog` e para a cotação. Escolher a linha é
+ * escolher modalidade, transportadora e quem entrega: não há campo para cada.
  */
 export function useDispatchFields(enabled: boolean) {
     const { t } = useTranslation();
-    const { options, failed } = useDispatchOptions(enabled);
+    const { lines, failed } = useDispatchLines(enabled);
 
-    function modalityField(
+    function lineField(
         pkg: AdminPackage,
-        { optional = false, westlinkCode }: { optional?: boolean; westlinkCode?: string } = {},
-    ): ActionDialogField {
-        const modalities = options?.modalities ?? [];
-        // A linha consultada na cotação já diz a modalidade provável.
-        const quotedLineModality = options?.quoteLines.find((line) => line.id === pkg.freightRateLineId)?.modalityId;
-        const currentIsListed = modalities.some((modality) => modality.id === pkg.shippingModalityId);
-        const loading = !options && !failed;
-        const hint = failed
-            ? t('packages.detail.dialogs.dispatch.modalityError')
-            : options && modalities.length === 0
-              ? t('packages.detail.dialogs.dispatch.modalityEmpty')
-              : // Pacote de quando a modalidade era texto livre.
-                pkg.carrierService && !pkg.shippingModalityId
-                ? t('packages.detail.dialogs.dispatch.modalityPrevious', { name: pkg.carrierService })
-                : undefined;
-        return {
-            name: 'shippingModalityId',
-            kind: 'select',
-            label: t('packages.detail.dialogs.dispatch.modality'),
-            placeholder: loading ? t('common.loading') : t('packages.detail.dialogs.dispatch.modalityPlaceholder'),
+        {
+            optional = false,
+            preferredLineId,
             hint,
-            optional,
-            defaultValue:
-                pkg.shippingModalityId ??
-                (westlinkCode ? options?.westlinkModalities[westlinkCode] : undefined) ??
-                quotedLineModality ??
-                '',
-            options: [
-                ...modalities.map((modality) => ({
-                    value: modality.id,
-                    label: modality.isActive
-                        ? modality.name
-                        : t('packages.detail.dialogs.dispatch.modalityInactive', { name: modality.name }),
-                })),
-                ...(pkg.shippingModalityId && !currentIsListed
-                    ? [{ value: pkg.shippingModalityId, label: pkg.carrierService ?? pkg.shippingModalityId }]
-                    : []),
-            ],
-        };
-    }
-
-    function carrierField(extra: Partial<ActionDialogField> = {}): ActionDialogField {
-        return {
-            name: 'carrier',
-            label: t('packages.detail.dialogs.dispatch.carrier'),
-            placeholder: t('packages.detail.dialogs.dispatch.carrierPlaceholder'),
-            suggestions: SHIPPING_CARRIERS,
-            minLength: 2,
-            maxLength: 120,
-            ...extra,
-        };
-    }
-
-    /**
-     * Linha de frete consultada para chegar no custo. Obrigatória: é o que
-     * ensina o preço das linhas sob consulta. "Outra" quando nenhuma
-     * cadastrada serviu. `channelCode` vem da cotação pela API (Westlink ou 3CQ).
-     */
-    function quoteLineField(pkg: AdminPackage, channelCode?: string): ActionDialogField {
-        const country = pkg.destination?.countryCode || 'BR';
-        const lines = (options?.quoteLines ?? []).filter(
-            (line) => line.destinationCountry === country && (line.isActive || line.id === pkg.freightRateLineId),
+        }: { optional?: boolean; preferredLineId?: string; hint?: string } = {},
+    ): ActionDialogField {
+        const options = lineOptions(lines ?? [], pkg, (label) =>
+            t('packages.detail.dialogs.shipment.rateLineInactive', { label }),
         );
-        // Código da cotação pela API só vale para linha com API (Westlink ou 3CQ):
-        // uma linha manual pode ter o mesmo código.
-        const fromApi = channelCode
-            ? lines.find((line) => line.integration !== null && line.code === channelCode)?.id
-            : undefined;
         return {
             name: 'freightRateLineId',
             kind: 'select',
             label: t('packages.detail.dialogs.shipment.rateLine'),
             hint: failed
                 ? t('packages.detail.dialogs.shipment.rateLineError')
-                : t('packages.detail.dialogs.shipment.rateLineHint'),
+                : lines && options.length === 0
+                  ? t('packages.detail.dialogs.shipment.rateLineEmpty')
+                  : (hint ?? t('packages.detail.dialogs.shipment.rateLineHint')),
             placeholder:
-                !options && !failed ? t('common.loading') : t('packages.detail.dialogs.shipment.rateLinePlaceholder'),
-            defaultValue: fromApi ?? pkg.freightRateLineId ?? '',
+                !lines && !failed ? t('common.loading') : t('packages.detail.dialogs.shipment.rateLinePlaceholder'),
+            defaultValue: preferredLineId ?? pkg.freightRateLineId ?? '',
+            optional,
             wide: true,
-            options: [
-                ...lines.map((line) => ({
-                    value: line.id,
-                    label: `${line.code} · ${line.name}${line.onRequest ? ` (${t('packages.detail.dialogs.shipment.rateLineOnRequest')})` : ''}`,
-                })),
-                { value: OTHER_RATE_LINE, label: t('packages.detail.dialogs.shipment.rateLineOther') },
-            ],
+            options,
         };
     }
 
-    return { modalityField, carrierField, quoteLineField };
+    /** Linha da cotação pela API da Westlink: o código do canal na transportadora com essa API. */
+    function westlinkLineId(channelCode: string | undefined): string | undefined {
+        if (!channelCode) return undefined;
+        return lines?.find((line) => line.integration !== null && line.code === channelCode)?.id;
+    }
+
+    return { lines, failed, lineField, westlinkLineId };
 }

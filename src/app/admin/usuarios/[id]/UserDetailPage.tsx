@@ -561,7 +561,12 @@ export function UserDetailPage() {
                         : t('users.detail.dialogs.markInternal.title')
                 }
             />
-            <CreatePackageDialog onClose={() => setDialog(null)} open={dialog === 'create-package'} userId={user.id} />
+            <CreatePackageDialog
+                isWholesale={user.accountType === 'WHOLESALE'}
+                onClose={() => setDialog(null)}
+                open={dialog === 'create-package'}
+                userId={user.id}
+            />
         </div>
     );
 }

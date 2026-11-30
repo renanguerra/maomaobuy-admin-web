@@ -1,117 +1,231 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { ShieldCheck, Truck } from 'lucide-react';
+import { useState } from 'react';
+import Link from 'next/link';
+import { MapPin, Plus, ShieldCheck, Truck } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
-import { CarrierChannelBadges, CarrierChannelDetails, CarrierSimulator } from '@/components/admin/CarrierShipments';
+import { CopyButton } from '@/components/admin/CopyButton';
+import { EmptyState } from '@/components/admin/EmptyState';
 import { FreightTabs } from '@/components/admin/FreightTabs';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { SectionCard } from '@/components/admin/SectionCard';
 import { SkeletonCards } from '@/components/admin/Skeleton';
 import { StatusPill } from '@/components/admin/StatusPill';
-import { Button } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
+import type { SupplierStatus } from '@/types/api';
+import { carrierMoney, type CarrierChannels, type CarrierProviderStatus } from '@/types/carrier';
 import {
-    carrierMoney,
-    carrierName,
-    kilograms,
-    type CarrierChannel,
-    type CarrierChannels,
-    type CarrierProviderStatus,
-} from '@/types/carrier';
+    INTEGRATION_LABELS,
+    receivingAddressText,
+    type ShippingCarrier,
+    type ShippingRateLine,
+} from '@/types/shipping-table';
+import { useShippingTable } from '../frete/ShippingTablePage';
 
 /**
- * As linhas da Westlink e da 3CQ para o Brasil, com tudo o que a tabela de
- * preços diz de cada uma. "Conferir conta" pergunta às APIs quais linhas
- * estão liberadas (Westlink) e o saldo (3CQ) — é também o teste mais rápido
- * de que as credenciais funcionam.
+ * Transportadoras (30/11/2026): quem contratamos para levar o pacote. É o
+ * cadastro de fornecedor de frete, com a API (Westlink ou 3CQ) e o endereço de
+ * recebimento — o armazém dela na China, para onde o nosso armazém manda os
+ * pacotes. As linhas de cada uma ficam em Modalidades e linhas.
  */
 export function CarriersPage() {
     const { t } = useTranslation();
-    const [data, setData] = useState<CarrierChannels>();
-    const [error, setError] = useState<string>();
-    const [checking, setChecking] = useState(false);
-
-    const load = useCallback(
-        (check: boolean) => {
-            api<CarrierChannels>(`/carrier-shipments/channels${check ? '?check=true' : ''}`)
-                .then((loaded) => {
-                    setData(loaded);
-                    setError(undefined);
-                })
-                .catch((err) => setError(err instanceof ApiError ? err.message : t('common.errors.generic')))
-                .finally(() => setChecking(false));
-        },
-        [t],
-    );
-
-    useEffect(() => {
-        load(false);
-    }, [load]);
+    const { table, error } = useShippingTable();
 
     return (
         <div className="grid gap-6">
             <FreightTabs />
             <PageHeader
-                description={t('carrier.page.description')}
-                title={t('carrier.page.title')}
+                description={t('carriers.description')}
+                title={t('freightTabs.carriers')}
                 actions={
-                    <Button
-                        disabled={!data?.configured}
-                        leadingIcon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
-                        loading={checking}
-                        onClick={() => {
-                            setChecking(true);
-                            load(true);
-                        }}
+                    <ButtonLink
+                        href="/admin/fornecedores/novo?tipo=SHIPPING"
+                        leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
                         size="small"
-                        variant="secondary"
                     >
-                        {t('carrier.page.checkAccount')}
-                    </Button>
+                        {t('carriers.new')}
+                    </ButtonLink>
                 }
             />
-
             {error && (
                 <Alert tone="danger" title={t('common.errors.loadTitle')}>
                     <p>{error}</p>
                 </Alert>
             )}
-            {data && !data.configured && (
-                <Alert tone="warning" title={t('carrier.page.notConfiguredTitle')}>
-                    <p>{t('carrier.page.notConfigured')}</p>
-                </Alert>
-            )}
-            {data?.providers
-                ?.filter((provider) => provider.accountError)
-                .map((provider) => (
-                    <Alert
-                        key={provider.integration}
-                        tone="danger"
-                        title={t('carrier.page.accountError', { carrier: provider.name })}
-                    >
-                        <p>{provider.accountError}</p>
-                    </Alert>
-                ))}
-            {data?.providers && <ProviderAccounts providers={data.providers} />}
-            {!data && !error && <SkeletonCards label={t('carrier.page.title')} />}
-
-            {data && <CarrierSimulator />}
-
-            {data && <ChannelComparison channels={data.channels} />}
-
-            {data && (
+            {!table && !error && <SkeletonCards label={t('freightTabs.carriers')} />}
+            {table && table.carriers.length === 0 && <EmptyState title={t('carriers.empty')} />}
+            {table && (
                 <div className="grid gap-5 xl:grid-cols-2">
-                    {data.channels.map((channel) => (
-                        <ChannelCard channel={channel} key={channel.code} />
+                    {table.carriers.map((carrier) => (
+                        <CarrierCard
+                            carrier={carrier}
+                            key={carrier.id}
+                            lines={table.lines.filter((line) => line.supplierId === carrier.id)}
+                            apiConfigured={carrier.integration ? table.apiConfigured[carrier.integration] : false}
+                        />
                     ))}
                 </div>
             )}
+        </div>
+    );
+}
 
+function CarrierCard({
+    carrier,
+    lines,
+    apiConfigured,
+}: {
+    carrier: ShippingCarrier;
+    lines: ShippingRateLine[];
+    apiConfigured: boolean;
+}) {
+    const { t } = useTranslation();
+    const active = lines.filter((line) => line.isActive);
+    const address = carrier.receivingAddress;
+
+    return (
+        <SectionCard
+            action={
+                <ButtonLink href={`/admin/fornecedores/${carrier.id}/editar`} size="small" variant="ghost">
+                    {t('carriers.edit')}
+                </ButtonLink>
+            }
+            description={
+                <span className="flex flex-wrap items-center gap-1.5">
+                    {carrier.integration ? (
+                        <StatusPill tone={apiConfigured ? 'success' : 'warning'}>
+                            {apiConfigured
+                                ? t('carriers.apiOn', { api: INTEGRATION_LABELS[carrier.integration] })
+                                : t('carriers.apiNotConfigured', { api: INTEGRATION_LABELS[carrier.integration] })}
+                        </StatusPill>
+                    ) : (
+                        <StatusPill tone="neutral">{t('carriers.manual')}</StatusPill>
+                    )}
+                    {carrier.status !== 'ACTIVE' && (
+                        <StatusPill tone="neutral">
+                            {t(`suppliers.statuses.${carrier.status as SupplierStatus}`)}
+                        </StatusPill>
+                    )}
+                    <span>{t('carriers.lineCount', { active: active.length, total: lines.length })}</span>
+                </span>
+            }
+            icon={<Truck aria-hidden="true" />}
+            title={carrier.name}
+        >
+            <div className="grid gap-4 text-sm">
+                <div className="grid gap-1">
+                    <p className="m-0 flex items-center gap-1.5 text-xs font-semibold text-muted uppercase dark:text-night-muted">
+                        <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t('carriers.receivingAddress')}
+                    </p>
+                    {address ? (
+                        <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg bg-background p-3 dark:bg-night-soft">
+                            <div className="min-w-0">
+                                <p className="m-0 font-semibold text-ink dark:text-night-text">
+                                    {address.recipient} · <span className="mm-data">{address.phone}</span>
+                                </p>
+                                <p className="m-0 break-words text-ink dark:text-night-text">{address.address}</p>
+                                {address.notes && (
+                                    <p className="m-0 mt-1 text-xs text-muted dark:text-night-muted">{address.notes}</p>
+                                )}
+                            </div>
+                            <CopyButton iconOnly label={t('carriers.copy')} text={receivingAddressText(address)} />
+                        </div>
+                    ) : (
+                        <p className="m-0 rounded-lg bg-amber-50 p-3 text-amber-800 dark:bg-night-soft dark:text-night-warning">
+                            {t('carriers.noAddress')}
+                        </p>
+                    )}
+                </div>
+
+                <div className="grid gap-1">
+                    <p className="m-0 text-xs font-semibold text-muted uppercase dark:text-night-muted">
+                        {t('carriers.lines')}
+                    </p>
+                    {lines.length === 0 ? (
+                        <p className="m-0 text-muted dark:text-night-muted">{t('carriers.noLines')}</p>
+                    ) : (
+                        <ul className="m-0 grid list-none gap-1 p-0">
+                            {lines.map((line) => (
+                                <li className="flex flex-wrap items-baseline gap-x-2" key={line.id}>
+                                    <span className="mm-data font-semibold text-ink dark:text-night-text">
+                                        {line.code}
+                                    </span>
+                                    <span className="text-ink dark:text-night-text">{line.name}</span>
+                                    <span className="text-xs text-muted dark:text-night-muted">
+                                        {[line.modalityName, line.deliveryCarrier].filter(Boolean).join(' · ')}
+                                    </span>
+                                    {!line.isActive && (
+                                        <StatusPill tone="neutral">{t('shippingTable.status.inactive')}</StatusPill>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    <Link
+                        className="text-primary no-underline hover:underline dark:text-night-accent"
+                        href="/admin/frete"
+                    >
+                        {t('carriers.openLines')}
+                    </Link>
+                </div>
+
+                {carrier.integration === 'WESTLINK' && apiConfigured && <WestlinkAccount />}
+                {carrier.integration === '3CQ' && apiConfigured && <ThreeCqAccount />}
+            </div>
+        </SectionCard>
+    );
+}
+
+/**
+ * Conferir a conta Westlink: testa as credenciais e lista canais liberados
+ * que ainda não estão na tabela, com link para cadastrar.
+ */
+function WestlinkAccount() {
+    const { t } = useTranslation();
+    const [data, setData] = useState<CarrierChannels>();
+    const [error, setError] = useState<string>();
+    const [checking, setChecking] = useState(false);
+
+    function check() {
+        setChecking(true);
+        api<CarrierChannels>('/carrier-shipments/channels?check=true')
+            .then((loaded) => {
+                setData(loaded);
+                setError(undefined);
+            })
+            .catch((err) => setError(err instanceof ApiError ? err.message : t('common.errors.generic')))
+            .finally(() => setChecking(false));
+    }
+
+    return (
+        <div className="grid gap-2 border-t border-line pt-3 dark:border-night-line">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="m-0 text-xs font-semibold text-muted uppercase dark:text-night-muted">
+                    {t('carriers.account')}
+                </p>
+                <Button
+                    leadingIcon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+                    loading={checking}
+                    onClick={check}
+                    size="small"
+                    variant="secondary"
+                >
+                    {t('carrier.page.checkAccount')}
+                </Button>
+            </div>
+            {error && <p className="m-0 text-origin-700 dark:text-night-coral">{error}</p>}
+            {data?.accountError && <p className="m-0 text-origin-700 dark:text-night-coral">{data.accountError}</p>}
+            {data && !data.accountError && data.otherAccountChannels.length === 0 && (
+                <p className="m-0 text-muted dark:text-night-muted">{t('carriers.accountOk')}</p>
+            )}
             {data && data.otherAccountChannels.length > 0 && (
-                <SectionCard description={t('carrier.page.otherChannelsHint')} title={t('carrier.page.otherChannels')}>
-                    <ul className="m-0 grid list-none gap-1 p-0 text-sm sm:grid-cols-2">
+                <>
+                    <p className="m-0 text-muted dark:text-night-muted">{t('carrier.page.otherChannelsHint')}</p>
+                    <ul className="m-0 grid list-none gap-1 p-0">
                         {data.otherAccountChannels.map((channel) => (
                             <li key={channel.code}>
                                 <span className="mm-data font-semibold text-ink dark:text-night-text">
@@ -127,159 +241,57 @@ export function CarriersPage() {
                             </li>
                         ))}
                     </ul>
-                </SectionCard>
+                </>
             )}
         </div>
     );
 }
 
-/**
- * As dez linhas lado a lado, para escolher sem ler dez cartões. Cada código
- * leva ao cartão completo.
- */
-function ChannelComparison({ channels }: { channels: CarrierChannel[] }) {
+/** Conferir a conta 3CQ: testa as credenciais e mostra o saldo pré-pago (impostos). */
+function ThreeCqAccount() {
     const { t } = useTranslation();
-    const headers = [
-        t('carrier.page.compare.line'),
-        t('carrier.page.compare.weight'),
-        t('carrier.channel.volumetric'),
-        t('carrier.channel.cargo'),
-        t('carrier.channel.days'),
-        t('carrier.page.compare.account'),
-    ];
+    const [data, setData] = useState<CarrierProviderStatus>();
+    const [error, setError] = useState<string>();
+    const [checking, setChecking] = useState(false);
+
+    function check() {
+        setChecking(true);
+        api<CarrierChannels>('/carrier-shipments/channels?check=true')
+            .then((loaded) => {
+                setData(loaded.providers.find((provider) => provider.integration === '3CQ'));
+                setError(undefined);
+            })
+            .catch((err) => setError(err instanceof ApiError ? err.message : t('common.errors.generic')))
+            .finally(() => setChecking(false));
+    }
+
     return (
-        <SectionCard flush title={t('carrier.page.compare.title')}>
-            <div className="overflow-x-auto">
-                <table className="w-full min-w-[40rem] border-collapse text-sm">
-                    <thead>
-                        <tr className="border-b border-line text-left text-xs text-muted dark:border-night-line dark:text-night-muted">
-                            {headers.map((header) => (
-                                <th className="px-4 py-2 font-semibold" key={header} scope="col">
-                                    {header}
-                                </th>
-                            ))}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {channels.map((channel) => (
-                            <tr
-                                className="border-b border-line last:border-0 dark:border-night-line"
-                                key={channel.code}
-                            >
-                                <th className="px-4 py-2 text-left font-normal" scope="row">
-                                    <span className="text-xs text-muted dark:text-night-muted">
-                                        {carrierName(channel.integration)}
-                                    </span>{' '}
-                                    <a
-                                        className="mm-data font-semibold text-primary no-underline hover:underline dark:text-night-accent"
-                                        href={`#linha-${channel.code}`}
-                                    >
-                                        {channel.code}
-                                    </a>{' '}
-                                    <span className="text-ink dark:text-night-text">{channel.name}</span>
-                                    {channel.preferred && (
-                                        <span className="ml-1.5 align-middle">
-                                            <StatusPill tone="success">{t('carrier.channel.preferred')}</StatusPill>
-                                        </span>
-                                    )}
-                                </th>
-                                <td className="mm-data px-4 py-2 whitespace-nowrap">
-                                    {kilograms(channel.maxWeightGrams)}
-                                </td>
-                                <td className="px-4 py-2 whitespace-nowrap">
-                                    {channel.volumetricDivisor
-                                        ? `÷${channel.volumetricDivisor}`
-                                        : t('carrier.channel.noVolumetric')}
-                                </td>
-                                <td className="px-4 py-2">
-                                    {channel.cargoTypes.map((type) => t(`carrier.cargo.${type}`)).join(', ')}
-                                </td>
-                                <td className="px-4 py-2 whitespace-nowrap">
-                                    {t('carrier.channel.daysValue', {
-                                        min: channel.estimatedDays.min,
-                                        max: channel.estimatedDays.max,
-                                    })}
-                                </td>
-                                <td className="px-4 py-2 whitespace-nowrap">
-                                    {channel.enabledForAccount === null
-                                        ? t('common.dash')
-                                        : channel.enabledForAccount
-                                          ? t('carrier.page.enabled')
-                                          : t('carrier.page.notEnabled')}
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
+        <div className="grid gap-2 border-t border-line pt-3 dark:border-night-line">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="m-0 text-xs font-semibold text-muted uppercase dark:text-night-muted">
+                    {t('carriers.account')}
+                </p>
+                <Button
+                    leadingIcon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+                    loading={checking}
+                    onClick={check}
+                    size="small"
+                    variant="secondary"
+                >
+                    {t('carrier.page.checkAccount')}
+                </Button>
             </div>
-        </SectionCard>
-    );
-}
-
-function ChannelCard({ channel }: { channel: CarrierChannel }) {
-    const { t } = useTranslation();
-    return (
-        <div className="scroll-mt-6" id={`linha-${channel.code}`}>
-            <SectionCard
-                icon={<Truck aria-hidden="true" />}
-                title={
-                    <span className="inline-flex flex-wrap items-center gap-2">
-                        <span className="text-muted dark:text-night-muted">{carrierName(channel.integration)}</span>
-                        <span className="mm-data">{channel.code}</span>
-                        <span>{channel.name}</span>
-                    </span>
-                }
-                action={
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                        <CarrierChannelBadges channel={channel} />
-                        {channel.enabledForAccount !== null && (
-                            <StatusPill tone={channel.enabledForAccount ? 'success' : 'danger'}>
-                                {channel.enabledForAccount ? t('carrier.page.enabled') : t('carrier.page.notEnabled')}
-                            </StatusPill>
-                        )}
-                    </span>
-                }
-            >
-                <CarrierChannelDetails channel={channel} />
-            </SectionCard>
+            {error && <p className="m-0 text-origin-700 dark:text-night-coral">{error}</p>}
+            {data?.accountError && <p className="m-0 text-origin-700 dark:text-night-coral">{data.accountError}</p>}
+            {data && !data.accountError && (
+                <p className="m-0 text-ink dark:text-night-text">
+                    {data.balance
+                        ? t('carrier.page.balance', {
+                              amount: carrierMoney(Math.round(data.balance.amount * 100), data.balance.currency),
+                          })
+                        : t('carriers.accountOk')}
+                </p>
+            )}
         </div>
-    );
-}
-
-/** Cada transportadora com API: ligada ou não e, depois de conferir, o saldo. */
-function ProviderAccounts({ providers }: { providers: CarrierProviderStatus[] }) {
-    const { t } = useTranslation();
-    return (
-        <SectionCard title={t('carrier.page.providers')}>
-            <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
-                {providers.map((provider) => (
-                    <li className="grid gap-1" key={provider.integration}>
-                        <span className="inline-flex flex-wrap items-center gap-2">
-                            <strong className="text-sm text-ink dark:text-night-text">{provider.name}</strong>
-                            <StatusPill tone={provider.configured ? 'success' : 'neutral'}>
-                                {provider.configured ? t('carrier.page.providerOn') : t('carrier.page.providerOff')}
-                            </StatusPill>
-                        </span>
-                        {provider.balance && (
-                            <span className="mm-data text-sm text-ink dark:text-night-text">
-                                {t('carrier.page.balance', {
-                                    amount: carrierMoney(
-                                        Math.round(provider.balance.amount * 100),
-                                        provider.balance.currency,
-                                    ),
-                                })}
-                            </span>
-                        )}
-                        {!provider.configured && (
-                            <span className="text-xs leading-relaxed text-muted dark:text-night-muted">
-                                {provider.integration === '3CQ'
-                                    ? t('carrier.page.threeCqNotConfigured')
-                                    : t('carrier.page.notConfigured')}
-                            </span>
-                        )}
-                    </li>
-                ))}
-            </ul>
-        </SectionCard>
     );
 }

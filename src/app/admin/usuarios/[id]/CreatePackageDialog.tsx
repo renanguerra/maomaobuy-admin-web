@@ -20,6 +20,8 @@ const FORM_ID = 'create-package-form';
 interface CreatePackageDialogProps {
     open: boolean;
     userId: string;
+    /** Lojista escolhe o documento do envio (CNPJ padrão, ou CPF do endereço). */
+    isWholesale: boolean;
     onClose: () => void;
 }
 
@@ -33,7 +35,7 @@ function isMissingTaxId(address: AdminUserAddress) {
  * carregados só quando o diálogo abre — a tela de detalhe do usuário não
  * precisa pagar por duas consultas que quase nunca são usadas.
  */
-export function CreatePackageDialog({ open, userId, onClose }: CreatePackageDialogProps) {
+export function CreatePackageDialog({ open, userId, isWholesale, onClose }: CreatePackageDialogProps) {
     const { t } = useTranslation();
     const [submitting, setSubmitting] = useState(false);
     const [canSubmit, setCanSubmit] = useState(false);
@@ -59,17 +61,24 @@ export function CreatePackageDialog({ open, userId, onClose }: CreatePackageDial
         >
             {/* Montado só enquanto aberto: a lista de itens elegíveis é buscada
                 a cada abertura, e não fica presa ao estado da vez anterior. */}
-            <CreatePackageForm onCanSubmitChange={setCanSubmit} onSubmittingChange={setSubmitting} userId={userId} />
+            <CreatePackageForm
+                isWholesale={isWholesale}
+                onCanSubmitChange={setCanSubmit}
+                onSubmittingChange={setSubmitting}
+                userId={userId}
+            />
         </Modal>
     );
 }
 
 function CreatePackageForm({
     userId,
+    isWholesale,
     onSubmittingChange,
     onCanSubmitChange,
 }: {
     userId: string;
+    isWholesale: boolean;
     onSubmittingChange: (submitting: boolean) => void;
     onCanSubmitChange: (canSubmit: boolean) => void;
 }) {
@@ -123,6 +132,7 @@ function CreatePackageForm({
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         const addressId = String(data.get('addressId') ?? '');
+        const recipientDocument = isWholesale ? String(data.get('recipientDocument') ?? 'CNPJ') : undefined;
         if (!addressId || selectedItemIds.length === 0) return;
 
         onSubmittingChange(true);
@@ -130,7 +140,7 @@ function CreatePackageForm({
         try {
             const pkg = await api<AdminPackage>('/packages', {
                 method: 'POST',
-                body: JSON.stringify({ userId, addressId, orderItemIds: selectedItemIds }),
+                body: JSON.stringify({ userId, addressId, orderItemIds: selectedItemIds, recipientDocument }),
             });
             setCreated(pkg);
             setItems((current) => current?.filter((item) => !selectedItemIds.includes(item.id)));
@@ -182,9 +192,27 @@ function CreatePackageForm({
                         />
                     )}
 
+                    {isWholesale && (
+                        <Select
+                            defaultValue="CNPJ"
+                            label={t('users.createPackage.documentLabel')}
+                            name="recipientDocument"
+                            options={[
+                                { value: 'CNPJ', label: t('users.createPackage.documentCnpj') },
+                                { value: 'CPF', label: t('users.createPackage.documentCpf') },
+                            ]}
+                        />
+                    )}
+
                     {addresses.some(isMissingTaxId) && (
                         <Alert tone="warning">
-                            <p>{t('users.createPackage.addressMissingTaxIdHint')}</p>
+                            <p>
+                                {t(
+                                    isWholesale
+                                        ? 'users.createPackage.wholesaleTaxIdHint'
+                                        : 'users.createPackage.addressMissingTaxIdHint',
+                                )}
+                            </p>
                         </Alert>
                     )}
 

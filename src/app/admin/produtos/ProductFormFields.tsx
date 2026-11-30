@@ -318,7 +318,7 @@ export function ProductFormFields({
                             onChange={(event) => patch({ language: event.target.value })}
                             options={[
                                 { value: '', label: t('products.new.notInformed') },
-                                ...(['ZH', 'JA', 'EN', 'KO', 'PT', 'MULTI'] as const).map((code) => ({
+                                ...(['ZH', 'ZH_HANT', 'JA', 'EN', 'KO', 'PT', 'MULTI'] as const).map((code) => ({
                                     value: code,
                                     label: t(`products.new.languages.${code}`),
                                 })),
@@ -347,83 +347,88 @@ export function ProductFormFields({
                 )}
             </SectionCard>
 
-            <FoldableSection
-                description={t('products.new.invoice.description')}
-                hasData={[
-                    values.customsNameEn,
-                    values.customsNameZh,
-                    values.hsCode,
-                    values.customsBrand,
-                    values.customsMaterial,
-                    values.customsPurpose,
-                    values.customsElectricMagnetic,
-                ].some((value) => value.trim() !== '')}
-                title={t('products.new.invoice.title')}
-            >
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <Input
-                        label={t('products.new.invoice.nameEn')}
-                        maxLength={64}
-                        onChange={(event) => patch({ customsNameEn: event.target.value })}
-                        placeholder="Trading cards"
-                        value={values.customsNameEn}
-                    />
-                    <Input
-                        label={t('products.new.invoice.nameZh')}
-                        maxLength={100}
-                        onChange={(event) => patch({ customsNameZh: event.target.value })}
-                        placeholder="卡牌"
-                        value={values.customsNameZh}
-                    />
-                    <Input
-                        hint={t('products.new.invoice.hsCodeHint')}
-                        inputMode="numeric"
-                        label={t('products.new.invoice.hsCode')}
-                        maxLength={12}
-                        onChange={(event) => patch({ hsCode: event.target.value })}
-                        pattern="\d{4,12}"
-                        placeholder="9504400000"
-                        value={values.hsCode}
-                    />
-                    <Input
-                        label={t('products.new.invoice.brand')}
-                        maxLength={100}
-                        onChange={(event) => patch({ customsBrand: event.target.value })}
-                        placeholder="Pokemon"
-                        value={values.customsBrand}
-                    />
-                    <Input
-                        label={t('products.new.invoice.material')}
-                        maxLength={100}
-                        onChange={(event) => patch({ customsMaterial: event.target.value })}
-                        placeholder="Paper"
-                        value={values.customsMaterial}
-                    />
-                    <Input
-                        label={t('products.new.invoice.purpose')}
-                        maxLength={200}
-                        onChange={(event) => patch({ customsPurpose: event.target.value })}
-                        placeholder="Collectible card game"
-                        value={values.customsPurpose}
-                    />
-                    <Select
-                        label={t('products.new.invoice.electricMagnetic')}
-                        name="customsElectricMagnetic"
-                        onChange={(event) =>
-                            patch({
-                                customsElectricMagnetic: event.target
-                                    .value as ProductForm['values']['customsElectricMagnetic'],
-                            })
-                        }
-                        options={[
-                            { value: '', label: t('products.new.invoice.notInformed') },
-                            { value: 'NO', label: t('products.new.invoice.no') },
-                            { value: 'YES', label: t('products.new.invoice.yes') },
-                        ]}
-                        value={values.customsElectricMagnetic}
-                    />
-                </div>
-            </FoldableSection>
+            {/* A declaração da box sai pelos produtos de dentro (30/11/2026). */}
+            {isBox ? (
+                <p className="m-0 text-sm text-muted dark:text-night-muted">{t('products.new.box.invoiceNote')}</p>
+            ) : (
+                <FoldableSection
+                    description={t('products.new.invoice.description')}
+                    hasData={[
+                        values.customsNameEn,
+                        values.customsNameZh,
+                        values.hsCode,
+                        values.customsBrand,
+                        values.customsMaterial,
+                        values.customsPurpose,
+                        values.customsElectricMagnetic,
+                    ].some((value) => value.trim() !== '')}
+                    title={t('products.new.invoice.title')}
+                >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <Input
+                            label={t('products.new.invoice.nameEn')}
+                            maxLength={64}
+                            onChange={(event) => patch({ customsNameEn: event.target.value })}
+                            placeholder="Trading cards"
+                            value={values.customsNameEn}
+                        />
+                        <Input
+                            label={t('products.new.invoice.nameZh')}
+                            maxLength={100}
+                            onChange={(event) => patch({ customsNameZh: event.target.value })}
+                            placeholder="卡牌"
+                            value={values.customsNameZh}
+                        />
+                        <Input
+                            hint={t('products.new.invoice.hsCodeHint')}
+                            inputMode="numeric"
+                            label={t('products.new.invoice.hsCode')}
+                            maxLength={12}
+                            onChange={(event) => patch({ hsCode: event.target.value })}
+                            pattern="\d{4,12}"
+                            placeholder="9504400000"
+                            value={values.hsCode}
+                        />
+                        <Input
+                            label={t('products.new.invoice.brand')}
+                            maxLength={100}
+                            onChange={(event) => patch({ customsBrand: event.target.value })}
+                            placeholder="Pokemon"
+                            value={values.customsBrand}
+                        />
+                        <Input
+                            label={t('products.new.invoice.material')}
+                            maxLength={100}
+                            onChange={(event) => patch({ customsMaterial: event.target.value })}
+                            placeholder="Paper"
+                            value={values.customsMaterial}
+                        />
+                        <Input
+                            label={t('products.new.invoice.purpose')}
+                            maxLength={200}
+                            onChange={(event) => patch({ customsPurpose: event.target.value })}
+                            placeholder="Collectible card game"
+                            value={values.customsPurpose}
+                        />
+                        <Select
+                            label={t('products.new.invoice.electricMagnetic')}
+                            name="customsElectricMagnetic"
+                            onChange={(event) =>
+                                patch({
+                                    customsElectricMagnetic: event.target
+                                        .value as ProductForm['values']['customsElectricMagnetic'],
+                                })
+                            }
+                            options={[
+                                { value: '', label: t('products.new.invoice.notInformed') },
+                                { value: 'NO', label: t('products.new.invoice.no') },
+                                { value: 'YES', label: t('products.new.invoice.yes') },
+                            ]}
+                            value={values.customsElectricMagnetic}
+                        />
+                    </div>
+                </FoldableSection>
+            )}
 
             {isStore && (
                 <SectionCard
@@ -494,39 +499,50 @@ export function ProductFormFields({
                     description={t('products.new.categoriesDescription')}
                     title={t('products.new.categoriesTitle')}
                 >
-                    <div className="grid gap-4">
-                        {categories.map((category) => (
-                            <div key={category.id}>
-                                <Checkbox
-                                    checked={values.categoryIds.includes(category.id)}
-                                    label={category.name}
-                                    onChange={() => {
-                                        // Marcar a categoria completa o invoice vazio com os padrões dela.
-                                        if (!values.categoryIds.includes(category.id)) {
-                                            const defaults = invoiceDefaultsFor(category, values);
-                                            if (defaults) patch(defaults);
-                                        }
-                                        toggleCategory(category.id);
-                                    }}
-                                />
-                                {category.subcategories.length > 0 && (
-                                    <div className="mt-2 ml-6 flex flex-wrap gap-x-5 gap-y-2">
-                                        {category.subcategories.map((subcategory) => (
+                    <div className="grid gap-6">
+                        {(['TYPE', 'COLLECTION'] as const).map((kind) => {
+                            const group = categories.filter((category) => (category.kind ?? 'TYPE') === kind);
+                            if (group.length === 0) return null;
+                            return (
+                                <div className="grid gap-4" key={kind}>
+                                    <p className="m-0 text-xs font-semibold tracking-wide text-muted uppercase dark:text-night-muted">
+                                        {t(`products.new.categoryGroups.${kind}`)}
+                                    </p>
+                                    {group.map((category) => (
+                                        <div key={category.id}>
                                             <Checkbox
-                                                checked={values.subcategoryIds.includes(subcategory.id)}
-                                                key={subcategory.id}
-                                                label={
-                                                    <span className="font-normal text-muted dark:text-night-muted">
-                                                        {subcategory.name}
-                                                    </span>
-                                                }
-                                                onChange={() => toggleSubcategory(subcategory.id)}
+                                                checked={values.categoryIds.includes(category.id)}
+                                                label={category.name}
+                                                onChange={() => {
+                                                    // Marcar a categoria completa o invoice vazio com os padrões dela.
+                                                    if (!values.categoryIds.includes(category.id)) {
+                                                        const defaults = invoiceDefaultsFor(category, values);
+                                                        if (defaults) patch(defaults);
+                                                    }
+                                                    toggleCategory(category.id);
+                                                }}
                                             />
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        ))}
+                                            {category.subcategories.length > 0 && (
+                                                <div className="mt-2 ml-6 flex flex-wrap gap-x-5 gap-y-2">
+                                                    {category.subcategories.map((subcategory) => (
+                                                        <Checkbox
+                                                            checked={values.subcategoryIds.includes(subcategory.id)}
+                                                            key={subcategory.id}
+                                                            label={
+                                                                <span className="font-normal text-muted dark:text-night-muted">
+                                                                    {subcategory.name}
+                                                                </span>
+                                                            }
+                                                            onChange={() => toggleSubcategory(subcategory.id)}
+                                                        />
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            );
+                        })}
                     </div>
                 </SectionCard>
             )}

@@ -12,7 +12,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
-import { cny } from '@/types/api';
+import { cny, type AdminPackage } from '@/types/api';
 import {
     brl,
     carrierName,
@@ -27,6 +27,8 @@ import {
 import { CarrierChannelBadges, CarrierChannelDetails } from './CarrierChannelDetails';
 
 const FORM_ID = 'create-carrier-shipment-form';
+/** A Westlink recusa nome em inglês mais curto (30/11/2026). */
+const ENGLISH_NAME_MIN_LENGTH = 25;
 
 interface CreateCarrierShipmentDialogProps {
     packageId: string;
@@ -34,6 +36,8 @@ interface CreateCarrierShipmentDialogProps {
     initialChannelCode?: string;
     onClose: () => void;
     onCreated: (result: CarrierRefresh) => void;
+    /** Documento trocado no diálogo: a página do pacote mostra o novo. */
+    onPackageChanged?: (updated: AdminPackage) => void;
 }
 
 interface ItemForm {
@@ -59,6 +63,7 @@ export function CreateCarrierShipmentDialog({
     initialChannelCode,
     onClose,
     onCreated,
+    onPackageChanged,
 }: CreateCarrierShipmentDialogProps) {
     const { t } = useTranslation();
     const needsEnrollment = useTotpEnrollmentGate(true, true);
@@ -76,6 +81,7 @@ export function CreateCarrierShipmentDialog({
     const [items, setItems] = useState<ItemForm[]>([]);
     const [remember, setRemember] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+    const [switchingDocument, setSwitchingDocument] = useState(false);
     const [error, setError] = useState<string>();
     const errorRef = useRef<HTMLDivElement>(null);
 
@@ -135,6 +141,21 @@ export function CreateCarrierShipmentDialog({
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!draft || !consignee) return;
+        // O minLength do navegador só confere campo editado: nome curto que veio
+        // do cadastro passaria, e a recusa da Westlink já gasta o TOTP.
+        // Mínimo de 25 é regra da Westlink; a 3CQ confere no backend (3 palavras).
+        const short = isThreeCq
+            ? []
+            : draft.items.filter((_, index) => items[index].englishName.trim().length < ENGLISH_NAME_MIN_LENGTH);
+        if (short.length > 0) {
+            setError(
+                t('carrier.create.englishNameTooShort', {
+                    count: ENGLISH_NAME_MIN_LENGTH,
+                    names: short.map((item) => item.productName).join(', '),
+                }),
+            );
+            return;
+        }
         const data = new FormData(event.currentTarget);
         setSubmitting(true);
         setError(undefined);
@@ -157,6 +178,7 @@ export function CreateCarrierShipmentDialog({
                     },
                     items: draft.items.map((item, index) => ({
                         orderItemId: item.orderItemId,
+                        productId: item.boxName ? item.productId : null,
                         quantity: item.quantity,
                         englishName: items[index].englishName.trim(),
                         chineseName: items[index].chineseName.trim(),
@@ -177,6 +199,33 @@ export function CreateCarrierShipmentDialog({
     }
 
     const blocked = draft ? !draft.readyToCreate : false;
+
+    /**
+     * Lojista: troca CPF ↔ CNPJ no pacote (o mesmo PUT da página do pacote) e
+     * traz de volta nome e documento novos; o resto do formulário fica.
+     */
+    async function switchDocument(next: 'CPF' | 'CNPJ') {
+        setSwitchingDocument(true);
+        setError(undefined);
+        try {
+            const updated = await api<AdminPackage>(`/packages/${packageId}/recipient-document`, {
+                method: 'PUT',
+                body: JSON.stringify({ document: next }),
+            });
+            onPackageChanged?.(updated);
+            const reloaded = await api<CarrierDraft>(`/packages/${packageId}/carrier-shipments/draft`);
+            setDraft((current) => (current ? { ...current, recipientDocument: reloaded.recipientDocument } : reloaded));
+            setConsignee((current) =>
+                current
+                    ? { ...current, name: reloaded.consignee.name, taxId: reloaded.consignee.taxId }
+                    : reloaded.consignee,
+            );
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : t('common.errors.generic'));
+        } finally {
+            setSwitchingDocument(false);
+        }
+    }
 
     return (
         <Modal
@@ -268,7 +317,14 @@ export function CreateCarrierShipmentDialog({
                         ))}
                     </fieldset>
 
-                    <ConsigneeFields consignee={consignee} districtRequired={isThreeCq} onChange={setConsignee} />
+                    <ConsigneeFields
+                        consignee={consignee}
+                        districtRequired={isThreeCq}
+                        document={draft.recipientDocument}
+                        onChange={setConsignee}
+                        onSwitchDocument={(next) => void switchDocument(next)}
+                        switchingDocument={switchingDocument}
+                    />
 
                     <fieldset className="m-0 grid gap-3 border-0 p-0">
                         <legend className="mb-1 text-sm font-semibold text-ink dark:text-night-text">
@@ -284,7 +340,7 @@ export function CreateCarrierShipmentDialog({
                                 form={items[index]}
                                 isThreeCq={isThreeCq}
                                 item={item}
-                                key={item.orderItemId}
+                                key={item.lineKey}
                                 onChange={(next) =>
                                     setItems((current) =>
                                         current.map((entry, position) => (position === index ? next : entry)),
@@ -335,13 +391,20 @@ export function CreateCarrierShipmentDialog({
 function ConsigneeFields({
     consignee,
     districtRequired,
+    document,
     onChange,
+    onSwitchDocument,
+    switchingDocument,
 }: {
     consignee: CarrierConsignee;
     /** A 3CQ (importação comercial) exige o bairro. */
     districtRequired: boolean;
+    document: CarrierDraft['recipientDocument'];
     onChange: (next: CarrierConsignee) => void;
+    onSwitchDocument: (next: 'CPF' | 'CNPJ') => void;
+    switchingDocument: boolean;
 }) {
+    const isCnpj = document?.current === 'CNPJ';
     const { t } = useTranslation();
     const set = (name: keyof CarrierConsignee) => (event: { target: { value: string } }) =>
         onChange({ ...consignee, [name]: event.target.value });
@@ -351,6 +414,21 @@ function ConsigneeFields({
             <legend className="mb-2 text-sm font-semibold text-ink dark:text-night-text">
                 {t('carrier.create.consignee')}
             </legend>
+            {document?.switchable && (
+                <Select
+                    disabled={switchingDocument}
+                    fieldClassName="sm:col-span-6"
+                    hint={t('carrier.create.documentHint')}
+                    label={t('carrier.create.document')}
+                    name="recipientDocument"
+                    onChange={(event) => onSwitchDocument(event.target.value as 'CPF' | 'CNPJ')}
+                    options={[
+                        { value: 'CPF', label: t('carrier.create.documentCpf') },
+                        { value: 'CNPJ', label: t('carrier.create.documentCnpj') },
+                    ]}
+                    value={document.current}
+                />
+            )}
             <Input
                 fieldClassName="sm:col-span-3"
                 label={t('carrier.create.name')}
@@ -379,10 +457,11 @@ function ConsigneeFields({
             />
             <Input
                 fieldClassName="sm:col-span-2"
-                inputMode="numeric"
-                label={t('carrier.create.taxId')}
+                // CNPJ novo pode ter letras nas 12 primeiras posições.
+                inputMode={isCnpj ? 'text' : 'numeric'}
+                label={isCnpj ? t('carrier.create.taxIdCnpj') : t('carrier.create.taxId')}
                 onChange={set('taxId')}
-                pattern="\d{11}(\d{3})?"
+                pattern={isCnpj ? '[0-9A-Z]{12}\\d{2}' : '\\d{11}'}
                 required
                 value={consignee.taxId ?? ''}
             />
@@ -457,7 +536,14 @@ function DeclarationItem({
     return (
         <div className="grid gap-3 rounded-lg border border-line p-3 dark:border-night-line">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <strong className="text-sm text-ink dark:text-night-text">{item.productName}</strong>
+                <strong className="text-sm text-ink dark:text-night-text">
+                    {item.productName}
+                    {item.boxName && (
+                        <span className="ml-2 text-xs font-normal text-muted dark:text-night-muted">
+                            {t('carrier.create.fromBox', { name: item.boxName })}
+                        </span>
+                    )}
+                </strong>
                 <span className="text-xs text-muted dark:text-night-muted">
                     {t('carrier.create.quantity', { count: item.quantity })} ·{' '}
                     {t('carrier.create.paid', { amount: cny(item.unitPaidAmountMinor) })}
@@ -479,9 +565,15 @@ function DeclarationItem({
             <div className="grid gap-3 sm:grid-cols-6">
                 <Input
                     fieldClassName="sm:col-span-3"
+                    hint={
+                        isThreeCq
+                            ? t('carrier.create.englishNameHintThreeCq')
+                            : t('carrier.create.englishNameHint', { count: form.englishName.trim().length })
+                    }
                     label={t('carrier.create.englishName')}
                     maxLength={64}
-                    minLength={2}
+                    // A Westlink recusa abaixo de 25 (30/11/2026) e o TOTP já foi gasto.
+                    minLength={isThreeCq ? undefined : ENGLISH_NAME_MIN_LENGTH}
                     onChange={set('englishName')}
                     placeholder="Trading cards"
                     required

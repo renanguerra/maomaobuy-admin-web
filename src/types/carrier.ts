@@ -117,9 +117,13 @@ export interface CarrierConsignee {
 }
 
 export interface CarrierDraftItem {
+    /** Único por linha: a box vira uma linha por produto de dentro, com o mesmo `orderItemId`. */
+    lineKey: string;
     orderItemId: string;
     productId: string | null;
     productName: string;
+    /** Box de onde o produto saiu; nulo fora de box. */
+    boxName: string | null;
     quantity: number;
     englishName: string;
     chineseName: string;
@@ -154,6 +158,8 @@ export interface CarrierDraft {
     consignee: CarrierConsignee;
     usdToCnyRate: number;
     cnyToBrlRate: string | null;
+    /** Documento do envio; `switchable` só no pacote de lojista (troca nome e documento juntos). */
+    recipientDocument?: { current: 'CPF' | 'CNPJ'; switchable: boolean };
     items: CarrierDraftItem[];
 }
 

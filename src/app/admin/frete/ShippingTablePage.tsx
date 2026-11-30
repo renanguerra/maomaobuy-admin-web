@@ -1,12 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Layers, Plus, Truck } from 'lucide-react';
+import { AlertTriangle, Plus } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { FreightTabs } from '@/components/admin/FreightTabs';
 import { PageHeader } from '@/components/admin/PageHeader';
-import { PageTabs } from '@/components/admin/PageTabs';
 import { SectionCard } from '@/components/admin/SectionCard';
 import { SkeletonCards } from '@/components/admin/Skeleton';
 import { StatusPill } from '@/components/admin/StatusPill';
@@ -28,8 +27,6 @@ import { LearnedRateDialog } from './LearnedRateDialog';
 import { ModalityDialog } from './ModalityDialog';
 import { usePricingSummary } from './PricingEditor';
 import { RateLineDialog, type RateLinePreset } from './RateLineDialog';
-import { ShippingPerformanceSection } from './ShippingPerformanceSection';
-import { ShippingTableSimulator } from './ShippingTableSimulator';
 
 type Editing =
     | { type: 'modality'; modality: ShippingModality | null }
@@ -37,22 +34,37 @@ type Editing =
     | { type: 'api'; line: ShippingRateLine }
     | { type: 'learned'; line: ShippingRateLine };
 
-/**
- * Tabela de frete: modalidades com o nosso nome e as linhas de fornecedor por
- * trás delas. O site (página /frete e carrinho) mostra, por modalidade ativa,
- * a linha ativa mais barata que aceita o volume, com a margem de frete.
- */
-type FreightTab = 'table' | 'simulate' | 'performance';
+/** Carrega a tabela de frete; as abas Simular e Transportadoras usam também. */
+export function useShippingTable() {
+    const { t } = useTranslation();
+    const [table, setTable] = useState<ShippingTable>();
+    const [error, setError] = useState<string>();
+    const load = useCallback(() => {
+        api<ShippingTable>('/shipping-table')
+            .then((loaded) => {
+                setTable(loaded);
+                setError(undefined);
+            })
+            .catch((err) => setError(err instanceof ApiError ? err.message : t('common.errors.generic')));
+    }, [t]);
+    useEffect(() => {
+        load();
+    }, [load]);
+    return { table, error, load };
+}
 
+/**
+ * Modalidades e linhas (30/11/2026): cada modalidade com as linhas dela
+ * dentro. Toda linha tem transportadora e modalidade; escolher a linha no
+ * pacote é escolher as duas. O site mostra, por modalidade ativa, a linha
+ * ativa mais barata que aceita o volume, com a margem de frete.
+ */
 export function ShippingTablePage() {
     const { t } = useTranslation();
-    const [tab, setTab] = useState<FreightTab>('table');
     const { notify } = useToast();
     const { admin } = useAdminAccountAuth();
     const canWrite = canWriteShippingTable(admin?.role);
-    const summarize = usePricingSummary();
-    const [table, setTable] = useState<ShippingTable>();
-    const [error, setError] = useState<string>();
+    const { table, error, load } = useShippingTable();
     // Vindo de Transportadoras ("Cadastrar" numa linha da conta): abre o formulário já preenchido.
     const [editing, setEditing] = useState<Editing | undefined>(() => {
         if (typeof window === 'undefined') return undefined;
@@ -66,41 +78,11 @@ export function ShippingTablePage() {
         };
     });
 
-    const load = useCallback(() => {
-        api<ShippingTable>('/shipping-table')
-            .then((loaded) => {
-                setTable(loaded);
-                setError(undefined);
-            })
-            .catch((err) => setError(err instanceof ApiError ? err.message : t('common.errors.generic')));
-    }, [t]);
-
     useEffect(() => {
-        load();
         if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
-    }, [load]);
+    }, []);
 
-    const modalityNames = useMemo(
-        () => new Map((table?.modalities ?? []).map((modality) => [modality.id, modality.name])),
-        [table],
-    );
-
-    // Linhas agrupadas por modalidade, na ordem das modalidades; uso interno no fim.
-    const groups = useMemo(() => {
-        if (!table) return [];
-        const byModality = table.modalities.map((modality) => ({
-            key: modality.id,
-            title: modality.name,
-            lines: table.lines.filter((line) => line.modalityId === modality.id),
-        }));
-        const internal = table.lines.filter((line) => !line.modalityId);
-        return [
-            ...byModality.filter((group) => group.lines.length > 0),
-            ...(internal.length > 0
-                ? [{ key: 'internal', title: t('shippingTable.lines.noModality'), lines: internal }]
-                : []),
-        ];
-    }, [table, t]);
+    const incomplete = useMemo(() => (table?.lines ?? []).filter((line) => line.needsCompletion), [table]);
 
     function saved() {
         setEditing(undefined);
@@ -109,6 +91,7 @@ export function ShippingTablePage() {
     }
 
     const markup = table ? `${(table.markupBasisPoints / 100).toLocaleString('pt-BR')}%` : '';
+    const rowProps = { canWrite, onEdit: (edit: Editing) => setEditing(edit) };
 
     return (
         <div className="grid gap-6">
@@ -128,6 +111,7 @@ export function ShippingTablePage() {
                                 {t('shippingTable.page.newModality')}
                             </Button>
                             <Button
+                                disabled={table.modalities.length === 0 || table.carriers.length === 0}
                                 leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
                                 onClick={() => setEditing({ type: 'line', line: null })}
                                 size="small"
@@ -149,281 +133,105 @@ export function ShippingTablePage() {
                     <p>{t('shippingTable.page.readOnly')}</p>
                 </Alert>
             )}
+            {table && table.carriers.length === 0 && (
+                <Alert tone="warning" title={t('shippingTable.page.noCarriersTitle')}>
+                    <p>{t('shippingTable.page.noCarriers')}</p>
+                </Alert>
+            )}
             {!table && !error && <SkeletonCards label={t('shippingTable.page.title')} />}
 
-            {table && (
-                <PageTabs<FreightTab>
-                    label={t('shippingTable.tabs.label')}
-                    onChange={setTab}
-                    tabs={[
-                        {
-                            key: 'table',
-                            label: t('shippingTable.tabs.table'),
-                            content: (
-                                <>
-                                    <SectionCard
-                                        description={t('shippingTable.modalities.hint')}
-                                        flush
-                                        icon={<Layers aria-hidden="true" />}
-                                        title={t('shippingTable.modalities.title')}
-                                    >
-                                        {table.modalities.length === 0 ? (
-                                            <div className="p-4">
-                                                <EmptyState title={t('shippingTable.modalities.empty')} />
-                                            </div>
-                                        ) : (
-                                            <ul className="m-0 list-none p-0">
-                                                {table.modalities.map((modality) => (
-                                                    <li
-                                                        className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 last:border-0 dark:border-night-line"
-                                                        key={modality.id}
-                                                    >
-                                                        <div className="min-w-0 flex-1">
-                                                            <p className="m-0 flex flex-wrap items-center gap-2 font-semibold text-ink dark:text-night-text">
-                                                                {modality.name}
-                                                                <span className="mm-data text-xs font-normal text-muted dark:text-night-muted">
-                                                                    {modality.code}
-                                                                </span>
-                                                                <StatusPill
-                                                                    tone={modality.isActive ? 'success' : 'neutral'}
-                                                                >
-                                                                    {modality.isActive
-                                                                        ? t('shippingTable.status.active')
-                                                                        : t('shippingTable.status.inactive')}
-                                                                </StatusPill>
-                                                            </p>
-                                                            {modality.description && (
-                                                                <p className="m-0 mt-0.5 text-sm text-muted dark:text-night-muted">
-                                                                    {modality.description}
-                                                                </p>
-                                                            )}
-                                                        </div>
-                                                        <span
-                                                            className={`text-xs ${
-                                                                modality.activeLineCount === 0
-                                                                    ? 'font-semibold text-amber-700 dark:text-night-warning'
-                                                                    : 'text-muted dark:text-night-muted'
-                                                            }`}
-                                                        >
-                                                            {modality.activeLineCount === 0
-                                                                ? t('shippingTable.modalities.noLines')
-                                                                : t('shippingTable.modalities.lines', {
-                                                                      active: modality.activeLineCount,
-                                                                      total: modality.lineCount,
-                                                                  })}
-                                                        </span>
-                                                        {canWrite && (
-                                                            <Button
-                                                                onClick={() =>
-                                                                    setEditing({ type: 'modality', modality })
-                                                                }
-                                                                size="small"
-                                                                variant="ghost"
-                                                            >
-                                                                {t('shippingTable.page.edit')}
-                                                            </Button>
-                                                        )}
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        )}
-                                    </SectionCard>
-                                    <SectionCard
-                                        description={t('shippingTable.lines.hint')}
-                                        flush
-                                        icon={<Truck aria-hidden="true" />}
-                                        title={t('shippingTable.lines.title')}
-                                    >
-                                        {table.lines.length === 0 ? (
-                                            <div className="p-4">
-                                                <EmptyState title={t('shippingTable.lines.empty')} />
-                                            </div>
-                                        ) : (
-                                            <div className="overflow-x-auto">
-                                                <table className="w-full min-w-[52rem] border-collapse text-sm">
-                                                    <thead>
-                                                        <tr className="border-b border-line text-left text-xs text-muted dark:border-night-line dark:text-night-muted">
-                                                            <th className="px-4 py-2 font-semibold">
-                                                                {t('shippingTable.lines.code')}
-                                                            </th>
-                                                            <th className="px-4 py-2 font-semibold">
-                                                                {t('shippingTable.lines.price')}
-                                                            </th>
-                                                            <th className="px-4 py-2 font-semibold">
-                                                                {t('shippingTable.lines.weight')}
-                                                            </th>
-                                                            <th className="px-4 py-2 font-semibold">
-                                                                {t('shippingTable.lines.days')}
-                                                            </th>
-                                                            <th className="px-4 py-2 font-semibold">
-                                                                {t('shippingTable.lines.updated')}
-                                                            </th>
-                                                            <th className="px-4 py-2" />
-                                                        </tr>
-                                                    </thead>
-                                                    {groups.map((group) => (
-                                                        <tbody key={group.key}>
-                                                            <tr className="bg-background dark:bg-night-soft">
-                                                                <th
-                                                                    className="px-4 py-1.5 text-left text-xs font-semibold text-muted uppercase dark:text-night-muted"
-                                                                    colSpan={6}
-                                                                    scope="rowgroup"
-                                                                >
-                                                                    {group.title}
-                                                                </th>
-                                                            </tr>
-                                                            {group.lines.map((line) => (
-                                                                <tr
-                                                                    className="border-b border-line align-top last:border-0 dark:border-night-line"
-                                                                    key={line.id}
-                                                                >
-                                                                    <th
-                                                                        className="px-4 py-2 text-left font-normal"
-                                                                        scope="row"
-                                                                    >
-                                                                        <span className="mm-data font-semibold text-ink dark:text-night-text">
-                                                                            {line.code}
-                                                                        </span>{' '}
-                                                                        <span className="text-ink dark:text-night-text">
-                                                                            {line.name}
-                                                                        </span>
-                                                                        <span className="mt-1 flex flex-wrap gap-1">
-                                                                            {!line.isActive && (
-                                                                                <StatusPill tone="neutral">
-                                                                                    {t('shippingTable.status.inactive')}
-                                                                                </StatusPill>
-                                                                            )}
-                                                                            {line.isPreferred && (
-                                                                                <StatusPill tone="success">
-                                                                                    {t(
-                                                                                        'shippingTable.status.preferred',
-                                                                                    )}
-                                                                                </StatusPill>
-                                                                            )}
-                                                                            {line.supplierName && (
-                                                                                <StatusPill tone="neutral" hideDot>
-                                                                                    {line.supplierName}
-                                                                                </StatusPill>
-                                                                            )}
-                                                                            {line.integration && (
-                                                                                <StatusPill tone="info" hideDot>
-                                                                                    {t('shippingTable.lines.api')}
-                                                                                </StatusPill>
-                                                                            )}
-                                                                        </span>
-                                                                    </th>
-                                                                    <td className="mm-data px-4 py-2">
-                                                                        {summarize(line.pricing)}
-                                                                        {line.pricing.kind === 'ON_REQUEST' && (
-                                                                            <span className="block text-xs text-muted dark:text-night-muted">
-                                                                                {line.learnedPricing &&
-                                                                                line.learnedPricing.samples >=
-                                                                                    line.pricing.minSamples
-                                                                                    ? t('shippingTable.learned.short', {
-                                                                                          fixed: yuan(
-                                                                                              line.learnedPricing
-                                                                                                  .fixedMinor,
-                                                                                          ),
-                                                                                          perKg: yuan(
-                                                                                              line.learnedPricing
-                                                                                                  .perKgMinor,
-                                                                                          ),
-                                                                                          count: line.learnedPricing
-                                                                                              .samples,
-                                                                                      })
-                                                                                    : t(
-                                                                                          'shippingTable.learned.shortMissing',
-                                                                                          {
-                                                                                              count:
-                                                                                                  line.learnedPricing
-                                                                                                      ?.samples ?? 0,
-                                                                                              needed: line.pricing
-                                                                                                  .minSamples,
-                                                                                          },
-                                                                                      )}
-                                                                            </span>
-                                                                        )}
-                                                                    </td>
-                                                                    <td className="mm-data px-4 py-2 whitespace-nowrap">
-                                                                        {kilograms(line.maxWeightGrams)}
-                                                                        {line.volumetricDivisor
-                                                                            ? ` · ÷${line.volumetricDivisor}`
-                                                                            : ''}
-                                                                    </td>
-                                                                    <td className="px-4 py-2 whitespace-nowrap">
-                                                                        {t('carrier.channel.daysValue', {
-                                                                            min: line.daysMin,
-                                                                            max: line.daysMax,
-                                                                        })}
-                                                                    </td>
-                                                                    <td className="px-4 py-2 whitespace-nowrap text-muted dark:text-night-muted">
-                                                                        {line.ratesUpdatedAt
-                                                                            ? new Date(
-                                                                                  line.ratesUpdatedAt,
-                                                                              ).toLocaleDateString('pt-BR')
-                                                                            : t('common.dash')}
-                                                                    </td>
-                                                                    <td className="px-4 py-2 text-right whitespace-nowrap">
-                                                                        <Button
-                                                                            onClick={() =>
-                                                                                setEditing({ type: 'learned', line })
-                                                                            }
-                                                                            size="small"
-                                                                            variant="ghost"
-                                                                        >
-                                                                            {t('shippingTable.learned.open')}
-                                                                        </Button>
-                                                                        {canWrite && line.integration !== null && (
-                                                                            <Button
-                                                                                onClick={() =>
-                                                                                    setEditing({
-                                                                                        type: 'api',
-                                                                                        line,
-                                                                                    })
-                                                                                }
-                                                                                size="small"
-                                                                                variant="ghost"
-                                                                            >
-                                                                                {t('shippingTable.api.check')}
-                                                                            </Button>
-                                                                        )}
-                                                                        {canWrite && (
-                                                                            <Button
-                                                                                onClick={() =>
-                                                                                    setEditing({ type: 'line', line })
-                                                                                }
-                                                                                size="small"
-                                                                                variant="ghost"
-                                                                            >
-                                                                                {t('shippingTable.page.edit')}
-                                                                            </Button>
-                                                                        )}
-                                                                    </td>
-                                                                </tr>
-                                                            ))}
-                                                        </tbody>
-                                                    ))}
-                                                </table>
-                                            </div>
-                                        )}
-                                    </SectionCard>
-                                </>
-                            ),
-                        },
-                        {
-                            key: 'simulate',
-                            label: t('shippingTable.tabs.simulate'),
-                            content: <ShippingTableSimulator modalityNames={modalityNames} />,
-                        },
-                        {
-                            key: 'performance',
-                            label: t('shippingTable.tabs.performance'),
-                            content: <ShippingPerformanceSection />,
-                        },
-                    ]}
-                    value={tab}
-                />
+            {table && incomplete.length > 0 && (
+                <SectionCard
+                    description={t('shippingTable.lines.incompleteHint')}
+                    flush
+                    icon={<AlertTriangle aria-hidden="true" />}
+                    title={t('shippingTable.lines.incompleteTitle', { count: incomplete.length })}
+                >
+                    <ul className="m-0 list-none p-0">
+                        {incomplete.map((line) => (
+                            <LineRow key={line.id} line={line} {...rowProps} />
+                        ))}
+                    </ul>
+                </SectionCard>
             )}
+
+            {table && table.modalities.length === 0 && <EmptyState title={t('shippingTable.modalities.empty')} />}
+
+            {table?.modalities.map((modality) => {
+                const lines = table.lines.filter((line) => line.modalityId === modality.id && !line.needsCompletion);
+                return (
+                    <SectionCard
+                        action={
+                            canWrite ? (
+                                <span className="inline-flex flex-wrap gap-1">
+                                    <Button
+                                        disabled={table.carriers.length === 0}
+                                        leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                                        onClick={() =>
+                                            setEditing({
+                                                type: 'line',
+                                                line: null,
+                                                preset: { modalityId: modality.id },
+                                            })
+                                        }
+                                        size="small"
+                                        variant="ghost"
+                                    >
+                                        {t('shippingTable.modalities.addLine')}
+                                    </Button>
+                                    <Button
+                                        onClick={() => setEditing({ type: 'modality', modality })}
+                                        size="small"
+                                        variant="ghost"
+                                    >
+                                        {t('shippingTable.page.edit')}
+                                    </Button>
+                                </span>
+                            ) : undefined
+                        }
+                        description={
+                            <span className="flex flex-wrap items-center gap-2">
+                                <span className="mm-data text-xs">{modality.code}</span>
+                                <StatusPill tone={modality.isActive ? 'success' : 'neutral'}>
+                                    {modality.isActive
+                                        ? t('shippingTable.status.active')
+                                        : t('shippingTable.status.inactive')}
+                                </StatusPill>
+                                <span
+                                    className={
+                                        modality.activeLineCount === 0
+                                            ? 'font-semibold text-amber-700 dark:text-night-warning'
+                                            : undefined
+                                    }
+                                >
+                                    {modality.activeLineCount === 0
+                                        ? t('shippingTable.modalities.noLines')
+                                        : t('shippingTable.modalities.lines', {
+                                              active: modality.activeLineCount,
+                                              total: modality.lineCount,
+                                          })}
+                                </span>
+                                {modality.description && <span>{modality.description}</span>}
+                            </span>
+                        }
+                        flush
+                        key={modality.id}
+                        title={modality.name}
+                    >
+                        {lines.length === 0 ? (
+                            <p className="m-0 px-4 py-3 text-sm text-muted dark:text-night-muted">
+                                {t('shippingTable.modalities.empty')}
+                            </p>
+                        ) : (
+                            <ul className="m-0 list-none p-0">
+                                {lines.map((line) => (
+                                    <LineRow key={line.id} line={line} {...rowProps} />
+                                ))}
+                            </ul>
+                        )}
+                    </SectionCard>
+                );
+            })}
 
             {table && editing?.type === 'modality' && (
                 <ModalityDialog
@@ -444,7 +252,7 @@ export function ShippingTablePage() {
             )}
             {table && editing?.type === 'api' && (
                 <ApiCheckDialog
-                    configured={table.westlinkConfigured}
+                    configured={editing.line.integration ? table.apiConfigured[editing.line.integration] : false}
                     line={editing.line}
                     onChanged={() => load()}
                     onClose={() => setEditing(undefined)}
@@ -459,5 +267,103 @@ export function ShippingTablePage() {
                 />
             )}
         </div>
+    );
+}
+
+/**
+ * Uma linha: código e nome, transportadora (e API), quem entrega, preço,
+ * peso e prazo. Em tela estreita os blocos empilham.
+ */
+function LineRow({
+    line,
+    canWrite,
+    onEdit,
+}: {
+    line: ShippingRateLine;
+    canWrite: boolean;
+    onEdit: (edit: Editing) => void;
+}) {
+    const { t } = useTranslation();
+    const summarize = usePricingSummary();
+    const learned =
+        line.pricing.kind === 'ON_REQUEST'
+            ? line.learnedPricing && line.learnedPricing.samples >= line.pricing.minSamples
+                ? t('shippingTable.learned.short', {
+                      fixed: yuan(line.learnedPricing.fixedMinor),
+                      perKg: yuan(line.learnedPricing.perKgMinor),
+                      count: line.learnedPricing.samples,
+                  })
+                : t('shippingTable.learned.shortMissing', {
+                      count: line.learnedPricing?.samples ?? 0,
+                      needed: line.pricing.minSamples,
+                  })
+            : null;
+    return (
+        <li className="grid gap-2 border-b border-line px-4 py-3 text-sm last:border-0 md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,1fr)_auto] md:items-center dark:border-night-line">
+            <div className="min-w-0">
+                <p className="m-0">
+                    <span className="mm-data font-semibold text-ink dark:text-night-text">{line.code}</span>{' '}
+                    <span className="text-ink dark:text-night-text">{line.name}</span>
+                </p>
+                <span className="mt-1 flex flex-wrap gap-1">
+                    {!line.isActive && <StatusPill tone="neutral">{t('shippingTable.status.inactive')}</StatusPill>}
+                    {line.isPreferred && <StatusPill tone="success">{t('shippingTable.status.preferred')}</StatusPill>}
+                    {line.needsCompletion && (
+                        <StatusPill tone="warning">{t('shippingTable.lines.toComplete')}</StatusPill>
+                    )}
+                    {line.destinationCountry !== 'BR' && (
+                        <StatusPill hideDot tone="neutral">
+                            {line.destinationCountry}
+                        </StatusPill>
+                    )}
+                </span>
+            </div>
+            <div className="min-w-0">
+                <p className="m-0 flex flex-wrap items-center gap-1.5 text-ink dark:text-night-text">
+                    {line.supplierName ?? t('shippingTable.lines.noCarrier')}
+                    {line.integration && (
+                        <StatusPill hideDot tone="info">
+                            {t('shippingTable.lines.api')}
+                        </StatusPill>
+                    )}
+                </p>
+                <p className="m-0 text-xs text-muted dark:text-night-muted">
+                    {line.deliveryCarrier
+                        ? t('shippingTable.lines.deliveredBy', { carrier: line.deliveryCarrier })
+                        : t('shippingTable.lines.noDelivery')}
+                    {line.needsCompletion && !line.modalityName ? ` · ${t('shippingTable.lines.noModalityShort')}` : ''}
+                </p>
+            </div>
+            <div className="mm-data min-w-0">
+                {summarize(line.pricing)}
+                {learned && <span className="block text-xs text-muted dark:text-night-muted">{learned}</span>}
+            </div>
+            <div className="text-xs text-muted dark:text-night-muted">
+                <span className="mm-data block">
+                    {t('shippingTable.lines.upTo', { weight: kilograms(line.maxWeightGrams) })}
+                    {line.volumetricDivisor ? ` · ÷${line.volumetricDivisor}` : ''}
+                </span>
+                {t('carrier.channel.daysValue', { min: line.daysMin, max: line.daysMax })}
+            </div>
+            <div className="flex flex-wrap justify-end gap-1">
+                <Button onClick={() => onEdit({ type: 'learned', line })} size="small" variant="ghost">
+                    {t('shippingTable.learned.open')}
+                </Button>
+                {canWrite && line.integration !== null && (
+                    <Button onClick={() => onEdit({ type: 'api', line })} size="small" variant="ghost">
+                        {t('shippingTable.api.check')}
+                    </Button>
+                )}
+                {canWrite && (
+                    <Button
+                        onClick={() => onEdit({ type: 'line', line })}
+                        size="small"
+                        variant={line.needsCompletion ? 'secondary' : 'ghost'}
+                    >
+                        {line.needsCompletion ? t('shippingTable.lines.complete') : t('shippingTable.page.edit')}
+                    </Button>
+                )}
+            </div>
+        </li>
     );
 }

@@ -1,3 +1,4 @@
+import type { ReceivingAddress } from './shipping-table';
 import { LOCALE_INTL_TAG, type Locale } from '@/i18n/locale';
 import { getStoreLocale } from '@/i18n/locale-store';
 
@@ -792,8 +793,10 @@ export interface AddressSnapshot {
     /** CPF em dígitos ou, no pacote de lojista, o CNPJ; nulo nos pacotes montados antes do campo existir. */
     recipientTaxId?: string | null;
     recipientTaxIdType?: 'CPF' | 'CNPJ';
-    /** Razão social, só no pacote de lojista. */
+    /** Razão social, no pacote de lojista que sai no CNPJ; nulo quando sai no CPF. */
     recipientCompanyName?: string | null;
+    /** CPF do endereço guardado no pacote de lojista, para trocar o documento. */
+    addressTaxId?: string | null;
     countryCode: string;
     postalCode: string;
     administrativeArea: string;
@@ -850,6 +853,9 @@ export interface AdminPackage {
     shippingModalityId: string | null;
     /** Linha de frete consultada na cotação; nula = outra/não informada. */
     freightRateLineId: string | null;
+    /** Transportadora do despacho e o endereço de recebimento dela, copiado no despacho. */
+    shippingSupplierId: string | null;
+    carrierReceivingAddress: ReceivingAddress | null;
     freightSampleExcluded: boolean;
     /** Imposto pago à Receita, em centavos de real; `'0'` = não foi taxado. */
     importTaxAmountMinor: string | null;
@@ -958,10 +964,14 @@ export interface AdminSubcategory {
     slug: string;
 }
 
+export type CategoryKind = 'TYPE' | 'COLLECTION';
+
 export interface AdminCategory {
     id: string;
     name: string;
     slug: string;
+    /** Tipo de produto ou coleção (campanha), 30/11/2026. */
+    kind: CategoryKind;
     wholesaleOnly: boolean;
     /** Padrões do invoice para o produto novo da categoria (26/11/2026). */
     customsNameEn: string | null;
@@ -1785,6 +1795,10 @@ export interface Supplier {
     paymentTerms: string | null;
     currency: string | null;
     priceReference: string | null;
+    /** Transportadora: API e armazém onde recebe (30/11/2026). */
+    integration: 'WESTLINK' | '3CQ' | null;
+    receivingAddress: ReceivingAddress | null;
+    rateLineCount: number;
     attachments: SupplierAttachment[];
     createdBy: { id: string; name: string } | null;
     updatedBy: { id: string; name: string } | null;
