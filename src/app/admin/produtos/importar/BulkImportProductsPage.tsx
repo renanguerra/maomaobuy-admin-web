@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Download, FileJson, Upload, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, FileJson, FolderOpen, Upload, XCircle } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
 import { DataTable, type DataTableColumn } from '@/components/admin/DataTable';
 import { PageHeader } from '@/components/admin/PageHeader';
@@ -14,7 +14,14 @@ import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
 import type { AdminCategory, AdminProduct } from '@/types/api';
 import { money } from '@/types/api';
-import { parseBulkImportDocument, type BulkImportRow } from './bulk-import-parser';
+import { uploadProductMediaFile } from '../upload-product-media';
+import { parseBulkImportDocument, type BulkImportLocalFiles, type BulkImportRow } from './bulk-import-parser';
+
+/** Produtos importados ao mesmo tempo. */
+const IMPORT_CONCURRENCY = 3;
+
+/** Atributos de escolha de pasta; o React não os tipa. */
+const FOLDER_INPUT_PROPS = { webkitdirectory: '', directory: '' } as Record<string, string>;
 
 const TEMPLATE = [
     {
@@ -37,6 +44,7 @@ const TEMPLATE = [
         customsPurpose: 'Clothing',
         customsElectricMagnetic: false,
         categories: [{ slug: 'roupas', subcategories: ['camisetas'] }],
+        isPublished: true,
         variants: [
             { externalId: 'azul-p', label: 'Azul, P', amountAdjustmentMinor: '0', isAvailable: true },
             { externalId: 'azul-m', label: 'Azul, M', amountAdjustmentMinor: '0', isAvailable: true },
@@ -63,7 +71,8 @@ const TEMPLATE = [
         salesChannel: 'WHOLESALE_ONLY',
         wholesaleAmountMinor: '100000',
         unitsPerPackage: 20,
-        categories: ['booster-box'],
+        categories: [{ slug: 'booster-box', subcategories: ['pokemon'] }],
+        language: 'JA',
     },
 ];
 
@@ -91,6 +100,10 @@ function downloadJson(filename: string, data: unknown) {
  * Produtos são criados como rascunho; os marcados com `isPublished` no
  * arquivo só são publicados depois que as fotos sobem, para não aparecerem
  * sem foto na loja durante a importação.
+ *
+ * Também aceita uma pasta: o .json da raiz traz os produtos e cada subpasta
+ * com o slug do produto traz as fotos dele, em ordem de nome (o formato dos
+ * lotes gerados em `Products/`). `images` no JSON pode citar esses arquivos.
  */
 export function BulkImportProductsPage() {
     const { t } = useTranslation();
@@ -102,6 +115,9 @@ export function BulkImportProductsPage() {
     const [outcomes, setOutcomes] = useState<Record<number, Outcome>>({});
     const [importing, setImporting] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const folderInputRef = useRef<HTMLInputElement>(null);
+    const [localFiles, setLocalFiles] = useState<BulkImportLocalFiles>();
+    const [folderInfo, setFolderInfo] = useState<{ name: string; json: string; images: number }>();
 
     /*
      * A análise resolve slug -> id contra esta lista, então analisar antes de
@@ -118,10 +134,10 @@ export function BulkImportProductsPage() {
             .catch(() => setCategoriesState('error'));
     }, []);
 
-    function handleParse() {
+    function handleParse(text = jsonText, files = localFiles) {
         setOutcomes({});
         try {
-            const parsed = parseBulkImportDocument(jsonText, categories);
+            const parsed = parseBulkImportDocument(text, categories, files);
             setRows(parsed);
             setParseError(undefined);
         } catch (err) {
@@ -136,10 +152,110 @@ export function BulkImportProductsPage() {
     }
 
     function handleFile(file: File) {
+        setLocalFiles(undefined);
+        setFolderInfo(undefined);
         const reader = new FileReader();
         reader.onload = () => setJsonText(String(reader.result ?? ''));
         reader.onerror = () => setParseError(t('products.bulkImport.fileReadError'));
         reader.readAsText(file);
+    }
+
+    /**
+     * Pasta escolhida: o .json da raiz (de preferência `produtos.json`) vira o
+     * texto e os outros arquivos ficam disponíveis pelo caminho relativo.
+     */
+    async function handleFolder(fileList: FileList) {
+        const all = Array.from(fileList);
+        if (all.length === 0) return;
+        const relative = (file: File) => file.webkitRelativePath.split('/').slice(1).join('/');
+        const rootName = all[0].webkitRelativePath.split('/')[0] ?? '';
+        const jsons = all.filter((file) => /^[^/]+\.json$/i.test(relative(file)));
+        const json = jsons.find((file) => file.name.toLowerCase() === 'produtos.json') ?? (jsons.length === 1 ? jsons[0] : undefined);
+        if (!json) {
+            setParseError(t(jsons.length === 0 ? 'products.bulkImport.folderNoJson' : 'products.bulkImport.folderManyJson'));
+            return;
+        }
+        const files = new Map<string, File>();
+        for (const file of all) if (file !== json && !file.name.startsWith('.')) files.set(relative(file), file);
+        try {
+            const text = await json.text();
+            setJsonText(text);
+            setLocalFiles(files);
+            setFolderInfo({
+                name: rootName,
+                json: json.name,
+                images: [...files.keys()].filter((path) => /\.(png|jpe?g|webp|gif|avif)$/i.test(path)).length,
+            });
+            if (categoriesState === 'ready') handleParse(text, files);
+        } catch {
+            setParseError(t('products.bulkImport.fileReadError'));
+        }
+    }
+
+    async function importRow(row: BulkImportRow) {
+        if (!row.result.ok) return;
+        const { product, images = [], publish } = row.result.payload;
+        try {
+            const created = await api<AdminProduct>('/products', {
+                method: 'POST',
+                body: JSON.stringify({ ...product, isPublished: false }),
+            });
+            setOutcomes((current) => ({
+                ...current,
+                [row.index]: {
+                    status: 'success',
+                    productId: created.id,
+                    imagesTotal: images.length,
+                    imagesImported: 0,
+                },
+            }));
+
+            let imagesImported = 0;
+            await Promise.all(
+                images.map(async (image, sortOrder) => {
+                    try {
+                        if (image.kind === 'file') await uploadProductMediaFile(created.id, image.file, sortOrder);
+                        else
+                            await api(`/products/${created.id}/media/from-url`, {
+                                method: 'POST',
+                                body: JSON.stringify({ url: image.url, sortOrder }),
+                            });
+                        imagesImported += 1;
+                        const done = imagesImported;
+                        setOutcomes((current) => ({
+                            ...current,
+                            [row.index]: { ...current[row.index], imagesImported: done },
+                        }));
+                    } catch {
+                        // Uma foto quebrada não derruba o produto — ele já foi
+                        // criado; o admin sobe a foto manualmente depois.
+                    }
+                }),
+            );
+
+            if (publish) {
+                try {
+                    await api(`/products/${created.id}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ isPublished: true }),
+                    });
+                } catch {
+                    // O produto já existe; fica como rascunho e o admin publica depois.
+                    setOutcomes((current) => ({
+                        ...current,
+                        [row.index]: { ...current[row.index], publishFailed: true },
+                    }));
+                }
+            }
+        } catch (err) {
+            setOutcomes((current) => ({
+                ...current,
+                [row.index]: {
+                    status: 'error',
+                    message: err instanceof ApiError ? err.message : t('common.errors.generic'),
+                },
+            }));
+        }
     }
 
     async function handleImport() {
@@ -148,63 +264,13 @@ export function BulkImportProductsPage() {
         setImporting(true);
         setOutcomes(Object.fromEntries(pending.map((row) => [row.index, { status: 'pending' as const }])));
 
-        for (const row of pending) {
-            if (!row.result.ok) continue;
-            const { product, images = [], publish } = row.result.payload;
-            try {
-                const created = await api<AdminProduct>('/products', {
-                    method: 'POST',
-                    body: JSON.stringify({ ...product, isPublished: false }),
-                });
-                setOutcomes((current) => ({
-                    ...current,
-                    [row.index]: {
-                        status: 'success',
-                        productId: created.id,
-                        imagesTotal: images.length,
-                        imagesImported: 0,
-                    },
-                }));
-
-                let imagesImported = 0;
-                for (const [sortOrder, url] of images.entries()) {
-                    try {
-                        await api(`/products/${created.id}/media/from-url`, {
-                            method: 'POST',
-                            body: JSON.stringify({ url, sortOrder }),
-                        });
-                        imagesImported += 1;
-                    } catch {
-                        // Uma foto com URL quebrada não derruba o produto — ele já
-                        // foi criado; o admin sobe a foto manualmente depois.
-                    }
-                    setOutcomes((current) => ({ ...current, [row.index]: { ...current[row.index], imagesImported } }));
-                }
-
-                if (publish) {
-                    try {
-                        await api(`/products/${created.id}`, {
-                            method: 'PATCH',
-                            body: JSON.stringify({ isPublished: true }),
-                        });
-                    } catch {
-                        // O produto já existe; fica como rascunho e o admin publica depois.
-                        setOutcomes((current) => ({
-                            ...current,
-                            [row.index]: { ...current[row.index], publishFailed: true },
-                        }));
-                    }
-                }
-            } catch (err) {
-                setOutcomes((current) => ({
-                    ...current,
-                    [row.index]: {
-                        status: 'error',
-                        message: err instanceof ApiError ? err.message : t('common.errors.generic'),
-                    },
-                }));
-            }
-        }
+        // Três produtos por vez e as fotos de cada um em paralelo: a ordem da
+        // galeria vem do `sortOrder` de cada foto, não da ordem de chegada.
+        const queue = [...pending];
+        const worker = async () => {
+            for (let row = queue.shift(); row; row = queue.shift()) await importRow(row);
+        };
+        await Promise.all(Array.from({ length: Math.min(IMPORT_CONCURRENCY, queue.length) }, worker));
 
         setImporting(false);
     }
@@ -260,7 +326,21 @@ export function BulkImportProductsPage() {
                             <span className="text-xs text-muted dark:text-night-muted">{row.result.error}</span>
                         </span>
                     );
-                if (!outcome) return <StatusPill tone="neutral">{t('products.bulkImport.validRow')}</StatusPill>;
+                if (!outcome) {
+                    const { publish, product } = row.result.payload;
+                    const { images = [] } = row.result.payload;
+                    const notes = [
+                        t(publish ? 'products.bulkImport.willPublish' : 'products.bulkImport.draftNote'),
+                        images.length > 0 ? t('products.bulkImport.imagesNote', { count: images.length }) : null,
+                        product.language ? t('products.bulkImport.languageNote', { code: product.language }) : null,
+                    ].filter(Boolean);
+                    return (
+                        <span className="grid gap-1">
+                            <StatusPill tone="neutral">{t('products.bulkImport.validRow')}</StatusPill>
+                            <span className="text-xs text-muted dark:text-night-muted">{notes.join(' · ')}</span>
+                        </span>
+                    );
+                }
                 if (outcome.status === 'pending')
                     return <StatusPill tone="info">{t('products.bulkImport.pendingStatus')}</StatusPill>;
                 if (outcome.status === 'success')
@@ -330,6 +410,27 @@ export function BulkImportProductsPage() {
                             ref={fileInputRef}
                             type="file"
                         />
+                        <input
+                            {...FOLDER_INPUT_PROPS}
+                            className="sr-only"
+                            multiple
+                            onChange={(event) => {
+                                const files = event.target.files;
+                                if (files) void handleFolder(files);
+                                event.target.value = '';
+                            }}
+                            ref={folderInputRef}
+                            type="file"
+                        />
+                        <Button
+                            leadingIcon={<FolderOpen className="h-4 w-4" aria-hidden="true" />}
+                            onClick={() => folderInputRef.current?.click()}
+                            size="small"
+                            type="button"
+                            variant="secondary"
+                        >
+                            {t('products.bulkImport.uploadFolderButton')}
+                        </Button>
                         <Button
                             leadingIcon={<Upload className="h-4 w-4" aria-hidden="true" />}
                             onClick={() => fileInputRef.current?.click()}
@@ -362,6 +463,12 @@ export function BulkImportProductsPage() {
                         value={jsonText}
                     />
 
+                    {folderInfo && (
+                        <p className="text-sm text-muted dark:text-night-muted">
+                            {t('products.bulkImport.folderLoaded', folderInfo)}
+                        </p>
+                    )}
+
                     {categoriesState === 'error' && (
                         <Alert tone="danger">
                             <p>{t('products.bulkImport.categoriesLoadError')}</p>
@@ -378,7 +485,7 @@ export function BulkImportProductsPage() {
                         <Button
                             disabled={jsonText.trim().length === 0 || categoriesState !== 'ready'}
                             leadingIcon={<FileJson className="h-4 w-4" aria-hidden="true" />}
-                            onClick={handleParse}
+                            onClick={() => handleParse()}
                             type="button"
                         >
                             {t('products.bulkImport.parseButton')}
