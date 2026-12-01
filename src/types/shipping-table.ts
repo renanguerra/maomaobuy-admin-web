@@ -69,11 +69,11 @@ export interface LearnedRate {
 }
 
 export type RatePricingKind = RatePricing['kind'];
-export type TaxMode = 'DDP' | 'DDU' | 'RECIPIENT';
+export type TaxMode = 'DDP' | 'DDU' | 'RECIPIENT' | 'INCLUDED';
 export type TrackingLevel = 'LIMITED' | 'TRACKED' | 'SIGNED';
 
 export const PRICING_KINDS: RatePricingKind[] = ['WEIGHT_BANDS', 'PER_KG', 'FIRST_PLUS_STEP', 'ON_REQUEST'];
-export const TAX_MODES: TaxMode[] = ['RECIPIENT', 'DDU', 'DDP'];
+export const TAX_MODES: TaxMode[] = ['RECIPIENT', 'DDU', 'DDP', 'INCLUDED'];
 export const TRACKING_LEVELS: TrackingLevel[] = ['TRACKED', 'SIGNED', 'LIMITED'];
 
 export interface ShippingModality {
@@ -114,7 +114,7 @@ export interface ShippingRateLine {
     modalityName: string | null;
     supplierId: string | null;
     supplierName: string | null;
-    integration: 'WESTLINK' | null;
+    integration: 'WESTLINK' | 'LTSD' | null;
     /** Quem entrega no Brasil (Correios, Anjun…): vai para o pacote no despacho. */
     deliveryCarrier: string | null;
     /** Linha de antes de 30/11/2026 sem modalidade, transportadora ou entrega. */
@@ -139,6 +139,10 @@ export interface ShippingRateLine {
     daysMax: number;
     daysNote: string | null;
     pricing: RatePricing;
+    /** Moeda dos valores de `pricing`; `USD` vira yuan na conta, pelo câmbio do dia. */
+    currency: 'CNY' | 'USD';
+    /** Margem cambial da linha em dólar, em pontos-base (200 = 2%). */
+    fxMarginBasisPoints: number;
     summary: string | null;
     acceptedGoods: string | null;
     advantages: string[];
@@ -177,13 +181,13 @@ export function receivingAddressText(address: ReceivingAddress): string {
 }
 
 /** Nome da API para quem lê (o código WESTLINK é interno). */
-export const INTEGRATION_LABELS: Record<'WESTLINK', string> = { WESTLINK: 'Westlink' };
+export const INTEGRATION_LABELS: Record<'WESTLINK' | 'LTSD', string> = { WESTLINK: 'Westlink', LTSD: 'LTSD' };
 
 export interface ShippingCarrier {
     id: string;
     name: string;
     status: string;
-    integration: 'WESTLINK' | null;
+    integration: 'WESTLINK' | 'LTSD' | null;
     receivingAddress: ReceivingAddress | null;
 }
 
@@ -233,13 +237,15 @@ export interface DispatchLine {
     modalityActive: boolean;
     carrierId: string;
     carrierName: string;
-    integration: 'WESTLINK' | null;
+    integration: 'WESTLINK' | 'LTSD' | null;
     deliveryCarrier: string;
     receivingAddress: ReceivingAddress | null;
     destinationCountry: string;
     isActive: boolean;
     isPreferred: boolean;
     onRequest: boolean;
+    /** Impostos inclusos no frete (LTSD): não há imposto à Receita a informar. */
+    taxIncluded: boolean;
 }
 
 export interface DispatchOptions {
@@ -278,6 +284,11 @@ export function canWriteShippingTable(role: string | undefined): boolean {
 
 /** ¥ em centavos de yuan. */
 export function yuan(minor: string | number | null | undefined): string {
+    return money(minor, 'CNY');
+}
+
+/** Valor em centavos na moeda da linha (yuan ou dólar). */
+export function money(minor: string | number | null | undefined, currency: 'CNY' | 'USD' = 'CNY'): string {
     if (minor === null || minor === undefined) return '—';
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'CNY' }).format(Number(minor) / 100);
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(Number(minor) / 100);
 }

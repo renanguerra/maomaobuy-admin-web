@@ -8,6 +8,10 @@ export type CarrierCargoType = 'GENERAL' | 'BATTERY_INTERNAL' | 'BATTERY_STANDAL
 export interface CarrierChannel {
     /** Id da linha na tabela de frete (`/admin/frete`). */
     id: string;
+    /** API da linha: `WESTLINK` ou `LTSD`. */
+    provider: 'WESTLINK' | 'LTSD';
+    /** Moeda da tabela da linha (`USD` na LTSD). */
+    currency: 'CNY' | 'USD';
     code: string;
     name: string;
     originalName: string | null;
@@ -33,6 +37,8 @@ export interface CarrierChannel {
 export interface CarrierChannels {
     provider: string;
     configured: boolean;
+    /** A chave da LTSD está no ambiente. */
+    ltsdConfigured: boolean;
     channels: CarrierChannel[];
     otherAccountChannels: { code: string; name: string }[];
     accountError: string | null;
@@ -114,6 +120,8 @@ export interface CarrierDraftItem {
     unitNetWeightGrams: number;
     unitDeclaredUsdCents: number;
     unitPaidAmountMinor: string;
+    /** Página do produto na loja (a LTSD pede o link da venda). */
+    productUrl: string | null;
 }
 
 export interface CarrierDraft {
@@ -165,6 +173,15 @@ export interface CarrierShipment {
     trackingStatusLabel: string | null;
     trackingEvents: CarrierTrackingEvent[];
     trackingSyncedAt: string | null;
+    /** O que a transportadora disse que vai cobrar (LTSD: dólar, com impostos). */
+    quoted: {
+        amountMinor: string;
+        currency: string;
+        originalAmount: string | null;
+        originalCurrency: string | null;
+        exchangeRate: string | null;
+        billableWeightKg: string | null;
+    } | null;
     billed: {
         amountMinor: string;
         currency: string;

@@ -45,7 +45,13 @@ interface ItemForm {
     unitNetWeightGrams: string;
     /** Em dólares, como o admin digita ("12.50"). */
     unitDeclaredUsd: string;
+    /** LTSD: bateria instalada e link da venda. */
+    hasBattery: boolean;
+    productUrl: string;
 }
+
+/** Valor do seletor de linha: o mesmo código pode existir nas duas APIs. */
+const channelKey = (channel: Pick<CarrierChannel, 'provider' | 'code'>) => `${channel.provider}:${channel.code}`;
 
 /**
  * Cria o pré-aviso na Westlink. Tudo vem preenchido do pacote: o admin
@@ -65,7 +71,7 @@ export function CreateCarrierShipmentDialog({
     const [draft, setDraft] = useState<CarrierDraft>();
     const [channels, setChannels] = useState<CarrierChannel[]>([]);
     const [loadError, setLoadError] = useState<string>();
-    const [channelCode, setChannelCode] = useState('');
+    const [selectedKey, setSelectedKey] = useState('');
     const [parcel, setParcel] = useState({
         weightGrams: '',
         lengthMillimeters: '',
@@ -93,8 +99,11 @@ export function CreateCarrierShipmentDialog({
             .then(([loadedDraft, loadedChannels]) => {
                 setDraft(loadedDraft);
                 // Linha desligada na tabela de frete não cria envio (o backend recusa).
-                setChannels(loadedChannels.channels.filter((channel) => channel.isActive));
-                setChannelCode(initialChannelCode ?? loadedDraft.defaultChannelCode ?? '');
+                const active = loadedChannels.channels.filter((channel) => channel.isActive);
+                setChannels(active);
+                const wanted = initialChannelCode ?? loadedDraft.defaultChannelCode;
+                const initial = active.find((channel) => channel.code === wanted) ?? active[0];
+                setSelectedKey(initial ? channelKey(initial) : '');
                 setParcel({
                     weightGrams: String(loadedDraft.parcel.weightGrams ?? ''),
                     lengthMillimeters: String(loadedDraft.parcel.lengthMillimeters ?? ''),
@@ -109,13 +118,16 @@ export function CreateCarrierShipmentDialog({
                         hsCode: item.hsCode,
                         unitNetWeightGrams: String(item.unitNetWeightGrams),
                         unitDeclaredUsd: (item.unitDeclaredUsdCents / 100).toFixed(2),
+                        hasBattery: false,
+                        productUrl: item.productUrl ?? '',
                     })),
                 );
             })
             .catch((err) => setLoadError(err instanceof ApiError ? err.message : t('common.errors.generic')));
     }, [packageId, initialChannelCode, t]);
 
-    const channel = channels.find((candidate) => candidate.code === channelCode);
+    const channel = channels.find((candidate) => channelKey(candidate) === selectedKey);
+    const isLtsd = channel?.provider === 'LTSD';
     const declaredTotalCents = useMemo(
         () =>
             items.reduce(
@@ -133,9 +145,9 @@ export function CreateCarrierShipmentDialog({
         if (!draft || !consignee) return;
         // O minLength do navegador só confere campo editado: nome curto que veio
         // do cadastro passaria, e a recusa da Westlink já gasta o TOTP.
-        const short = draft.items.filter(
-            (_, index) => items[index].englishName.trim().length < ENGLISH_NAME_MIN_LENGTH,
-        );
+        const short = isLtsd
+            ? []
+            : draft.items.filter((_, index) => items[index].englishName.trim().length < ENGLISH_NAME_MIN_LENGTH);
         if (short.length > 0) {
             setError(
                 t('carrier.create.englishNameTooShort', {
@@ -153,7 +165,8 @@ export function CreateCarrierShipmentDialog({
                 method: 'POST',
                 body: JSON.stringify({
                     totpCode: String(data.get('totpCode') ?? ''),
-                    channelCode,
+                    provider: channel?.provider ?? 'WESTLINK',
+                    channelCode: channel?.code ?? '',
                     parcel: {
                         weightGrams: Number(parcel.weightGrams),
                         lengthMillimeters: Number(parcel.lengthMillimeters),
@@ -174,6 +187,12 @@ export function CreateCarrierShipmentDialog({
                         hsCode: items[index].hsCode.trim() || null,
                         unitNetWeightGrams: Number(items[index].unitNetWeightGrams),
                         unitDeclaredUsdCents: Math.round(Number(items[index].unitDeclaredUsd) * 100),
+                        ...(isLtsd
+                            ? {
+                                  hasBattery: items[index].hasBattery,
+                                  productUrl: items[index].productUrl.trim() || null,
+                              }
+                            : {}),
                     })),
                     rememberOnProducts: remember,
                 }),
@@ -218,11 +237,11 @@ export function CreateCarrierShipmentDialog({
     return (
         <Modal
             closeLabel={t('common.closeAria')}
-            description={t('carrier.create.description')}
+            description={isLtsd ? t('carrier.create.descriptionLtsd') : t('carrier.create.description')}
             onClose={onClose}
             open
             size="large"
-            title={t('carrier.create.title')}
+            title={isLtsd ? t('carrier.create.titleLtsd') : t('carrier.create.title')}
             footer={
                 <>
                     <Button disabled={submitting} onClick={onClose} type="button" variant="ghost">
@@ -257,12 +276,12 @@ export function CreateCarrierShipmentDialog({
                             hideLabel
                             label={t('carrier.create.channel')}
                             name="channelCode"
-                            onChange={(event) => setChannelCode(event.target.value)}
+                            onChange={(event) => setSelectedKey(event.target.value)}
                             options={channels.map((option) => ({
-                                value: option.code,
+                                value: channelKey(option),
                                 label: `${option.code} · ${option.name}${option.preferred ? ` (${t('carrier.channel.preferred')})` : ''}`,
                             }))}
-                            value={channelCode}
+                            value={selectedKey}
                         />
                         {channel && (
                             <details className="rounded-lg border border-line p-3 dark:border-night-line">
@@ -318,13 +337,14 @@ export function CreateCarrierShipmentDialog({
                             {t('carrier.create.declaration')}
                         </legend>
                         <p className="m-0 text-xs leading-relaxed text-muted dark:text-night-muted">
-                            {t('carrier.create.declarationHint')}
+                            {isLtsd ? t('carrier.create.declarationHintLtsd') : t('carrier.create.declarationHint')}
                         </p>
                         {draft.items.map((item, index) => (
                             <DeclarationItem
                                 form={items[index]}
                                 item={item}
                                 key={item.lineKey}
+                                ltsd={isLtsd}
                                 onChange={(next) =>
                                     setItems((current) =>
                                         current.map((entry, position) => (position === index ? next : entry)),
@@ -359,7 +379,10 @@ export function CreateCarrierShipmentDialog({
 
                     {error && (
                         <div ref={errorRef}>
-                            <Alert tone="danger" title={t('carrier.create.errorTitle')}>
+                            <Alert
+                                tone="danger"
+                                title={isLtsd ? t('carrier.create.errorTitleLtsd') : t('carrier.create.errorTitle')}
+                            >
                                 <p>{error}</p>
                             </Alert>
                         </div>
@@ -498,14 +521,17 @@ function ConsigneeFields({
 function DeclarationItem({
     item,
     form,
+    ltsd,
     onChange,
 }: {
     item: CarrierDraftItem;
     form: ItemForm;
+    /** Linha da LTSD: NCM de 8 dígitos, link e bateria. */
+    ltsd: boolean;
     onChange: (next: ItemForm) => void;
 }) {
     const { t } = useTranslation();
-    const set = (name: keyof ItemForm) => (event: { target: { value: string } }) =>
+    const set = (name: Exclude<keyof ItemForm, 'hasBattery'>) => (event: { target: { value: string } }) =>
         onChange({ ...form, [name]: event.target.value });
 
     return (
@@ -527,11 +553,15 @@ function DeclarationItem({
             <div className="grid gap-3 sm:grid-cols-6">
                 <Input
                     fieldClassName="sm:col-span-3"
-                    hint={t('carrier.create.englishNameHint', { count: form.englishName.trim().length })}
+                    hint={
+                        ltsd
+                            ? undefined
+                            : t('carrier.create.englishNameHint', { count: form.englishName.trim().length })
+                    }
                     label={t('carrier.create.englishName')}
                     maxLength={64}
                     // A Westlink recusa abaixo de 25 (30/11/2026) e o TOTP já foi gasto.
-                    minLength={ENGLISH_NAME_MIN_LENGTH}
+                    minLength={ltsd ? undefined : ENGLISH_NAME_MIN_LENGTH}
                     onChange={set('englishName')}
                     placeholder="Trading cards"
                     required
@@ -540,7 +570,7 @@ function DeclarationItem({
                 <Input
                     fieldClassName="sm:col-span-3"
                     label={t('carrier.create.chineseName')}
-                    maxLength={100}
+                    maxLength={ltsd ? 65 : 100}
                     onChange={set('chineseName')}
                     placeholder="卡牌"
                     required
@@ -549,9 +579,10 @@ function DeclarationItem({
                 <Input
                     fieldClassName="sm:col-span-2"
                     inputMode="numeric"
-                    label={t('carrier.create.hsCode')}
+                    label={ltsd ? t('carrier.create.ncm') : t('carrier.create.hsCode')}
                     onChange={set('hsCode')}
-                    pattern="\d{4,12}"
+                    pattern={ltsd ? '\\d{8}' : '\\d{4,12}'}
+                    required={ltsd}
                     value={form.hsCode}
                 />
                 <Input
@@ -577,6 +608,26 @@ function DeclarationItem({
                     type="number"
                     value={form.unitDeclaredUsd}
                 />
+                {ltsd && (
+                    <>
+                        <Input
+                            fieldClassName="sm:col-span-4"
+                            label={t('carrier.create.productUrl')}
+                            maxLength={2048}
+                            onChange={set('productUrl')}
+                            required
+                            type="url"
+                            value={form.productUrl}
+                        />
+                        <div className="flex items-end sm:col-span-2">
+                            <Checkbox
+                                checked={form.hasBattery}
+                                label={t('carrier.create.hasBattery')}
+                                onChange={(event) => onChange({ ...form, hasBattery: event.target.checked })}
+                            />
+                        </div>
+                    </>
+                )}
             </div>
         </div>
     );

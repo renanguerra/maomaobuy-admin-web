@@ -642,7 +642,7 @@ export function PackageDetailPage() {
 
     // Linha do pacote, como está na tabela (para o cartão Envio e o despacho).
     const packageLine = dispatchLines?.find((candidate) => candidate.id === pkg.freightRateLineId);
-    const lineHasApi = packageLine?.integration === 'WESTLINK';
+    const lineHasApi = packageLine?.integration === 'WESTLINK' || packageLine?.integration === 'LTSD';
     // Ações do envio, no cartão Envio: o próximo passo em destaque, o resto em "Mais ações".
     const envioActions: (PageAction | false)[] = [
         pkg.status === 'AWAITING_FREIGHT_QUOTE' && {

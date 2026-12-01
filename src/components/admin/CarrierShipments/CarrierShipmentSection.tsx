@@ -108,8 +108,10 @@ export function CarrierShipmentSection({
         onActiveChange?.(hasActive);
     }, [hasActive, onActiveChange]);
     const cancelled = shipments?.filter((shipment) => shipment.status === 'CANCELLED') ?? [];
-    // Envio pela API só quando a linha do pacote é da Westlink.
-    const lineHasApi = line?.integration === 'WESTLINK';
+    // Envio pela API só quando a linha do pacote é de uma transportadora com API.
+    const lineHasApi = line?.integration === 'WESTLINK' || line?.integration === 'LTSD';
+    const isLtsd = active ? active.provider === 'LTSD' : line?.integration === 'LTSD';
+    const carrierName = isLtsd ? 'LTSD' : 'Westlink';
     const canCreate = Boolean(shipments) && !active && pkg.status === 'READY_FOR_DISPATCH' && lineHasApi;
 
     function reportError(err: unknown) {
@@ -253,15 +255,28 @@ export function CarrierShipmentSection({
             loading: busy === 'refresh',
             onClick: () => void refresh(active),
         },
-        active && {
-            key: 'label',
-            label: t('carrier.section.label'),
-            icon: FileText,
-            inline: true,
-            loading: busy === 'label',
-            onClick: () => void openLabel(active),
-        },
         active &&
+            !isLtsd && {
+                key: 'label',
+                label: t('carrier.section.label'),
+                icon: FileText,
+                inline: true,
+                loading: busy === 'label',
+                onClick: () => void openLabel(active),
+            },
+        // A LTSD não tem etiqueta: a caixa leva o número de rastreio dela.
+        active &&
+            isLtsd &&
+            Boolean(active.trackingNumber) && {
+                key: 'label',
+                label: t('carrier.section.printLabel'),
+                icon: FileText,
+                inline: true,
+                href: `/impressao/etiqueta?pacote=${pkg.id}`,
+                newTab: true,
+            },
+        active &&
+            !isLtsd &&
             pkg.shippedAt !== null && {
                 key: 'proof-shipping',
                 label: t('carrier.section.proofShipping'),
@@ -270,6 +285,7 @@ export function CarrierShipmentSection({
                 onClick: () => void downloadProof(active, 'SHIPPING'),
             },
         active &&
+            !isLtsd &&
             pkg.status === 'DELIVERED' && {
                 key: 'proof-delivery',
                 label: t('carrier.section.proofDelivery'),
@@ -287,7 +303,7 @@ export function CarrierShipmentSection({
         ...actions,
         canCreate && {
             key: 'carrier-create',
-            label: t('carrier.section.createOn', { carrier: line?.carrierName ?? 'Westlink' }),
+            label: t('carrier.section.createOn', { carrier: line?.carrierName ?? carrierName }),
             icon: Truck,
             tone: 'primary',
             onClick: () => setDialog('create'),
@@ -298,7 +314,7 @@ export function CarrierShipmentSection({
             icon: Send,
             tone: 'primary',
             disabled: !active?.trackingNumber,
-            hint: active?.trackingNumber ? undefined : t('carrier.section.waitingNumber'),
+            hint: active?.trackingNumber ? undefined : t('carrier.section.waitingNumber', { carrier: carrierName }),
             onClick: () => setDialog('dispatch'),
         },
         active &&
@@ -323,9 +339,17 @@ export function CarrierShipmentSection({
                   },
               ]
             : []),
-        ...(active?.waybillNo ? [{ label: t('carrier.section.waybill'), value: active.waybillNo, copy: true }] : []),
+        ...(active?.waybillNo
+            ? [{ label: t('carrier.section.waybill', { carrier: carrierName }), value: active.waybillNo, copy: true }]
+            : []),
         ...(active?.trackingNumber && active.trackingNumber !== pkg.trackingCode
-            ? [{ label: t('carrier.section.trackingNumber'), value: active.trackingNumber, copy: true }]
+            ? [
+                  {
+                      label: t('carrier.section.trackingNumber', { carrier: carrierName }),
+                      value: active.trackingNumber,
+                      copy: true,
+                  },
+              ]
             : []),
         ...(active && active.customerOrderNo !== pkg.packageCode
             ? [{ label: t('carrier.section.ourNumber'), value: active.customerOrderNo }]
@@ -494,6 +518,18 @@ export function CarrierShipmentSection({
                                 −{cny(cost)}
                             </Pair>
                         )}
+                        {isLtsd && active?.quoted?.originalAmount && (
+                            <Pair label={t('carrier.section.quotedBy', { carrier: carrierName })}>
+                                {t('carrier.section.quotedValue', {
+                                    original: carrierMoney(
+                                        Math.round(Number(active.quoted.originalAmount) * 100),
+                                        active.quoted.originalCurrency ?? 'USD',
+                                    ),
+                                    converted: cny(active.quoted.amountMinor),
+                                    rate: Number(active.quoted.exchangeRate ?? 0).toFixed(4),
+                                })}
+                            </Pair>
+                        )}
                         {billed && billed.currency !== 'CNY' && (
                             <Pair label={t('carrier.section.billed')}>
                                 {carrierMoney(billed.amountMinor, billed.currency)}
@@ -515,7 +551,14 @@ export function CarrierShipmentSection({
                     </Column>
                 </div>
 
-                {pkg.shippedAt && pkg.destination.countryCode === 'BR' && (
+                {pkg.shippedAt && pkg.destination.countryCode === 'BR' && line?.taxIncluded && (
+                    <p className="m-0 rounded-lg bg-background px-3 py-2 text-sm text-ink dark:bg-night-soft dark:text-night-text">
+                        <span className="font-semibold">{t('packages.detail.fields.importTax')}</span>{' '}
+                        {t('carrier.section.importTaxIncluded')}
+                    </p>
+                )}
+
+                {pkg.shippedAt && pkg.destination.countryCode === 'BR' && !line?.taxIncluded && (
                     <div
                         className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm ${
                             pkg.importTaxAmountMinor === null
@@ -572,7 +615,12 @@ export function CarrierShipmentSection({
                     onClose={() => setDialog(null)}
                     onCreated={(created) => {
                         setDialog(null);
-                        announce(created, t('carrier.section.createdToast'));
+                        announce(
+                            created,
+                            t('carrier.section.createdToast', {
+                                carrier: created.shipment.provider === 'LTSD' ? 'LTSD' : 'Westlink',
+                            }),
+                        );
                     }}
                     onPackageChanged={onPackageChanged}
                     packageId={pkg.id}
@@ -582,6 +630,7 @@ export function CarrierShipmentSection({
             <ActionDialog
                 confirmLabel={t('carrier.dialogs.dispatch.confirm')}
                 description={t('carrier.dialogs.dispatch.description', {
+                    carrier: carrierName,
                     code: active?.trackingNumber ?? t('common.dash'),
                 })}
                 onCancel={() => setDialog(null)}
@@ -592,15 +641,15 @@ export function CarrierShipmentSection({
                         body: JSON.stringify({ totpCode: values.totpCode }),
                     });
                     setDialog(null);
-                    notify({ tone: 'success', title: t('carrier.section.dispatchedToast') });
+                    notify({ tone: 'success', title: t('carrier.section.dispatchedToast', { carrier: carrierName }) });
                     onPackageChanged(updated);
                 }}
                 open={dialog === 'dispatch'}
-                title={t('carrier.dialogs.dispatch.title')}
+                title={t('carrier.dialogs.dispatch.title', { carrier: carrierName })}
             />
             <ActionDialog
                 confirmLabel={t('carrier.dialogs.cancel.confirm')}
-                description={t('carrier.dialogs.cancel.description')}
+                description={t('carrier.dialogs.cancel.description', { carrier: carrierName })}
                 onCancel={() => setDialog(null)}
                 onConfirm={async (values) => {
                     if (!active) return;
@@ -610,10 +659,10 @@ export function CarrierShipmentSection({
                     });
                     setDialog(null);
                     replace(updated);
-                    notify({ tone: 'success', title: t('carrier.section.cancelledToast') });
+                    notify({ tone: 'success', title: t('carrier.section.cancelledToast', { carrier: carrierName }) });
                 }}
                 open={dialog === 'cancel'}
-                title={t('carrier.dialogs.cancel.title')}
+                title={t('carrier.dialogs.cancel.title', { carrier: carrierName })}
                 variant="danger"
             />
         </>
