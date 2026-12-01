@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { ChevronDown, type LucideIcon } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -103,12 +104,14 @@ const ITEM_TONES = {
     danger: 'text-origin-700 hover:bg-origin-50 dark:text-night-coral dark:hover:bg-night-coral-surface',
 };
 
-/** Largura que o menu precisa à esquerda do botão para abrir alinhado à direita. */
-const MENU_ROOM = 320;
+/** Distância mínima entre o menu e a borda da janela. */
+const VIEWPORT_GAP = 8;
 
 function ActionMenu({ actions, label }: { actions: PageAction[]; label: string }) {
     const [open, setOpen] = useState(false);
-    const [alignLeft, setAlignLeft] = useState(false);
+    // O menu vive num portal, com posição fixa na janela: um cartão com
+    // `overflow-hidden` em volta do botão não o corta mais, de nenhum lado.
+    const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
     const menuId = useId();
@@ -118,19 +121,48 @@ function ActionMenu({ actions, label }: { actions: PageAction[]; label: string }
 
     useEffect(() => {
         if (!open) return;
-        menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
         function handlePointerDown(event: PointerEvent) {
-            if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+            const target = event.target as Node;
+            if (!containerRef.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false);
+        }
+        // Preso à janela, o menu não acompanharia a rolagem: fecha.
+        function handleMove(event: Event) {
+            if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+            setOpen(false);
         }
         document.addEventListener('pointerdown', handlePointerDown);
-        return () => document.removeEventListener('pointerdown', handlePointerDown);
+        window.addEventListener('scroll', handleMove, true);
+        window.addEventListener('resize', handleMove);
+        return () => {
+            document.removeEventListener('pointerdown', handlePointerDown);
+            window.removeEventListener('scroll', handleMove, true);
+            window.removeEventListener('resize', handleMove);
+        };
     }, [open]);
 
+    // Mede o menu de verdade antes de pintar: abre embaixo do botão,
+    // alinhado à direita dele; sem espaço à esquerda, alinha à esquerda; sem
+    // espaço embaixo, abre em cima. Sempre dentro da janela.
+    useLayoutEffect(() => {
+        if (!open || !containerRef.current || !menuRef.current) return;
+        const button = containerRef.current.getBoundingClientRect();
+        const menu = menuRef.current.getBoundingClientRect();
+        const maxLeft = window.innerWidth - menu.width - VIEWPORT_GAP;
+        const preferred = button.right - menu.width >= VIEWPORT_GAP ? button.right - menu.width : button.left;
+        const left = Math.max(VIEWPORT_GAP, Math.min(preferred, maxLeft));
+        const below = button.bottom + 6;
+        const fitsBelow = below + menu.height <= window.innerHeight - VIEWPORT_GAP;
+        const top = fitsBelow ? below : Math.max(VIEWPORT_GAP, button.top - 6 - menu.height);
+        setPosition({ top, left });
+    }, [open]);
+
+    // O foco vai para o primeiro item só depois de o menu estar visível e no lugar.
+    useEffect(() => {
+        if (open && position) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    }, [open, position]);
+
     function toggle() {
-        const button = containerRef.current?.getBoundingClientRect();
-        const area = containerRef.current?.closest('main')?.getBoundingClientRect();
-        // Perto da borda esquerda o menu abriria por baixo da lateral.
-        if (button) setAlignLeft(button.right - (area?.left ?? 0) < MENU_ROOM);
+        if (!open) setPosition(null);
         setOpen((value) => !value);
     }
 
@@ -221,20 +253,26 @@ function ActionMenu({ actions, label }: { actions: PageAction[]; label: string }
                 {label}
                 <ChevronDown className={`h-4 w-4 shrink-0 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
             </Button>
-            {open && (
-                <div
-                    className={`absolute z-20 mt-1.5 grid w-max max-w-[calc(100vw-2rem)] min-w-52 rounded-xl border border-line bg-surface p-1.5 shadow-lg dark:border-night-line dark:bg-night-raised ${alignLeft ? 'left-0' : 'right-0'}`}
-                    id={menuId}
-                    ref={menuRef}
-                    role="menu"
-                >
-                    {regular.map(renderItem)}
-                    {regular.length > 0 && danger.length > 0 && (
-                        <hr className="mx-1 my-1.5 border-0 border-t border-line dark:border-night-line" />
-                    )}
-                    {danger.map(renderItem)}
-                </div>
-            )}
+            {open &&
+                createPortal(
+                    <div
+                        className="fixed z-50 grid w-max max-w-[calc(100vw-1rem)] min-w-52 rounded-xl border border-line bg-surface p-1.5 shadow-lg dark:border-night-line dark:bg-night-raised"
+                        id={menuId}
+                        ref={menuRef}
+                        role="menu"
+                        // Os eventos do portal sobem pela árvore do React até o
+                        // contêiner: o teclado continua tratado lá.
+                        // Primeira medida invisível; a posição certa vem antes de pintar.
+                        style={position ?? { top: 0, left: 0, visibility: 'hidden' }}
+                    >
+                        {regular.map(renderItem)}
+                        {regular.length > 0 && danger.length > 0 && (
+                            <hr className="mx-1 my-1.5 border-0 border-t border-line dark:border-night-line" />
+                        )}
+                        {danger.map(renderItem)}
+                    </div>,
+                    document.body,
+                )}
         </div>
     );
 }
