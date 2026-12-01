@@ -114,7 +114,7 @@ export interface ShippingRateLine {
     modalityName: string | null;
     supplierId: string | null;
     supplierName: string | null;
-    integration: 'WESTLINK' | null;
+    integration: 'WESTLINK' | '3CQ' | null;
     /** Quem entrega no Brasil (Correios, Anjun…): vai para o pacote no despacho. */
     deliveryCarrier: string | null;
     /** Linha de antes de 30/11/2026 sem modalidade, transportadora ou entrega. */
@@ -157,6 +157,8 @@ export interface ShippingRateLine {
 export interface ShippingTable {
     markupBasisPoints: number;
     westlinkConfigured: boolean;
+    /** Cada API de transportadora está configurada neste ambiente? */
+    apiConfigured: Record<'WESTLINK' | '3CQ', boolean>;
     modalities: ShippingModality[];
     lines: ShippingRateLine[];
     /** Transportadoras = fornecedores de frete. */
@@ -177,13 +179,13 @@ export function receivingAddressText(address: ReceivingAddress): string {
 }
 
 /** Nome da API para quem lê (o código WESTLINK é interno). */
-export const INTEGRATION_LABELS: Record<'WESTLINK', string> = { WESTLINK: 'Westlink' };
+export const INTEGRATION_LABELS: Record<'WESTLINK' | '3CQ', string> = { WESTLINK: 'Westlink', '3CQ': '3CQ' };
 
 export interface ShippingCarrier {
     id: string;
     name: string;
     status: string;
-    integration: 'WESTLINK' | null;
+    integration: 'WESTLINK' | '3CQ' | null;
     receivingAddress: ReceivingAddress | null;
 }
 
@@ -233,7 +235,7 @@ export interface DispatchLine {
     modalityActive: boolean;
     carrierId: string;
     carrierName: string;
-    integration: 'WESTLINK' | null;
+    integration: 'WESTLINK' | '3CQ' | null;
     deliveryCarrier: string;
     receivingAddress: ReceivingAddress | null;
     destinationCountry: string;

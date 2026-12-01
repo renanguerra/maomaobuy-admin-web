@@ -100,7 +100,7 @@ export function useDispatchFields(enabled: boolean) {
     /** Linha da cotação pela API da Westlink: o código do canal na transportadora com essa API. */
     function westlinkLineId(channelCode: string | undefined): string | undefined {
         if (!channelCode) return undefined;
-        return lines?.find((line) => line.integration === 'WESTLINK' && line.code === channelCode)?.id;
+        return lines?.find((line) => line.integration !== null && line.code === channelCode)?.id;
     }
 
     return { lines, failed, lineField, westlinkLineId };

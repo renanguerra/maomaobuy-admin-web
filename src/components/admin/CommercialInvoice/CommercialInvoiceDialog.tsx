@@ -206,7 +206,10 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
             api<CarrierShipment[]>(`/packages/${pkg.id}/carrier-shipments`).catch(() => []),
         ])
             .then(([loaded, shipments]) => {
-                const shipment = shipments.find((entry) => entry.status === 'CREATED') ?? null;
+                // O invoice repete a declaração em dólar: só a da Westlink serve (a
+                // da 3CQ é em reais e segue o pedido dela).
+                const shipment =
+                    shipments.find((entry) => entry.status === 'CREATED' && entry.provider === 'WESTLINK') ?? null;
                 setDraft(loaded);
                 setWestlink(shipment);
                 setCustomShipper(readStored(SHIPPER_STORAGE_KEY, EMPTY_SHIPPER));

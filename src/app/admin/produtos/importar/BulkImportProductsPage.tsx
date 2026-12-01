@@ -175,9 +175,13 @@ export function BulkImportProductsPage() {
         const relative = (file: File) => file.webkitRelativePath.split('/').slice(1).join('/');
         const rootName = all[0].webkitRelativePath.split('/')[0] ?? '';
         const jsons = all.filter((file) => /^[^/]+\.json$/i.test(relative(file)));
-        const json = jsons.find((file) => file.name.toLowerCase() === 'produtos.json') ?? (jsons.length === 1 ? jsons[0] : undefined);
+        const json =
+            jsons.find((file) => file.name.toLowerCase() === 'produtos.json') ??
+            (jsons.length === 1 ? jsons[0] : undefined);
         if (!json) {
-            setParseError(t(jsons.length === 0 ? 'products.bulkImport.folderNoJson' : 'products.bulkImport.folderManyJson'));
+            setParseError(
+                t(jsons.length === 0 ? 'products.bulkImport.folderNoJson' : 'products.bulkImport.folderManyJson'),
+            );
             return;
         }
         const files = new Map<string, File>();

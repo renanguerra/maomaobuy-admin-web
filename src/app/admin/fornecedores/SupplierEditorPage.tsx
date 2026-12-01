@@ -48,7 +48,7 @@ interface Draft {
     currency: string;
     priceReference: string;
     /** Só transportadora (fornecedor de frete). */
-    integration: '' | 'WESTLINK';
+    integration: '' | 'WESTLINK' | '3CQ';
     addressRecipient: string;
     addressPhone: string;
     addressText: string;
@@ -404,6 +404,7 @@ export function SupplierEditorPage() {
                                 options={[
                                     { value: '', label: t('suppliers.form.noIntegration') },
                                     { value: 'WESTLINK', label: 'Westlink (ITS)' },
+                                    { value: '3CQ', label: '3CQ Express' },
                                 ]}
                                 value={current.integration}
                             />

@@ -14,6 +14,8 @@ import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
 import { cny, type AdminPackage } from '@/types/api';
 import {
+    brl,
+    carrierName,
     usd,
     type CarrierChannel,
     type CarrierChannels,
@@ -45,13 +47,16 @@ interface ItemForm {
     unitNetWeightGrams: string;
     /** Em dólares, como o admin digita ("12.50"). */
     unitDeclaredUsd: string;
+    /** Em reais (3CQ): o preço de venda, que é o valor declarado. */
+    unitDeclaredBrl: string;
 }
 
 /**
- * Cria o pré-aviso na Westlink. Tudo vem preenchido do pacote: o admin
- * confere a linha, a caixa, o destinatário e completa a declaração aduaneira
- * (nome em inglês e em chinês são obrigatórios na API). Montado só enquanto
- * aberto.
+ * Cria o envio na transportadora (Westlink ou 3CQ, pela linha escolhida).
+ * Tudo vem preenchido do pacote: o admin confere a linha, a caixa, o
+ * destinatário e completa a declaração aduaneira. Na Westlink o valor é em
+ * dólar; na 3CQ é o preço de venda em reais, com NCM de 8 dígitos e bairro
+ * obrigatório. Montado só enquanto aberto.
  */
 export function CreateCarrierShipmentDialog({
     packageId,
@@ -80,7 +85,7 @@ export function CreateCarrierShipmentDialog({
     const [error, setError] = useState<string>();
     const errorRef = useRef<HTMLDivElement>(null);
 
-    // O erro da Westlink chega no fim de um formulário comprido: rola até ele.
+    // O erro da transportadora chega no fim de um formulário comprido: rola até ele.
     useEffect(() => {
         if (error) errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }, [error]);
@@ -109,6 +114,8 @@ export function CreateCarrierShipmentDialog({
                         hsCode: item.hsCode,
                         unitNetWeightGrams: String(item.unitNetWeightGrams),
                         unitDeclaredUsd: (item.unitDeclaredUsdCents / 100).toFixed(2),
+                        unitDeclaredBrl:
+                            item.unitDeclaredBrlCents !== null ? (item.unitDeclaredBrlCents / 100).toFixed(2) : '',
                     })),
                 );
             })
@@ -116,14 +123,17 @@ export function CreateCarrierShipmentDialog({
     }, [packageId, initialChannelCode, t]);
 
     const channel = channels.find((candidate) => candidate.code === channelCode);
+    const isThreeCq = channel?.integration === '3CQ';
     const declaredTotalCents = useMemo(
         () =>
             items.reduce(
                 (total, item, index) =>
-                    total + Math.round(Number(item.unitDeclaredUsd) * 100) * (draft?.items[index]?.quantity ?? 0),
+                    total +
+                    Math.round(Number(isThreeCq ? item.unitDeclaredBrl : item.unitDeclaredUsd) * 100) *
+                        (draft?.items[index]?.quantity ?? 0),
                 0,
             ),
-        [items, draft],
+        [items, draft, isThreeCq],
     );
 
     if (needsEnrollment) return <TotpEnrollmentDialog onCancel={onClose} onEnrolled={() => undefined} open />;
@@ -133,9 +143,10 @@ export function CreateCarrierShipmentDialog({
         if (!draft || !consignee) return;
         // O minLength do navegador só confere campo editado: nome curto que veio
         // do cadastro passaria, e a recusa da Westlink já gasta o TOTP.
-        const short = draft.items.filter(
-            (_, index) => items[index].englishName.trim().length < ENGLISH_NAME_MIN_LENGTH,
-        );
+        // Mínimo de 25 é regra da Westlink; a 3CQ confere no backend (3 palavras).
+        const short = isThreeCq
+            ? []
+            : draft.items.filter((_, index) => items[index].englishName.trim().length < ENGLISH_NAME_MIN_LENGTH);
         if (short.length > 0) {
             setError(
                 t('carrier.create.englishNameTooShort', {
@@ -173,7 +184,8 @@ export function CreateCarrierShipmentDialog({
                         chineseName: items[index].chineseName.trim(),
                         hsCode: items[index].hsCode.trim() || null,
                         unitNetWeightGrams: Number(items[index].unitNetWeightGrams),
-                        unitDeclaredUsdCents: Math.round(Number(items[index].unitDeclaredUsd) * 100),
+                        unitDeclaredUsdCents: Math.max(1, Math.round(Number(items[index].unitDeclaredUsd) * 100)),
+                        unitDeclaredBrlCents: isThreeCq ? Math.round(Number(items[index].unitDeclaredBrl) * 100) : null,
                     })),
                     rememberOnProducts: remember,
                 }),
@@ -260,7 +272,7 @@ export function CreateCarrierShipmentDialog({
                             onChange={(event) => setChannelCode(event.target.value)}
                             options={channels.map((option) => ({
                                 value: option.code,
-                                label: `${option.code} · ${option.name}${option.preferred ? ` (${t('carrier.channel.preferred')})` : ''}`,
+                                label: `${carrierName(option.integration)} · ${option.code} · ${option.name}${option.preferred ? ` (${t('carrier.channel.preferred')})` : ''}`,
                             }))}
                             value={channelCode}
                         />
@@ -307,6 +319,7 @@ export function CreateCarrierShipmentDialog({
 
                     <ConsigneeFields
                         consignee={consignee}
+                        districtRequired={isThreeCq}
                         document={draft.recipientDocument}
                         onChange={setConsignee}
                         onSwitchDocument={(next) => void switchDocument(next)}
@@ -318,11 +331,14 @@ export function CreateCarrierShipmentDialog({
                             {t('carrier.create.declaration')}
                         </legend>
                         <p className="m-0 text-xs leading-relaxed text-muted dark:text-night-muted">
-                            {t('carrier.create.declarationHint')}
+                            {isThreeCq
+                                ? t('carrier.create.declarationHintThreeCq')
+                                : t('carrier.create.declarationHint')}
                         </p>
                         {draft.items.map((item, index) => (
                             <DeclarationItem
                                 form={items[index]}
+                                isThreeCq={isThreeCq}
                                 item={item}
                                 key={item.lineKey}
                                 onChange={(next) =>
@@ -333,7 +349,9 @@ export function CreateCarrierShipmentDialog({
                             />
                         ))}
                         <p className="m-0 text-right text-sm font-semibold text-ink dark:text-night-text">
-                            {t('carrier.create.total', { amount: usd(declaredTotalCents) })}
+                            {t('carrier.create.total', {
+                                amount: isThreeCq ? brl(declaredTotalCents) : usd(declaredTotalCents),
+                            })}
                         </p>
                         <Checkbox
                             checked={remember}
@@ -372,12 +390,15 @@ export function CreateCarrierShipmentDialog({
 
 function ConsigneeFields({
     consignee,
+    districtRequired,
     document,
     onChange,
     onSwitchDocument,
     switchingDocument,
 }: {
     consignee: CarrierConsignee;
+    /** A 3CQ (importação comercial) exige o bairro. */
+    districtRequired: boolean;
     document: CarrierDraft['recipientDocument'];
     onChange: (next: CarrierConsignee) => void;
     onSwitchDocument: (next: 'CPF' | 'CNPJ') => void;
@@ -473,6 +494,7 @@ function ConsigneeFields({
                 label={t('carrier.create.district')}
                 maxLength={32}
                 onChange={set('district')}
+                required={districtRequired}
                 value={consignee.district ?? ''}
             />
             <Input
@@ -498,10 +520,13 @@ function ConsigneeFields({
 function DeclarationItem({
     item,
     form,
+    isThreeCq,
     onChange,
 }: {
     item: CarrierDraftItem;
     form: ItemForm;
+    /** 3CQ: NCM de 6 a 8 dígitos obrigatória e valor em reais. */
+    isThreeCq: boolean;
     onChange: (next: ItemForm) => void;
 }) {
     const { t } = useTranslation();
@@ -522,16 +547,33 @@ function DeclarationItem({
                 <span className="text-xs text-muted dark:text-night-muted">
                     {t('carrier.create.quantity', { count: item.quantity })} ·{' '}
                     {t('carrier.create.paid', { amount: cny(item.unitPaidAmountMinor) })}
+                    {isThreeCq && (
+                        <>
+                            {' · '}
+                            <a
+                                className="underline underline-offset-2"
+                                href={item.saleUrl}
+                                rel="noreferrer"
+                                target="_blank"
+                            >
+                                {t('carrier.create.saleLink')}
+                            </a>
+                        </>
+                    )}
                 </span>
             </div>
             <div className="grid gap-3 sm:grid-cols-6">
                 <Input
                     fieldClassName="sm:col-span-3"
-                    hint={t('carrier.create.englishNameHint', { count: form.englishName.trim().length })}
+                    hint={
+                        isThreeCq
+                            ? t('carrier.create.englishNameHintThreeCq')
+                            : t('carrier.create.englishNameHint', { count: form.englishName.trim().length })
+                    }
                     label={t('carrier.create.englishName')}
                     maxLength={64}
                     // A Westlink recusa abaixo de 25 (30/11/2026) e o TOTP já foi gasto.
-                    minLength={ENGLISH_NAME_MIN_LENGTH}
+                    minLength={isThreeCq ? undefined : ENGLISH_NAME_MIN_LENGTH}
                     onChange={set('englishName')}
                     placeholder="Trading cards"
                     required
@@ -548,10 +590,12 @@ function DeclarationItem({
                 />
                 <Input
                     fieldClassName="sm:col-span-2"
+                    hint={isThreeCq ? t('carrier.create.ncmHint') : undefined}
                     inputMode="numeric"
-                    label={t('carrier.create.hsCode')}
+                    label={isThreeCq ? t('carrier.create.ncm') : t('carrier.create.hsCode')}
                     onChange={set('hsCode')}
-                    pattern="\d{4,12}"
+                    pattern={isThreeCq ? '\\d{6,8}' : '\\d{4,12}'}
+                    required={isThreeCq}
                     value={form.hsCode}
                 />
                 <Input
@@ -565,18 +609,33 @@ function DeclarationItem({
                     type="number"
                     value={form.unitNetWeightGrams}
                 />
-                <Input
-                    fieldClassName="sm:col-span-2"
-                    inputMode="decimal"
-                    label={t('carrier.create.unitValue')}
-                    min={0.01}
-                    onChange={set('unitDeclaredUsd')}
-                    required
-                    step={0.01}
-                    suffix="USD"
-                    type="number"
-                    value={form.unitDeclaredUsd}
-                />
+                {isThreeCq ? (
+                    <Input
+                        fieldClassName="sm:col-span-2"
+                        inputMode="decimal"
+                        label={t('carrier.create.unitValueBrl')}
+                        min={0.01}
+                        onChange={set('unitDeclaredBrl')}
+                        required
+                        step={0.01}
+                        suffix="BRL"
+                        type="number"
+                        value={form.unitDeclaredBrl}
+                    />
+                ) : (
+                    <Input
+                        fieldClassName="sm:col-span-2"
+                        inputMode="decimal"
+                        label={t('carrier.create.unitValue')}
+                        min={0.01}
+                        onChange={set('unitDeclaredUsd')}
+                        required
+                        step={0.01}
+                        suffix="USD"
+                        type="number"
+                        value={form.unitDeclaredUsd}
+                    />
+                )}
             </div>
         </div>
     );

@@ -27,7 +27,7 @@ import { emptyPricing, PricingEditor } from './PricingEditor';
 
 /** Valores já preenchidos ao cadastrar (linha da conta Westlink, "+ Linha" de uma modalidade). */
 export interface RateLinePreset {
-    integration?: 'WESTLINK';
+    integration?: 'WESTLINK' | '3CQ';
     code?: string;
     originalName?: string;
     modalityId?: string;
@@ -87,7 +87,7 @@ function initialState(
     return {
         modalityId: line?.modalityId ?? preset?.modalityId ?? '',
         supplierId: line?.supplierId ?? presetCarrier ?? '',
-        deliveryCarrier: line?.deliveryCarrier ?? (preset?.integration === 'WESTLINK' ? 'Correios' : ''),
+        deliveryCarrier: line?.deliveryCarrier ?? (preset?.integration ? 'Correios' : ''),
         code: line?.code ?? preset?.code ?? '',
         name: line?.name ?? '',
         originalName: line?.originalName ?? preset?.originalName ?? '',

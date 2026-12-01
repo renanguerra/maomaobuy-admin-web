@@ -131,7 +131,10 @@ function resolveImages(raw: unknown, slug: string, localFiles?: BulkImportLocalF
         if (!localFiles) return undefined;
         const prefix = `${slug}/`;
         const found = [...localFiles.entries()]
-            .filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/') && IMAGE_EXTENSIONS.test(path))
+            .filter(
+                ([path]) =>
+                    path.startsWith(prefix) && !path.slice(prefix.length).includes('/') && IMAGE_EXTENSIONS.test(path),
+            )
             .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
         if (found.length > MAX_IMAGES)
             throw new Error(`A pasta "${slug}" tem ${found.length} imagens; o máximo é ${MAX_IMAGES}.`);
@@ -153,8 +156,7 @@ function resolveImages(raw: unknown, slug: string, localFiles?: BulkImportLocalF
                 `Campo "images[${index}]" precisa começar com https:// — para usar arquivos, importe a pasta.`,
             );
         const path = normalizePath(value);
-        if (!IMAGE_EXTENSIONS.test(path))
-            throw new Error(`Imagem "${value}" precisa ser PNG, JPG, WebP, GIF ou AVIF.`);
+        if (!IMAGE_EXTENSIONS.test(path)) throw new Error(`Imagem "${value}" precisa ser PNG, JPG, WebP, GIF ou AVIF.`);
         for (const candidate of [path, `${slug}/${path}`]) {
             const file = localFiles.get(candidate);
             if (file) return { kind: 'file', file, path: candidate };

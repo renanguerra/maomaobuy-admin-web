@@ -15,7 +15,7 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
 import type { SupplierStatus } from '@/types/api';
-import type { CarrierChannels } from '@/types/carrier';
+import { carrierMoney, type CarrierChannels, type CarrierProviderStatus } from '@/types/carrier';
 import {
     INTEGRATION_LABELS,
     receivingAddressText,
@@ -26,7 +26,7 @@ import { useShippingTable } from '../frete/ShippingTablePage';
 
 /**
  * Transportadoras (30/11/2026): quem contratamos para levar o pacote. É o
- * cadastro de fornecedor de frete, com a API (Westlink) e o endereço de
+ * cadastro de fornecedor de frete, com a API (Westlink ou 3CQ) e o endereço de
  * recebimento — o armazém dela na China, para onde o nosso armazém manda os
  * pacotes. As linhas de cada uma ficam em Modalidades e linhas.
  */
@@ -64,7 +64,7 @@ export function CarriersPage() {
                             carrier={carrier}
                             key={carrier.id}
                             lines={table.lines.filter((line) => line.supplierId === carrier.id)}
-                            westlinkConfigured={table.westlinkConfigured}
+                            apiConfigured={carrier.integration ? table.apiConfigured[carrier.integration] : false}
                         />
                     ))}
                 </div>
@@ -76,11 +76,11 @@ export function CarriersPage() {
 function CarrierCard({
     carrier,
     lines,
-    westlinkConfigured,
+    apiConfigured,
 }: {
     carrier: ShippingCarrier;
     lines: ShippingRateLine[];
-    westlinkConfigured: boolean;
+    apiConfigured: boolean;
 }) {
     const { t } = useTranslation();
     const active = lines.filter((line) => line.isActive);
@@ -96,8 +96,8 @@ function CarrierCard({
             description={
                 <span className="flex flex-wrap items-center gap-1.5">
                     {carrier.integration ? (
-                        <StatusPill tone={westlinkConfigured ? 'success' : 'warning'}>
-                            {westlinkConfigured
+                        <StatusPill tone={apiConfigured ? 'success' : 'warning'}>
+                            {apiConfigured
                                 ? t('carriers.apiOn', { api: INTEGRATION_LABELS[carrier.integration] })
                                 : t('carriers.apiNotConfigured', { api: INTEGRATION_LABELS[carrier.integration] })}
                         </StatusPill>
@@ -173,7 +173,8 @@ function CarrierCard({
                     </Link>
                 </div>
 
-                {carrier.integration === 'WESTLINK' && westlinkConfigured && <WestlinkAccount />}
+                {carrier.integration === 'WESTLINK' && apiConfigured && <WestlinkAccount />}
+                {carrier.integration === '3CQ' && apiConfigured && <ThreeCqAccount />}
             </div>
         </SectionCard>
     );
@@ -241,6 +242,55 @@ function WestlinkAccount() {
                         ))}
                     </ul>
                 </>
+            )}
+        </div>
+    );
+}
+
+/** Conferir a conta 3CQ: testa as credenciais e mostra o saldo pré-pago (impostos). */
+function ThreeCqAccount() {
+    const { t } = useTranslation();
+    const [data, setData] = useState<CarrierProviderStatus>();
+    const [error, setError] = useState<string>();
+    const [checking, setChecking] = useState(false);
+
+    function check() {
+        setChecking(true);
+        api<CarrierChannels>('/carrier-shipments/channels?check=true')
+            .then((loaded) => {
+                setData(loaded.providers.find((provider) => provider.integration === '3CQ'));
+                setError(undefined);
+            })
+            .catch((err) => setError(err instanceof ApiError ? err.message : t('common.errors.generic')))
+            .finally(() => setChecking(false));
+    }
+
+    return (
+        <div className="grid gap-2 border-t border-line pt-3 dark:border-night-line">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="m-0 text-xs font-semibold text-muted uppercase dark:text-night-muted">
+                    {t('carriers.account')}
+                </p>
+                <Button
+                    leadingIcon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+                    loading={checking}
+                    onClick={check}
+                    size="small"
+                    variant="secondary"
+                >
+                    {t('carrier.page.checkAccount')}
+                </Button>
+            </div>
+            {error && <p className="m-0 text-origin-700 dark:text-night-coral">{error}</p>}
+            {data?.accountError && <p className="m-0 text-origin-700 dark:text-night-coral">{data.accountError}</p>}
+            {data && !data.accountError && (
+                <p className="m-0 text-ink dark:text-night-text">
+                    {data.balance
+                        ? t('carrier.page.balance', {
+                              amount: carrierMoney(Math.round(data.balance.amount * 100), data.balance.currency),
+                          })
+                        : t('carriers.accountOk')}
+                </p>
             )}
         </div>
     );
