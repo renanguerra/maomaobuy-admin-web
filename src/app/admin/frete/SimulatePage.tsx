@@ -32,7 +32,7 @@ export function SimulatePage() {
             )}
             {!table && !error && <SkeletonCards label={t('freightTabs.simulate')} />}
             {table && <ShippingTableSimulator modalityNames={modalityNames} />}
-            {table?.westlinkConfigured && <CarrierSimulator />}
+            {table && (table.apiConfigured.WESTLINK || table.apiConfigured['3CQ']) && <CarrierSimulator />}
         </div>
     );
 }

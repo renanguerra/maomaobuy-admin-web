@@ -27,7 +27,7 @@ import { emptyPricing, PricingEditor } from './PricingEditor';
 
 /** Valores já preenchidos ao cadastrar (linha da conta Westlink, "+ Linha" de uma modalidade). */
 export interface RateLinePreset {
-    integration?: 'WESTLINK';
+    integration?: 'WESTLINK' | '3CQ';
     code?: string;
     originalName?: string;
     modalityId?: string;
@@ -90,7 +90,7 @@ function initialState(
     return {
         modalityId: line?.modalityId ?? preset?.modalityId ?? '',
         supplierId: line?.supplierId ?? presetCarrier ?? '',
-        deliveryCarrier: line?.deliveryCarrier ?? (preset?.integration === 'WESTLINK' ? 'Correios' : ''),
+        deliveryCarrier: line?.deliveryCarrier ?? (preset?.integration ? 'Correios' : ''),
         code: line?.code ?? preset?.code ?? '',
         name: line?.name ?? '',
         originalName: line?.originalName ?? preset?.originalName ?? '',
@@ -203,7 +203,7 @@ export function RateLineDialog({
     /**
      * Linha nova da LTSD já vem com o que a cotação dela define: dólar com 2%
      * de margem cambial, impostos inclusos, Anjun na entrega, volumétrico
-     * ÷6000, 30 kg e caixa de até 100 cm (soma 240).
+     * ÷5000 (o que a LTSD mandou em 01/12), 30 kg e caixa de até 100 cm (soma 240).
      */
     function chooseCarrier(supplierId: string) {
         const chosen = table.carriers.find((option) => option.id === supplierId);
@@ -217,7 +217,7 @@ export function RateLineDialog({
                       taxMode: 'INCLUDED',
                       deliveryCarrier: current.deliveryCarrier || 'Anjun',
                       code: current.code || 'BR_DDP_GENERAL',
-                      volumetricDivisor: current.volumetricDivisor || '6000',
+                      volumetricDivisor: current.volumetricDivisor || '5000',
                       maxWeightGrams: '30000',
                       maxSumCm: current.maxSumCm || '240',
                       maxSideCm: current.maxSideCm || '100',

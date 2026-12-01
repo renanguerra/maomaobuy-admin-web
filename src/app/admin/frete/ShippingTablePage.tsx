@@ -252,7 +252,7 @@ export function ShippingTablePage() {
             )}
             {table && editing?.type === 'api' && (
                 <ApiCheckDialog
-                    configured={table.westlinkConfigured}
+                    configured={editing.line.integration ? table.apiConfigured[editing.line.integration] : false}
                     line={editing.line}
                     onChanged={() => load()}
                     onClose={() => setEditing(undefined)}
@@ -359,7 +359,7 @@ function LineRow({
                 <Button onClick={() => onEdit({ type: 'learned', line })} size="small" variant="ghost">
                     {t('shippingTable.learned.open')}
                 </Button>
-                {canWrite && line.integration === 'WESTLINK' && (
+                {canWrite && line.integration !== null && (
                     <Button onClick={() => onEdit({ type: 'api', line })} size="small" variant="ghost">
                         {t('shippingTable.api.check')}
                     </Button>

@@ -57,6 +57,9 @@ export interface AdminUser {
     passwordResetRequiredAt: string | null;
     /** Conta interna: fora dos relatórios financeiros. */
     excludedFromReports: boolean;
+    /** CPF do titular: completo no detalhe, mascarado na lista. Nulo = não informado. */
+    taxId?: string | null;
+    taxIdName?: string | null;
 }
 
 export type AccountType = 'RETAIL' | 'WHOLESALE' | 'WHOLESALE_APPLICANT';
@@ -1796,7 +1799,7 @@ export interface Supplier {
     currency: string | null;
     priceReference: string | null;
     /** Transportadora: API e armazém onde recebe (30/11/2026). */
-    integration: 'WESTLINK' | 'LTSD' | null;
+    integration: 'WESTLINK' | 'LTSD' | '3CQ' | null;
     receivingAddress: ReceivingAddress | null;
     rateLineCount: number;
     attachments: SupplierAttachment[];

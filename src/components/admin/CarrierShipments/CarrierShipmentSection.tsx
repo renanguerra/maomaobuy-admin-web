@@ -16,7 +16,15 @@ import { lineSummary } from '@/services/admin/shipping-modalities';
 import { api, ApiError } from '@/services/api';
 import { cny, formatDate, money, packageStatusLabel, type AdminPackage } from '@/types/api';
 import type { DispatchLine } from '@/types/shipping-table';
-import { carrierMoney, kilograms, usd, type CarrierRefresh, type CarrierShipment } from '@/types/carrier';
+import {
+    brl,
+    carrierMoney,
+    carrierName,
+    kilograms,
+    usd,
+    type CarrierRefresh,
+    type CarrierShipment,
+} from '@/types/carrier';
 import { CreateCarrierShipmentDialog } from './CreateCarrierShipmentDialog';
 
 interface CarrierShipmentSectionProps {
@@ -29,7 +37,7 @@ interface CarrierShipmentSectionProps {
     onImportTax?: () => void;
     /** Declaração do lojista (modo e texto), quando houver. */
     declaration?: ReactNode;
-    /** Só a partir do despacho há envio na Westlink para buscar. */
+    /** Só a partir do despacho há envio na transportadora para buscar. */
     carrierEnabled: boolean;
     /** Linha escolhida na cotação, para abrir a criação nela. */
     preferredChannelCode?: string;
@@ -81,7 +89,7 @@ export function CarrierShipmentSection({
     const { t } = useTranslation();
     const { notify } = useToast();
     const [loadedShipments, setShipments] = useState<CarrierShipment[]>();
-    // Antes do despacho não há envio na Westlink: nem se busca.
+    // Antes do despacho não há envio na transportadora: nem se busca.
     const shipments = carrierEnabled ? loadedShipments : [];
     const [loadError, setLoadError] = useState<string>();
     const [dialog, setDialog] = useState<Dialog>(null);
@@ -103,15 +111,18 @@ export function CarrierShipmentSection({
 
     const active = shipments?.find((shipment) => shipment.status === 'CREATED');
     const hasActive = Boolean(active);
+    const carrier = active ? carrierName(active.provider) : '';
+    const isWestlink = active?.provider === 'WESTLINK';
+    // A LTSD não tem etiqueta em PDF: a caixa leva o número de rastreio dela.
+    const isLtsd = active?.provider === 'LTSD';
+    const threeCq = active?.threeCq ?? null;
 
     useEffect(() => {
         onActiveChange?.(hasActive);
     }, [hasActive, onActiveChange]);
     const cancelled = shipments?.filter((shipment) => shipment.status === 'CANCELLED') ?? [];
-    // Envio pela API só quando a linha do pacote é de uma transportadora com API.
-    const lineHasApi = line?.integration === 'WESTLINK' || line?.integration === 'LTSD';
-    const isLtsd = active ? active.provider === 'LTSD' : line?.integration === 'LTSD';
-    const carrierName = isLtsd ? 'LTSD' : 'Westlink';
+    // Envio pela API só quando a linha do pacote tem API (Westlink ou 3CQ).
+    const lineHasApi = Boolean(line?.integration);
     const canCreate = Boolean(shipments) && !active && pkg.status === 'READY_FOR_DISPATCH' && lineHasApi;
 
     function reportError(err: unknown) {
@@ -264,7 +275,6 @@ export function CarrierShipmentSection({
                 loading: busy === 'label',
                 onClick: () => void openLabel(active),
             },
-        // A LTSD não tem etiqueta: a caixa leva o número de rastreio dela.
         active &&
             isLtsd &&
             Boolean(active.trackingNumber) && {
@@ -275,8 +285,8 @@ export function CarrierShipmentSection({
                 href: `/impressao/etiqueta?pacote=${pkg.id}`,
                 newTab: true,
             },
-        active &&
-            !isLtsd &&
+        isWestlink &&
+            active &&
             pkg.shippedAt !== null && {
                 key: 'proof-shipping',
                 label: t('carrier.section.proofShipping'),
@@ -284,8 +294,8 @@ export function CarrierShipmentSection({
                 loading: busy === 'proof-SHIPPING',
                 onClick: () => void downloadProof(active, 'SHIPPING'),
             },
-        active &&
-            !isLtsd &&
+        isWestlink &&
+            active &&
             pkg.status === 'DELIVERED' && {
                 key: 'proof-delivery',
                 label: t('carrier.section.proofDelivery'),
@@ -293,17 +303,20 @@ export function CarrierShipmentSection({
                 loading: busy === 'proof-DELIVERY',
                 onClick: () => void downloadProof(active, 'DELIVERY'),
             },
-        billed && {
-            key: 'freight-receipt',
-            label: t('carrier.section.freightReceipt'),
-            icon: ReceiptText,
-            href: `/impressao/frete?pacote=${pkg.id}`,
-            newTab: true,
-        },
+        isWestlink &&
+            billed && {
+                key: 'freight-receipt',
+                label: t('carrier.section.freightReceipt'),
+                icon: ReceiptText,
+                href: `/impressao/frete?pacote=${pkg.id}`,
+                newTab: true,
+            },
         ...actions,
         canCreate && {
             key: 'carrier-create',
-            label: t('carrier.section.createOn', { carrier: line?.carrierName ?? carrierName }),
+            label: t('carrier.section.createOn', {
+                carrier: line?.integration ? carrierName(line.integration) : (line?.carrierName ?? 'Westlink'),
+            }),
             icon: Truck,
             tone: 'primary',
             onClick: () => setDialog('create'),
@@ -314,7 +327,7 @@ export function CarrierShipmentSection({
             icon: Send,
             tone: 'primary',
             disabled: !active?.trackingNumber,
-            hint: active?.trackingNumber ? undefined : t('carrier.section.waitingNumber', { carrier: carrierName }),
+            hint: active?.trackingNumber ? undefined : t('carrier.section.waitingNumber', { carrier }),
             onClick: () => setDialog('dispatch'),
         },
         active &&
@@ -327,7 +340,7 @@ export function CarrierShipmentSection({
             },
     ];
 
-    // Números: o rastreio do cliente primeiro; os da Westlink só se diferentes.
+    // Números: o rastreio do cliente primeiro; os da transportadora só se diferentes.
     const codes: { label: string; value: string; copy?: boolean; href?: string }[] = [
         ...(pkg.trackingCode
             ? [
@@ -339,18 +352,20 @@ export function CarrierShipmentSection({
                   },
               ]
             : []),
-        ...(active?.waybillNo
-            ? [{ label: t('carrier.section.waybill', { carrier: carrierName }), value: active.waybillNo, copy: true }]
+        ...(isWestlink && active?.waybillNo
+            ? [{ label: t('carrier.section.waybill', { carrier }), value: active.waybillNo, copy: true }]
             : []),
         ...(active?.trackingNumber && active.trackingNumber !== pkg.trackingCode
             ? [
                   {
-                      label: t('carrier.section.trackingNumber', { carrier: carrierName }),
+                      label: t('carrier.section.trackingNumber', { carrier }),
                       value: active.trackingNumber,
                       copy: true,
+                      href: threeCq?.trackingUrl ?? undefined,
                   },
               ]
             : []),
+        ...(threeCq ? [{ label: t('carrier.section.threeCqOrder'), value: threeCq.orderId, copy: true }] : []),
         ...(active && active.customerOrderNo !== pkg.packageCode
             ? [{ label: t('carrier.section.ourNumber'), value: active.customerOrderNo }]
             : []),
@@ -360,10 +375,19 @@ export function CarrierShipmentSection({
     const hasSize = pkg.lengthMillimeters && pkg.widthMillimeters && pkg.heightMillimeters;
     const chargeable = billed?.weightGrams ?? pkg.chargeableWeightGrams;
 
+    // DDP da 3CQ: imposto de importação + ICMS que ela debita do saldo.
+    const threeCqTax =
+        threeCq && (threeCq.importTaxBrl !== null || threeCq.icmsTaxBrl !== null)
+            ? Math.round((Number(threeCq.importTaxBrl ?? 0) + Number(threeCq.icmsTaxBrl ?? 0)) * 100)
+            : null;
+
     const declaredSummary = active
         ? t('carrier.section.declaredSummary', {
               count: active.declared.items.reduce((sum, item) => sum + item.quantity, 0),
-              total: usd(active.declared.totalUsdCents),
+              total:
+                  active.declared.currency === 'BRL'
+                      ? brl(active.declared.totalBrlCents ?? 0)
+                      : usd(active.declared.totalUsdCents),
           })
         : null;
 
@@ -518,8 +542,8 @@ export function CarrierShipmentSection({
                                 −{cny(cost)}
                             </Pair>
                         )}
-                        {isLtsd && active?.quoted?.originalAmount && (
-                            <Pair label={t('carrier.section.quotedBy', { carrier: carrierName })}>
+                        {active?.quoted?.originalAmount && (
+                            <Pair label={t('carrier.section.quotedBy', { carrier })}>
                                 {t('carrier.section.quotedValue', {
                                     original: carrierMoney(
                                         Math.round(Number(active.quoted.originalAmount) * 100),
@@ -531,7 +555,7 @@ export function CarrierShipmentSection({
                             </Pair>
                         )}
                         {billed && billed.currency !== 'CNY' && (
-                            <Pair label={t('carrier.section.billed')}>
+                            <Pair label={t('carrier.section.billed', { carrier })}>
                                 {carrierMoney(billed.amountMinor, billed.currency)}
                             </Pair>
                         )}
@@ -584,6 +608,22 @@ export function CarrierShipmentSection({
                     </div>
                 )}
 
+                {threeCqTax !== null && (
+                    <div className="rounded-lg bg-background px-3 py-2 text-sm text-ink dark:bg-night-soft dark:text-night-text">
+                        <span className="font-semibold">{t('carrier.section.threeCqTax')}</span>{' '}
+                        {t('carrier.section.threeCqTaxValue', {
+                            total: brl(threeCqTax),
+                            importTax: brl(Math.round(Number(threeCq?.importTaxBrl ?? 0) * 100)),
+                            icms: brl(Math.round(Number(threeCq?.icmsTaxBrl ?? 0) * 100)),
+                        })}
+                    </div>
+                )}
+                {threeCq?.exception && (
+                    <Alert tone="warning" title={t('carrier.section.threeCqException')}>
+                        <p>{threeCq.exception}</p>
+                    </Alert>
+                )}
+
                 {(declaration || active) && (
                     <Fold summary={declaredSummary ?? undefined} title={t('carrier.section.declarationBlock')}>
                         <div className="grid gap-3">
@@ -617,9 +657,7 @@ export function CarrierShipmentSection({
                         setDialog(null);
                         announce(
                             created,
-                            t('carrier.section.createdToast', {
-                                carrier: created.shipment.provider === 'LTSD' ? 'LTSD' : 'Westlink',
-                            }),
+                            t('carrier.section.createdToast', { carrier: carrierName(created.shipment.provider) }),
                         );
                     }}
                     onPackageChanged={onPackageChanged}
@@ -630,8 +668,9 @@ export function CarrierShipmentSection({
             <ActionDialog
                 confirmLabel={t('carrier.dialogs.dispatch.confirm')}
                 description={t('carrier.dialogs.dispatch.description', {
-                    carrier: carrierName,
                     code: active?.trackingNumber ?? t('common.dash'),
+                    carrier,
+                    lastMile: active?.lastMileCarrier ?? line?.deliveryCarrier ?? 'Correios',
                 })}
                 onCancel={() => setDialog(null)}
                 onConfirm={async (values) => {
@@ -641,15 +680,15 @@ export function CarrierShipmentSection({
                         body: JSON.stringify({ totpCode: values.totpCode }),
                     });
                     setDialog(null);
-                    notify({ tone: 'success', title: t('carrier.section.dispatchedToast', { carrier: carrierName }) });
+                    notify({ tone: 'success', title: t('carrier.section.dispatchedToast', { carrier }) });
                     onPackageChanged(updated);
                 }}
                 open={dialog === 'dispatch'}
-                title={t('carrier.dialogs.dispatch.title', { carrier: carrierName })}
+                title={t('carrier.dialogs.dispatch.title', { carrier })}
             />
             <ActionDialog
                 confirmLabel={t('carrier.dialogs.cancel.confirm')}
-                description={t('carrier.dialogs.cancel.description', { carrier: carrierName })}
+                description={t('carrier.dialogs.cancel.description', { carrier })}
                 onCancel={() => setDialog(null)}
                 onConfirm={async (values) => {
                     if (!active) return;
@@ -659,10 +698,10 @@ export function CarrierShipmentSection({
                     });
                     setDialog(null);
                     replace(updated);
-                    notify({ tone: 'success', title: t('carrier.section.cancelledToast', { carrier: carrierName }) });
+                    notify({ tone: 'success', title: t('carrier.section.cancelledToast', { carrier }) });
                 }}
                 open={dialog === 'cancel'}
-                title={t('carrier.dialogs.cancel.title', { carrier: carrierName })}
+                title={t('carrier.dialogs.cancel.title', { carrier })}
                 variant="danger"
             />
         </>
@@ -755,13 +794,17 @@ function TrackingEvents({ shipment }: { shipment: CarrierShipment }) {
 }
 
 /**
- * O que foi declarado à Westlink na criação do envio, como ficou gravado nele
+ * O que foi declarado à transportadora na criação do envio, como ficou gravado nele
  * (não o cadastro atual do produto): é o que a alfândega recebeu.
  */
 function DeclaredItems({ declared }: { declared: CarrierShipment['declared'] }) {
     const { t } = useTranslation();
     const parcel = declared.parcel;
     const cell = 'border-t border-line px-2 py-1.5 align-top dark:border-night-line';
+    const inBrl = declared.currency === 'BRL';
+    const unit = (item: CarrierShipment['declared']['items'][number]) =>
+        inBrl ? (item.unitDeclaredBrlCents ?? 0) : item.unitDeclaredUsdCents;
+    const declaredMoney = inBrl ? brl : usd;
 
     return (
         <div>
@@ -797,10 +840,10 @@ function DeclaredItems({ declared }: { declared: CarrierShipment['declared'] }) 
                                 <td className={`${cell} mm-data`}>{item.hsCode ?? t('common.dash')}</td>
                                 <td className={`${cell} mm-data text-right`}>{item.quantity}</td>
                                 <td className={`${cell} mm-data text-right whitespace-nowrap`}>
-                                    {usd(item.unitDeclaredUsdCents)}
+                                    {declaredMoney(unit(item))}
                                 </td>
                                 <td className={`${cell} mm-data text-right whitespace-nowrap`}>
-                                    {usd(item.unitDeclaredUsdCents * item.quantity)}
+                                    {declaredMoney(unit(item) * item.quantity)}
                                 </td>
                             </tr>
                         ))}
@@ -811,7 +854,7 @@ function DeclaredItems({ declared }: { declared: CarrierShipment['declared'] }) 
                                 {t('carrier.section.declaredTotalLabel')}
                             </td>
                             <td className={`${cell} mm-data text-right whitespace-nowrap`}>
-                                {usd(declared.totalUsdCents)}
+                                {declaredMoney(inBrl ? (declared.totalBrlCents ?? 0) : declared.totalUsdCents)}
                             </td>
                         </tr>
                     </tfoot>
