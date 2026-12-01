@@ -53,6 +53,7 @@ type DialogKind =
     | 'create-package'
     | 'revoke-wholesale'
     | 'report-exclusion'
+    | 'tax-id'
     | null;
 
 const USER_TABS = ['resumo', 'compras', 'saldo', 'conta'] as const;
@@ -79,6 +80,7 @@ export function UserDetailPage() {
     const backLabel = t(origin?.label ?? 'users.detail.backLink');
     const { admin } = useAdminAccountAuth();
     const canMarkInternal = admin?.role === 'FINANCE' || admin?.role === 'SUPERADMIN';
+    const canChangeTaxId = admin?.role === 'SUPPORT' || admin?.role === 'SUPERADMIN';
 
     useEffect(() => {
         let active = true;
@@ -122,9 +124,24 @@ export function UserDetailPage() {
         }
     }
 
+    async function setTaxId(values: Record<string, string>) {
+        const taxId = (values.taxId ?? '').replace(/\D/g, '');
+        const updated = await api<AdminUser>(`/users/${params.id}/tax-id`, {
+            method: 'PUT',
+            body: JSON.stringify({
+                totpCode: values.totpCode,
+                reason: values.reason,
+                ...(taxId ? { taxId, name: values.name } : {}),
+            }),
+        });
+        setUser(updated);
+        setDialog(null);
+        notify({ tone: 'success', title: t('users.taxId.saved') });
+    }
+
     async function handleConfirm(values: { totpCode: string; reason: string }) {
         const action = dialog;
-        if (!action || action === 'create-package' || action === 'report-exclusion') return;
+        if (!action || action === 'create-package' || action === 'report-exclusion' || action === 'tax-id') return;
         if (action === 'revoke-wholesale') {
             // A resposta é a solicitação; a conta é relida para o selo mudar.
             await api(`/users/${params.id}/revoke-wholesale`, { method: 'POST', body: JSON.stringify(values) });
@@ -422,6 +439,25 @@ export function UserDetailPage() {
                                                 ),
                                             },
                                             {
+                                                label: t('users.taxId.label'),
+                                                value: (
+                                                    <span className="flex flex-wrap items-center gap-2">
+                                                        {user.taxId
+                                                            ? `${formatCpf(user.taxId)} · ${user.taxIdName ?? ''}`
+                                                            : t('users.taxId.missing')}
+                                                        {canChangeTaxId && (
+                                                            <button
+                                                                className="cursor-pointer border-0 bg-transparent p-0 text-sm text-primary hover:underline dark:text-night-accent"
+                                                                onClick={() => setDialog('tax-id')}
+                                                                type="button"
+                                                            >
+                                                                {t('users.taxId.change')}
+                                                            </button>
+                                                        )}
+                                                    </span>
+                                                ),
+                                            },
+                                            {
                                                 label: t('users.detail.fields.reports'),
                                                 value: (
                                                     <span className="flex flex-wrap items-center gap-2">
@@ -504,6 +540,32 @@ export function UserDetailPage() {
                 value={tab}
             />
 
+            <ActionDialog
+                confirmLabel={t('users.taxId.confirm')}
+                description={t('users.taxId.dialogDescription')}
+                fields={[
+                    {
+                        name: 'taxId',
+                        label: t('users.taxId.fieldTaxId'),
+                        defaultValue: user.taxId ? formatCpf(user.taxId) : '',
+                        optional: true,
+                        inputMode: 'numeric',
+                        maxLength: 14,
+                    },
+                    {
+                        name: 'name',
+                        label: t('users.taxId.fieldName'),
+                        defaultValue: user.taxIdName ?? user.name,
+                        optional: true,
+                        maxLength: 120,
+                    },
+                ]}
+                onCancel={() => setDialog(null)}
+                onConfirm={setTaxId}
+                open={dialog === 'tax-id'}
+                requireReason
+                title={t('users.taxId.dialogTitle')}
+            />
             <ActionDialog
                 confirmLabel={t('users.detail.dialogs.suspend.confirmLabel')}
                 description={t('users.detail.dialogs.suspend.description')}
