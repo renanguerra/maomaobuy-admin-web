@@ -327,6 +327,18 @@ export const ptBR = {
             emptySearch: 'Nenhum cliente encontrado',
             emptySearchDescription: 'Revise o termo buscado — a busca cobre nome, usuário e e-mail.',
         },
+        taxId: {
+            label: 'CPF do titular',
+            missing: 'Não informado (pedido no primeiro pagamento com Pix ou cartão)',
+            change: 'Trocar CPF',
+            dialogTitle: 'CPF do titular',
+            dialogDescription:
+                'O Pix só sai neste CPF (e no CNPJ aprovado, se for lojista). Deixe o CPF em branco para apagar: o cliente informa de novo no próximo pagamento.',
+            fieldTaxId: 'CPF',
+            fieldName: 'Nome como no CPF',
+            confirm: 'Salvar',
+            saved: 'CPF atualizado.',
+        },
         detail: {
             backLink: 'Clientes',
             error: 'Não foi possível carregar o cliente.',

@@ -324,6 +324,18 @@ export const zhHans: Messages = {
             emptySearch: '未找到客户',
             emptySearchDescription: '请检查搜索词——搜索涵盖姓名、用户名和邮箱。',
         },
+        taxId: {
+            label: '账户持有人 CPF',
+            missing: '未填写（首次用 Pix 或信用卡付款时填写）',
+            change: '更改 CPF',
+            dialogTitle: '账户持有人 CPF',
+            dialogDescription:
+                'Pix 只能用这个 CPF 支付（批发商也可用已批准的 CNPJ）。CPF 留空即删除，客户下次付款时重新填写。',
+            fieldTaxId: 'CPF',
+            fieldName: 'CPF 上的姓名',
+            confirm: '保存',
+            saved: 'CPF 已更新。',
+        },
         detail: {
             backLink: '返回客户列表',
             error: '无法加载客户信息。',

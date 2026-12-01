@@ -57,6 +57,9 @@ export interface AdminUser {
     passwordResetRequiredAt: string | null;
     /** Conta interna: fora dos relatórios financeiros. */
     excludedFromReports: boolean;
+    /** CPF do titular: completo no detalhe, mascarado na lista. Nulo = não informado. */
+    taxId?: string | null;
+    taxIdName?: string | null;
 }
 
 export type AccountType = 'RETAIL' | 'WHOLESALE' | 'WHOLESALE_APPLICANT';
