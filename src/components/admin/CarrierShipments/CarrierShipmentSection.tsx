@@ -511,6 +511,30 @@ export function CarrierShipmentSection({
                                 −{money(pkg.discountAmountMinor, currency)}
                             </Pair>
                         )}
+                        {pkg.carrierTaxAmountMinor && (
+                            <Pair
+                                label={t('carrier.section.carrierTaxCharged', {
+                                    importTax: brlText(pkg.carrierTax?.importTaxBrl),
+                                    icms: brlText(pkg.carrierTax?.icmsTaxBrl),
+                                })}
+                            >
+                                {money(pkg.carrierTaxAmountMinor, currency)}
+                            </Pair>
+                        )}
+                        {pkg.carrierTaxReservation && (
+                            <Pair
+                                label={t('carrier.section.reservation', {
+                                    provider: pkg.carrierTaxReservation.provider,
+                                })}
+                            >
+                                <span className="mm-data text-xs">
+                                    {t(`carrier.section.reservationStatus.${pkg.carrierTaxReservation.status}`, {
+                                        number: pkg.carrierTaxReservation.externalId,
+                                        reason: pkg.carrierTaxReservation.releaseReason ?? dash,
+                                    })}
+                                </span>
+                            </Pair>
+                        )}
                         <Pair
                             label={
                                 pkg.paidAt
@@ -849,4 +873,9 @@ function DeclaredItems({ declared }: { declared: CarrierShipment['declared'] }) 
             )}
         </div>
     );
+}
+
+/** "18.00" → "18,00" (o imposto vem em reais, texto decimal). */
+function brlText(value: string | null | undefined): string {
+    return value ? Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
 }

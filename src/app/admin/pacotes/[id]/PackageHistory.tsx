@@ -22,6 +22,7 @@ const ACTION_LABELS: Record<string, MessageKey> = {
     OVERRIDE_PACKAGE_STATUS: 'packages.detail.history.statusOverridden',
     CREATE_CARRIER_SHIPMENT: 'packages.detail.history.carrierCreated',
     CANCEL_CARRIER_SHIPMENT: 'packages.detail.history.carrierCancelled',
+    EXPIRE_CARRIER_TAX_QUOTE: 'packages.detail.history.taxQuoteExpired',
 };
 
 /** Ajuste manual grava "ORIGEM → DESTINO: motivo" com os códigos de status. */

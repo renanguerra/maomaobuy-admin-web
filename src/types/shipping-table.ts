@@ -69,11 +69,12 @@ export interface LearnedRate {
 }
 
 export type RatePricingKind = RatePricing['kind'];
-export type TaxMode = 'DDP' | 'DDU' | 'RECIPIENT';
+/** `WITH_FREIGHT`: a 3CQ — imposto exato na cotação, cobrado junto com o frete. */
+export type TaxMode = 'DDP' | 'DDU' | 'RECIPIENT' | 'WITH_FREIGHT';
 export type TrackingLevel = 'LIMITED' | 'TRACKED' | 'SIGNED';
 
 export const PRICING_KINDS: RatePricingKind[] = ['WEIGHT_BANDS', 'PER_KG', 'FIRST_PLUS_STEP', 'ON_REQUEST'];
-export const TAX_MODES: TaxMode[] = ['RECIPIENT', 'DDU', 'DDP'];
+export const TAX_MODES: TaxMode[] = ['RECIPIENT', 'DDU', 'DDP', 'WITH_FREIGHT'];
 export const TRACKING_LEVELS: TrackingLevel[] = ['TRACKED', 'SIGNED', 'LIMITED'];
 
 export interface ShippingModality {
@@ -241,6 +242,8 @@ export interface DispatchLine {
     destinationCountry: string;
     isActive: boolean;
     isPreferred: boolean;
+    /** `WITH_FREIGHT`: cotar cria o pedido na 3CQ para o imposto. */
+    taxMode?: TaxMode;
     onRequest: boolean;
 }
 

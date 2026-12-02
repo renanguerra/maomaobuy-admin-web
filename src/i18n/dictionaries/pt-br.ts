@@ -1612,6 +1612,7 @@ export const ptBR = {
                 statusOverridden: 'Status alterado manualmente',
                 carrierCreated: 'Envio criado na Westlink',
                 carrierCancelled: 'Envio cancelado na Westlink',
+                taxQuoteExpired: 'Cotação com imposto vencida: volta para cotação',
                 delivered: 'Entregue',
                 importTax: 'Imposto informado',
                 other: 'Ação da equipe',
@@ -1788,6 +1789,8 @@ export const ptBR = {
                     height: 'Altura (mm)',
                     currency: 'Moeda',
                     amount: 'Custo da transportadora',
+                    withFreightTax:
+                        'Esta linha cobra o imposto junto com o frete: ao salvar, o pedido é criado na 3CQ (sem despacho) para calcular o II + ICMS exatos, que entram no valor que o cliente paga. Recotar cancela o pedido anterior; sem pagamento em 7 dias, ele é cancelado e o pacote volta para cotação.',
                     amountHint: 'Valor de tabela, sem margem. O cliente paga este custo mais a margem configurada.',
                     rateLine: 'Linha consultada',
                     rateLineHint:
@@ -3781,6 +3784,7 @@ export const ptBR = {
             RECIPIENT: 'Destinatário paga na entrega',
             DDU: 'Cobrado na chegada (DDU)',
             DDP: 'Incluso pela transportadora (DDP)',
+            WITH_FREIGHT: 'Cobrado com o frete (3CQ)',
         },
         tracking: {
             TRACKED: 'Rastreável',
@@ -4029,6 +4033,13 @@ export const ptBR = {
             threeCqStatus: 'Situação na 3CQ',
             trackingLink: 'Acompanhar',
             threeCqTaxCost: 'Imposto da 3CQ · do saldo',
+            carrierTaxCharged: 'Impostos de importação (II R$ {{importTax}} + ICMS R$ {{icms}})',
+            reservation: 'Pedido reservado na {{provider}}',
+            reservationStatus: {
+                RESERVED: '{{number}} · esperando o pagamento',
+                USED: '{{number}} · usado no envio',
+                RELEASED: '{{number}} · cancelado ({{reason}})',
+            },
             threeCqTax: 'Imposto (DDP, sai do saldo)',
             threeCqTaxValue: '{{total}} — II {{importTax}} + ICMS {{icms}}',
             threeCqException: 'Erro na 3CQ',
@@ -4114,6 +4125,10 @@ export const ptBR = {
             city: 'Cidade',
             state: 'UF',
             declaration: 'Declaração aduaneira',
+            reservationUsed:
+                'Este envio despacha o pedido {{number}}, criado na 3CQ na cotação (II R$ {{importTax}} + ICMS R$ {{icms}}, já cobrados do cliente). Se itens ou destinatário mudaram, ele é trocado por um novo e a diferença de imposto fica conosco.',
+            reservationOther:
+                'O pacote tem o pedido {{number}} reservado na {{provider}} na cotação. Criar o envio por outra linha cancela esse pedido; o imposto já cobrado do cliente não volta sozinho.',
             declarationHint:
                 'Nome em inglês e em chinês são obrigatórios na Westlink. Valor por unidade, em dólar: declare o valor real — subdeclarar gera multa da Receita e da Westlink.',
             declarationHintThreeCq:
