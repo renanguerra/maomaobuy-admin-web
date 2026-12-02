@@ -161,6 +161,57 @@ export interface CarrierDraft {
     /** Documento do envio; `switchable` só no pacote de lojista (troca nome e documento juntos). */
     recipientDocument?: { current: 'CPF' | 'CNPJ'; switchable: boolean };
     items: CarrierDraftItem[];
+    /** Só quando há linha da 3CQ ativa: vínculo de cada item e avisos do pacote. */
+    threeCq?: ThreeCqDraft | null;
+}
+
+/** Produto da 3CQ marcado por um item nosso (cópia do SKU cadastrado lá). */
+export interface ThreeCqProductLink {
+    id: string;
+    storeProductId: string;
+    /** `null` = todas as variações. */
+    variantExternalId: string | null;
+    productCode: string;
+    threeCqProductId: string;
+    skuId: string;
+    skuCode: string | null;
+    title: string;
+    foreignName: string;
+    chineseName: string;
+    hsCode: string | null;
+    priceBrlCents: number | null;
+    imageUrl: string | null;
+    /** Link da venda que vai no pedido da 3CQ; sem ele o envio não sai. */
+    saleUrl: string | null;
+    checkedAt: string;
+    missingAt: string | null;
+    brand: { brand: string; listed: boolean } | null;
+}
+
+/** Produto da 3CQ lido pelo código, antes de vincular. */
+export interface ThreeCqProductLookup {
+    productCode: string;
+    productId: string;
+    title: string | null;
+    foreignName: string | null;
+    chineseName: string | null;
+    hsCode: string | null;
+    imageUrl: string | null;
+    skus: { skuId: string; skuCode: string | null; priceBrlCents: number | null; imageUrl: string | null }[];
+    problem: string | null;
+    brand: { brand: string; listed: boolean } | null;
+}
+
+export interface ThreeCqDraft {
+    items: {
+        lineKey: string;
+        storeProductId: string | null;
+        variantExternalId: string | null;
+        paidBrlCents: number | null;
+        link: ThreeCqProductLink | null;
+    }[];
+    warnings: string[];
+    unlinkedCount: number;
 }
 
 export interface CarrierTrackingEvent {
@@ -228,11 +279,15 @@ export interface CarrierShipment {
         orderId: string;
         importTaxBrl: string | null;
         icmsTaxBrl: string | null;
+        /** II + ICMS em fen, para descontar do resultado; `null` sem cotação. */
+        taxCnyMinor?: string | null;
         shippingFeeBrl: string | null;
         totalAmountBrl: string | null;
         trackingUrl: string | null;
         packageStatusLabel: string | null;
         exception: string | null;
+        /** Pedido "a pagar" na 3CQ: sem etiqueta até pagar (saldo da conta). */
+        awaitingPayment?: boolean;
     } | null;
     createdAt: string;
     createdByAdminId: string;

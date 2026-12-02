@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/admin/Alert';
 import { useTotpEnrollmentGate } from '@/components/admin/ActionDialog/ActionDialog';
 import { SkeletonCards } from '@/components/admin/Skeleton';
+import { ThreeCqLinkForm, ThreeCqLinkSummary } from '@/components/admin/ThreeCq/ThreeCqLink';
 import { TotpEnrollmentDialog } from '@/components/admin/TotpEnrollmentDialog';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -23,6 +24,7 @@ import {
     type CarrierDraft,
     type CarrierDraftItem,
     type CarrierRefresh,
+    type ThreeCqDraft,
 } from '@/types/carrier';
 import { CarrierChannelBadges, CarrierChannelDetails } from './CarrierChannelDetails';
 
@@ -124,17 +126,35 @@ export function CreateCarrierShipmentDialog({
 
     const channel = channels.find((candidate) => candidate.code === channelCode);
     const isThreeCq = channel?.integration === '3CQ';
+    // 3CQ: a declaração é o produto vinculado lá (nomes, NCM, preço do SKU).
+    const threeCq = isThreeCq ? (draft?.threeCq ?? null) : null;
+    const threeCqByLine = useMemo(
+        () => new Map((draft?.threeCq?.items ?? []).map((entry) => [entry.lineKey, entry])),
+        [draft],
+    );
     const declaredTotalCents = useMemo(
         () =>
             items.reduce(
                 (total, item, index) =>
                     total +
-                    Math.round(Number(isThreeCq ? item.unitDeclaredBrl : item.unitDeclaredUsd) * 100) *
+                    (isThreeCq
+                        ? (threeCqByLine.get(draft?.items[index]?.lineKey ?? '')?.link?.priceBrlCents ?? 0)
+                        : Math.round(Number(item.unitDeclaredUsd) * 100)) *
                         (draft?.items[index]?.quantity ?? 0),
                 0,
             ),
-        [items, draft, isThreeCq],
+        [items, draft, isThreeCq, threeCqByLine],
     );
+
+    /** Depois de vincular um item: só o bloco da 3CQ muda (vínculos e avisos). */
+    async function reloadThreeCq() {
+        try {
+            const reloaded = await api<CarrierDraft>(`/packages/${packageId}/carrier-shipments/draft`);
+            setDraft((current) => (current ? { ...current, threeCq: reloaded.threeCq } : reloaded));
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : t('common.errors.generic'));
+        }
+    }
 
     if (needsEnrollment) return <TotpEnrollmentDialog onCancel={onClose} onEnrolled={() => undefined} open />;
 
@@ -176,18 +196,22 @@ export function CreateCarrierShipmentDialog({
                         district: consignee.district || null,
                         address2: consignee.address2 || null,
                     },
-                    items: draft.items.map((item, index) => ({
-                        orderItemId: item.orderItemId,
-                        productId: item.boxName ? item.productId : null,
-                        quantity: item.quantity,
-                        englishName: items[index].englishName.trim(),
-                        chineseName: items[index].chineseName.trim(),
-                        hsCode: items[index].hsCode.trim() || null,
-                        unitNetWeightGrams: Number(items[index].unitNetWeightGrams),
-                        unitDeclaredUsdCents: Math.max(1, Math.round(Number(items[index].unitDeclaredUsd) * 100)),
-                        unitDeclaredBrlCents: isThreeCq ? Math.round(Number(items[index].unitDeclaredBrl) * 100) : null,
-                    })),
-                    rememberOnProducts: remember,
+                    items: draft.items.map((item, index) => {
+                        // Na 3CQ o backend declara o produto vinculado; mandamos o mesmo.
+                        const link = isThreeCq ? threeCqByLine.get(item.lineKey)?.link : null;
+                        return {
+                            orderItemId: item.orderItemId,
+                            productId: item.boxName ? item.productId : null,
+                            quantity: item.quantity,
+                            englishName: (link?.foreignName ?? items[index].englishName).trim().slice(0, 64),
+                            chineseName: (link?.chineseName ?? items[index].chineseName).trim().slice(0, 100),
+                            hsCode: (link ? link.hsCode : items[index].hsCode.trim()) || null,
+                            unitNetWeightGrams: Number(items[index].unitNetWeightGrams),
+                            unitDeclaredUsdCents: Math.max(1, Math.round(Number(items[index].unitDeclaredUsd) * 100)),
+                            unitDeclaredBrlCents: link ? link.priceBrlCents : null,
+                        };
+                    }),
+                    rememberOnProducts: isThreeCq ? false : remember,
                 }),
             });
             onCreated(result);
@@ -199,6 +223,10 @@ export function CreateCarrierShipmentDialog({
     }
 
     const blocked = draft ? !draft.readyToCreate : false;
+    const threeCqMissingSaleUrl = isThreeCq
+        ? (threeCq?.items ?? []).filter((entry) => entry.link && !entry.link.saleUrl).length
+        : 0;
+    const threeCqUnlinked = isThreeCq && ((threeCq?.unlinkedCount ?? 1) > 0 || threeCqMissingSaleUrl > 0);
 
     /**
      * Lojista: troca CPF ↔ CNPJ no pacote (o mesmo PUT da página do pacote) e
@@ -240,7 +268,12 @@ export function CreateCarrierShipmentDialog({
                     <Button disabled={submitting} onClick={onClose} type="button" variant="ghost">
                         {t('common.actions.cancel')}
                     </Button>
-                    <Button disabled={!draft || blocked} form={FORM_ID} loading={submitting} type="submit">
+                    <Button
+                        disabled={!draft || blocked || threeCqUnlinked}
+                        form={FORM_ID}
+                        loading={submitting}
+                        type="submit"
+                    >
                         {t('carrier.create.submit')}
                     </Button>
                 </>
@@ -331,34 +364,68 @@ export function CreateCarrierShipmentDialog({
                             {t('carrier.create.declaration')}
                         </legend>
                         <p className="m-0 text-xs leading-relaxed text-muted dark:text-night-muted">
-                            {isThreeCq
-                                ? t('carrier.create.declarationHintThreeCq')
-                                : t('carrier.create.declarationHint')}
+                            {isThreeCq ? t('threeCq.draft.hint') : t('carrier.create.declarationHint')}
                         </p>
-                        {draft.items.map((item, index) => (
-                            <DeclarationItem
-                                form={items[index]}
-                                isThreeCq={isThreeCq}
-                                item={item}
-                                key={item.lineKey}
-                                onChange={(next) =>
-                                    setItems((current) =>
-                                        current.map((entry, position) => (position === index ? next : entry)),
-                                    )
-                                }
-                            />
-                        ))}
+                        {isThreeCq && threeCq && threeCq.unlinkedCount > 0 && (
+                            <Alert tone="warning">
+                                <p>{t('threeCq.draft.unlinked', { count: threeCq.unlinkedCount })}</p>
+                            </Alert>
+                        )}
+                        {threeCqMissingSaleUrl > 0 && (
+                            <Alert tone="warning">
+                                <p>{t('threeCq.draft.missingSaleUrl', { count: threeCqMissingSaleUrl })}</p>
+                            </Alert>
+                        )}
+                        {isThreeCq && threeCq && threeCq.warnings.length > 0 && (
+                            <Alert tone="warning" title={t('threeCq.draft.warnings')}>
+                                <ul className="m-0 grid gap-1 pl-4">
+                                    {threeCq.warnings.map((warning) => (
+                                        <li key={warning}>{warning}</li>
+                                    ))}
+                                </ul>
+                            </Alert>
+                        )}
+                        {draft.items.map((item, index) =>
+                            isThreeCq ? (
+                                <ThreeCqDeclarationItem
+                                    entry={threeCqByLine.get(item.lineKey) ?? null}
+                                    form={items[index]}
+                                    item={item}
+                                    key={item.lineKey}
+                                    onChange={(next) =>
+                                        setItems((current) =>
+                                            current.map((entry, position) => (position === index ? next : entry)),
+                                        )
+                                    }
+                                    onLinked={() => void reloadThreeCq()}
+                                />
+                            ) : (
+                                <DeclarationItem
+                                    form={items[index]}
+                                    isThreeCq={false}
+                                    item={item}
+                                    key={item.lineKey}
+                                    onChange={(next) =>
+                                        setItems((current) =>
+                                            current.map((entry, position) => (position === index ? next : entry)),
+                                        )
+                                    }
+                                />
+                            ),
+                        )}
                         <p className="m-0 text-right text-sm font-semibold text-ink dark:text-night-text">
                             {t('carrier.create.total', {
                                 amount: isThreeCq ? brl(declaredTotalCents) : usd(declaredTotalCents),
                             })}
                         </p>
-                        <Checkbox
-                            checked={remember}
-                            description={t('carrier.create.rememberHint')}
-                            label={t('carrier.create.remember')}
-                            onChange={(event) => setRemember(event.target.checked)}
-                        />
+                        {!isThreeCq && (
+                            <Checkbox
+                                checked={remember}
+                                description={t('carrier.create.rememberHint')}
+                                label={t('carrier.create.remember')}
+                                onChange={(event) => setRemember(event.target.checked)}
+                            />
+                        )}
                     </fieldset>
 
                     <Input
@@ -637,6 +704,86 @@ function DeclarationItem({
                     />
                 )}
             </div>
+        </div>
+    );
+}
+
+/**
+ * Item da declaração na 3CQ: o produto vinculado lá (só leitura) e o peso.
+ * Sem vínculo, vincula aqui mesmo — vale para os próximos pacotes.
+ */
+function ThreeCqDeclarationItem({
+    item,
+    entry,
+    form,
+    onChange,
+    onLinked,
+}: {
+    item: CarrierDraftItem;
+    entry: ThreeCqDraft['items'][number] | null;
+    form: ItemForm;
+    onChange: (next: ItemForm) => void;
+    onLinked: () => void;
+}) {
+    const { t } = useTranslation();
+    const [relinking, setRelinking] = useState(false);
+    const link = entry?.link ?? null;
+
+    return (
+        <div className="grid gap-3 rounded-lg border border-line p-3 dark:border-night-line">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <strong className="text-sm text-ink dark:text-night-text">
+                    {item.productName}
+                    {item.boxName && (
+                        <span className="ml-2 text-xs font-normal text-muted dark:text-night-muted">
+                            {t('carrier.create.fromBox', { name: item.boxName })}
+                        </span>
+                    )}
+                </strong>
+                <span className="text-xs text-muted dark:text-night-muted">
+                    {t('carrier.create.quantity', { count: item.quantity })}
+                    {entry?.paidBrlCents !== null && entry?.paidBrlCents !== undefined && (
+                        <> · {t('threeCq.draft.paid', { amount: brl(entry.paidBrlCents) })}</>
+                    )}
+                </span>
+            </div>
+            {link && link.saleUrl && !relinking ? (
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <ThreeCqLinkSummary link={link} />
+                    <div className="flex items-start">
+                        <Button onClick={() => setRelinking(true)} size="small" type="button" variant="ghost">
+                            {t('threeCq.link.relink')}
+                        </Button>
+                    </div>
+                </div>
+            ) : entry?.storeProductId ? (
+                <ThreeCqLinkForm
+                    initialCode={link?.productCode ?? ''}
+                    initialSaleUrl={link?.saleUrl ?? ''}
+                    onCancel={link?.saleUrl ? () => setRelinking(false) : undefined}
+                    onLinked={() => {
+                        setRelinking(false);
+                        onLinked();
+                    }}
+                    storeProductId={entry.storeProductId}
+                    // Daqui, um vínculo para todas as variações; trocar mexe no
+                    // vínculo que já vale (o da variação, se houver).
+                    variantExternalId={link?.variantExternalId ?? null}
+                />
+            ) : (
+                <p className="m-0 text-sm text-muted dark:text-night-muted">{t('threeCq.link.notLinked')}</p>
+            )}
+            <Input
+                fieldClassName="sm:max-w-[12rem]"
+                inputMode="numeric"
+                label={t('carrier.create.unitWeight')}
+                min={1}
+                onChange={(event) => onChange({ ...form, unitNetWeightGrams: event.target.value })}
+                required
+                suffix="g"
+                type="number"
+                value={form.unitNetWeightGrams}
+            />
         </div>
     );
 }

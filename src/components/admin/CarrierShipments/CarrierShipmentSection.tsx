@@ -215,8 +215,12 @@ export function CarrierShipmentSection({
     // Custo real: o faturado em yuan, quando chegou; senão o cotado.
     const cost = billed && billed.currency === 'CNY' ? billed.amountMinor : quotedCost;
     const received = pkg.paidAt && pkg.totalDueAmountMinor ? pkg.totalDueAmountMinor : null;
+    // 3CQ: o II + ICMS sai do nosso saldo lá e também é custo do frete.
+    const taxCost = threeCq?.taxCnyMinor && BigInt(threeCq.taxCnyMinor) > BigInt(0) ? threeCq.taxCnyMinor : null;
     const result =
-        received && cost ? (BigInt(received) - BigInt(pkg.storageFeeAmountMinor) - BigInt(cost)).toString() : null;
+        received && cost
+            ? (BigInt(received) - BigInt(pkg.storageFeeAmountMinor) - BigInt(cost) - BigInt(taxCost ?? 0)).toString()
+            : null;
 
     // Cabeçalho: a linha inteira; sem linha na tabela, o que ficou gravado no pacote.
     const routeText = line
@@ -529,6 +533,7 @@ export function CarrierShipmentSection({
                                 −{cny(cost)}
                             </Pair>
                         )}
+                        {taxCost && <Pair label={t('carrier.section.threeCqTaxCost')}>−{cny(taxCost)}</Pair>}
                         {billed && billed.currency !== 'CNY' && (
                             <Pair label={t('carrier.section.billed', { carrier })}>
                                 {carrierMoney(billed.amountMinor, billed.currency)}
@@ -589,6 +594,12 @@ export function CarrierShipmentSection({
                 {threeCq?.exception && (
                     <Alert tone="warning" title={t('carrier.section.threeCqException')}>
                         <p>{threeCq.exception}</p>
+                        {active && <p>{t('carrier.section.threeCqExceptionHint')}</p>}
+                    </Alert>
+                )}
+                {active && threeCq?.awaitingPayment && (
+                    <Alert tone="warning" title={t('carrier.section.threeCqAwaitingPayment')}>
+                        <p>{t('carrier.section.threeCqAwaitingPaymentHint')}</p>
                     </Alert>
                 )}
 
