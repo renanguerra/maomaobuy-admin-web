@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/admin/Alert';
 import { useTotpEnrollmentGate } from '@/components/admin/ActionDialog';
 import { TotpEnrollmentDialog } from '@/components/admin/TotpEnrollmentDialog';
@@ -15,6 +15,7 @@ import { lineOptions, lineSummary } from '@/services/admin/shipping-modalities';
 import { api, ApiError } from '@/services/api';
 import { cny, type AdminPackage } from '@/types/api';
 import type { DispatchLine, ShippingSimulation } from '@/types/shipping-table';
+import { FreightCarrierPanel } from './FreightCarrierPanel';
 
 const FORM_ID = 'change-paid-line-form';
 
@@ -64,6 +65,19 @@ function ChangePaidLineForm({
     const [tableNote, setTableNote] = useState<string>();
     // Custo digitado à mão não é trocado pela tabela até a linha mudar.
     const manualCost = useRef(false);
+    // A API cotou a linha: a tabela não sobrescreve mais o custo.
+    const apiCost = useRef(false);
+    const [tableAmount, setTableAmount] = useState<string | null>(null);
+    const [blocking, setBlocking] = useState<string | null>(null);
+    const handleApiCost = useCallback((amountMinor: string) => {
+        if (manualCost.current) return;
+        apiCost.current = true;
+        setCost(amountMinor);
+    }, []);
+    const handleUseCost = useCallback((amountMinor: string) => {
+        manualCost.current = true;
+        setCost(amountMinor);
+    }, []);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string>();
 
@@ -91,8 +105,13 @@ function ChangePaidLineForm({
             .then((simulation) => {
                 if (!current) return;
                 const simulated = simulation.lines.find((candidate) => candidate.lineId === lineId);
+                setTableAmount(
+                    simulated?.quote && simulated.quote.estimatedFromSamples === null
+                        ? simulated.quote.amountMinor
+                        : null,
+                );
                 if (simulated?.quote && simulated.quote.estimatedFromSamples === null) {
-                    if (!manualCost.current) setCost(simulated.quote.amountMinor);
+                    if (!manualCost.current && !apiCost.current) setCost(simulated.quote.amountMinor);
                     setTableNote(t('packages.detail.dialogs.shipment.tablePriced'));
                 } else if (simulated?.quote)
                     setTableNote(
@@ -157,7 +176,7 @@ function ChangePaidLineForm({
                     <Button disabled={submitting} onClick={onClose} type="button" variant="ghost">
                         {t('common.actions.cancel')}
                     </Button>
-                    <Button disabled={!lineId} form={FORM_ID} loading={submitting} type="submit">
+                    <Button disabled={!lineId || blocking !== null} form={FORM_ID} loading={submitting} type="submit">
                         {t('packages.detail.dialogs.changeLine.confirmLabel')}
                     </Button>
                 </>
@@ -174,6 +193,8 @@ function ChangePaidLineForm({
                     onChange={(event) => {
                         setLineId(event.target.value);
                         manualCost.current = false;
+                        apiCost.current = false;
+                        setTableAmount(null);
                         setTableNote(undefined);
                     }}
                     options={options}
@@ -183,6 +204,28 @@ function ChangePaidLineForm({
                     required
                     value={lineId}
                 />
+                {line && (
+                    <FreightCarrierPanel
+                        cost={cost}
+                        key={line.id}
+                        line={line}
+                        onApiCost={handleApiCost}
+                        onBlockingChange={setBlocking}
+                        onUseCost={handleUseCost}
+                        packageId={pkg.id}
+                        parcel={
+                            pkg.weightGrams && pkg.lengthMillimeters && pkg.widthMillimeters && pkg.heightMillimeters
+                                ? {
+                                      weightGrams: pkg.weightGrams,
+                                      lengthMillimeters: pkg.lengthMillimeters,
+                                      widthMillimeters: pkg.widthMillimeters,
+                                      heightMillimeters: pkg.heightMillimeters,
+                                  }
+                                : null
+                        }
+                        tableAmountMinor={tableAmount}
+                    />
+                )}
                 <CurrencyInput
                     currency="CNY"
                     hint={tableNote ?? t('packages.detail.dialogs.changeLine.costHint')}

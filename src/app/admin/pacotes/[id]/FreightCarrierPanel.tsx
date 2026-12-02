@@ -1,0 +1,448 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { Alert } from '@/components/admin/Alert';
+import { ThreeCqLinkForm, ThreeCqLinkSummary } from '@/components/admin/ThreeCq/ThreeCqLink';
+import { Button } from '@/components/ui/Button';
+import { useTranslation } from '@/i18n/LanguageProvider';
+import { api, ApiError } from '@/services/api';
+import { cny } from '@/types/api';
+import {
+    brl,
+    carrierMoney,
+    type CarrierDraft,
+    type CarrierParcel,
+    type CarrierQuote,
+    type CarrierQuoteLine,
+    type CarrierTaxEstimate,
+} from '@/types/carrier';
+import type { DispatchLine } from '@/types/shipping-table';
+
+type QuoteState =
+    | { state: 'idle' }
+    | { state: 'loading' }
+    | { state: 'done'; line: CarrierQuoteLine | null }
+    | { state: 'failed'; message: string };
+
+interface FreightCarrierPanelProps {
+    packageId: string;
+    line: DispatchLine;
+    /** Peso e medidas válidos; `null` enquanto o formulário não fecha. */
+    parcel: CarrierParcel | null;
+    /** Custo de agora (fen), o que vai ser salvo. */
+    cost: string;
+    /** Custo pela tabela da linha (fen), quando a tabela deu número. */
+    tableAmountMinor: string | null;
+    /** A API cotou em yuan: o diálogo usa esse custo enquanto ninguém digitou. */
+    onApiCost: (amountMinor: string) => void;
+    onUseCost: (amountMinor: string) => void;
+    /** Motivo que impede salvar (linha recusa, produto sem vínculo), ou `null`. */
+    onBlockingChange: (reason: string | null) => void;
+}
+
+/**
+ * Parte do "Definir frete" que fala com a transportadora (03/12/2026): a
+ * cotação da API ao lado da tabela e, na linha que cobra o imposto junto
+ * (3CQ), os produtos vinculados e o resumo frete + imposto = total.
+ */
+export function FreightCarrierPanel({
+    packageId,
+    line,
+    parcel,
+    cost,
+    tableAmountMinor,
+    onApiCost,
+    onUseCost,
+    onBlockingChange,
+}: FreightCarrierPanelProps) {
+    const { t } = useTranslation();
+    const withTax = line.taxMode === 'WITH_FREIGHT';
+    const [quote, setQuote] = useState<{ key: string; value: QuoteState }>();
+    const [draft, setDraft] = useState<CarrierDraft>();
+    const [draftError, setDraftError] = useState<string>();
+    const [reload, setReload] = useState(0);
+
+    const parcelKey = parcel
+        ? [parcel.weightGrams, parcel.lengthMillimeters, parcel.widthMillimeters, parcel.heightMillimeters].join('|')
+        : '';
+    const requestKey = `${line.id}|${parcelKey}|${reload}`;
+    const quoteState: QuoteState = !parcel
+        ? { state: 'idle' }
+        : quote?.key === requestKey
+          ? quote.value
+          : { state: 'loading' };
+
+    // Cotação do pacote nesta linha: tabela + API (com o CEP do cliente),
+    // recusa pelo documento e, na 3CQ, o imposto pela fórmula.
+    useEffect(() => {
+        if (!parcel) return;
+        let current = true;
+        const timer = setTimeout(() => {
+            api<CarrierQuote>(`/packages/${packageId}/carrier-quotes`, {
+                method: 'POST',
+                body: JSON.stringify({ parcel, cargoType: 'GENERAL', withApi: true }),
+            })
+                .then((result) => {
+                    if (!current) return;
+                    const found = result.lines.find((candidate) => candidate.lineId === line.id) ?? null;
+                    setQuote({ key: requestKey, value: { state: 'done', line: found } });
+                    if (found?.api && found.suggestedCostAmountMinor && found.api.currency === 'CNY')
+                        onApiCost(found.suggestedCostAmountMinor);
+                })
+                .catch((error: unknown) => {
+                    if (!current) return;
+                    setQuote({
+                        key: requestKey,
+                        value: {
+                            state: 'failed',
+                            message: error instanceof ApiError ? error.message : t('common.errors.generic'),
+                        },
+                    });
+                });
+        }, 500);
+        return () => {
+            current = false;
+            clearTimeout(timer);
+        };
+        // A chave resume linha, peso, medidas e recargas.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [requestKey]);
+
+    const loadDraft = useCallback(() => {
+        api<CarrierDraft>(`/packages/${packageId}/carrier-shipments/draft`)
+            .then((loaded) => {
+                setDraft(loaded);
+                setDraftError(undefined);
+            })
+            .catch((error: unknown) =>
+                setDraftError(error instanceof ApiError ? error.message : t('common.errors.generic')),
+            );
+    }, [packageId, t]);
+
+    useEffect(() => {
+        if (withTax) loadDraft();
+    }, [withTax, loadDraft]);
+
+    const quoted = quoteState.state === 'done' ? quoteState.line : null;
+    const threeCq = draft?.threeCq ?? null;
+    const missingSaleUrl = (threeCq?.items ?? []).filter((entry) => entry.link && !entry.link.saleUrl).length;
+    const blocking =
+        quoted && !quoted.table && quoted.tableRejection
+            ? quoted.tableRejection
+            : withTax && threeCq && threeCq.unlinkedCount > 0
+              ? t('packages.detail.dialogs.shipment.carrier.blockUnlinked', { count: threeCq.unlinkedCount })
+              : withTax && missingSaleUrl > 0
+                ? t('packages.detail.dialogs.shipment.carrier.blockSaleUrl', { count: missingSaleUrl })
+                : null;
+
+    useEffect(() => {
+        onBlockingChange(blocking);
+    }, [blocking, onBlockingChange]);
+
+    // Margem de hoje, lida da própria cotação (cliente ÷ custo sugerido).
+    const markup =
+        quoted?.customerAmountMinor && quoted.suggestedCostAmountMinor && Number(quoted.suggestedCostAmountMinor) > 0
+            ? Number(quoted.customerAmountMinor) / Number(quoted.suggestedCostAmountMinor)
+            : null;
+    const customerFreight = markup !== null && Number(cost) > 0 ? Math.ceil(Number(cost) * markup) : null;
+    const tax = quoted?.taxEstimate ?? null;
+
+    return (
+        <div className="grid gap-3 sm:col-span-2">
+            {line.integration && (
+                <CostComparison
+                    cost={cost}
+                    onUseCost={onUseCost}
+                    quoteState={quoteState}
+                    tableAmountMinor={tableAmountMinor}
+                />
+            )}
+
+            {withTax && (
+                <section className="grid gap-2 rounded-lg border border-line p-3 dark:border-night-line">
+                    <h3 className="m-0 text-sm font-semibold text-ink dark:text-night-text">
+                        {t('packages.detail.dialogs.shipment.carrier.productsTitle')}
+                    </h3>
+                    {draftError ? (
+                        <Alert tone="danger">
+                            <p>{draftError}</p>
+                        </Alert>
+                    ) : !draft ? (
+                        <p className="m-0 text-sm text-muted dark:text-night-muted">{t('common.loading')}</p>
+                    ) : (
+                        <ul className="m-0 grid list-none gap-2 p-0">
+                            {draft.items.map((item) => (
+                                <ProductRow
+                                    entry={threeCq?.items.find((entry) => entry.lineKey === item.lineKey) ?? null}
+                                    item={item}
+                                    key={item.lineKey}
+                                    onLinked={() => {
+                                        loadDraft();
+                                        setReload((value) => value + 1);
+                                    }}
+                                />
+                            ))}
+                        </ul>
+                    )}
+                    {threeCq && threeCq.warnings.length > 0 && (
+                        <Alert tone="warning">
+                            <ul className="m-0 grid gap-1 pl-4">
+                                {threeCq.warnings.map((warning) => (
+                                    <li key={warning}>{warning}</li>
+                                ))}
+                            </ul>
+                        </Alert>
+                    )}
+                </section>
+            )}
+
+            {withTax && <Summary customerFreight={customerFreight} loading={quoteState.state === 'loading'} tax={tax} />}
+
+            {blocking && (
+                <Alert tone="danger">
+                    <p>{blocking}</p>
+                </Alert>
+            )}
+        </div>
+    );
+}
+
+/** Tabela e API lado a lado; o custo usado é o do campo abaixo. */
+function CostComparison({
+    quoteState,
+    tableAmountMinor,
+    cost,
+    onUseCost,
+}: {
+    quoteState: QuoteState;
+    tableAmountMinor: string | null;
+    cost: string;
+    onUseCost: (amountMinor: string) => void;
+}) {
+    const { t } = useTranslation();
+    const quoted = quoteState.state === 'done' ? quoteState.line : null;
+    const apiCny = quoted?.api && quoted.api.currency === 'CNY' ? quoted.api.amountMinor : null;
+    const apiAny = quoted?.suggestedCostAmountMinor && quoted.api ? quoted.suggestedCostAmountMinor : apiCny;
+    const diff =
+        apiAny && tableAmountMinor && Number(tableAmountMinor) > 0
+            ? Math.round(((Number(apiAny) - Number(tableAmountMinor)) / Number(tableAmountMinor)) * 100)
+            : null;
+
+    const apiText =
+        quoteState.state === 'loading'
+            ? t('packages.detail.dialogs.shipment.carrier.apiLoading')
+            : quoteState.state === 'failed'
+              ? quoteState.message
+              : quoted?.api
+                ? carrierMoney(quoted.api.amountMinor, quoted.api.currency)
+                : quoted?.apiError
+                  ? quoted.apiError
+                  : t('packages.detail.dialogs.shipment.carrier.apiNone');
+
+    return (
+        <section className="grid gap-2 rounded-lg border border-line p-3 dark:border-night-line">
+            <h3 className="m-0 text-sm font-semibold text-ink dark:text-night-text">
+                {t('packages.detail.dialogs.shipment.carrier.costTitle')}
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+                <CostOption
+                    active={tableAmountMinor !== null && tableAmountMinor === cost}
+                    label={t('packages.detail.dialogs.shipment.carrier.table')}
+                    note={t('packages.detail.dialogs.shipment.carrier.tableNote')}
+                    onUse={tableAmountMinor ? () => onUseCost(tableAmountMinor) : undefined}
+                    value={tableAmountMinor ? cny(tableAmountMinor) : t('common.dash')}
+                />
+                <CostOption
+                    active={apiAny !== null && apiAny === cost}
+                    label={t('packages.detail.dialogs.shipment.carrier.api')}
+                    note={
+                        diff !== null
+                            ? t('packages.detail.dialogs.shipment.carrier.apiDiff', {
+                                  diff: `${diff > 0 ? '+' : ''}${diff}%`,
+                              })
+                            : t('packages.detail.dialogs.shipment.carrier.apiNote')
+                    }
+                    onUse={apiAny ? () => onUseCost(apiAny) : undefined}
+                    tone={quoteState.state === 'failed' || (!quoted?.api && quoted?.apiError) ? 'danger' : undefined}
+                    value={apiText}
+                />
+            </div>
+        </section>
+    );
+}
+
+function CostOption({
+    label,
+    value,
+    note,
+    active,
+    onUse,
+    tone,
+}: {
+    label: string;
+    value: string;
+    note: string;
+    active: boolean;
+    onUse?: () => void;
+    tone?: 'danger';
+}) {
+    const { t } = useTranslation();
+    return (
+        <div
+            className={`grid min-w-0 gap-1 rounded-md border p-2 ${
+                active ? 'border-brand-300 dark:border-night-accent/40' : 'border-line dark:border-night-line'
+            }`}
+        >
+            <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs text-muted dark:text-night-muted">{label}</span>
+                {active ? (
+                    <span className="text-xs font-semibold text-primary dark:text-night-accent">
+                        {t('packages.detail.dialogs.shipment.carrier.inUse')}
+                    </span>
+                ) : (
+                    onUse && (
+                        <Button onClick={onUse} size="small" type="button" variant="ghost">
+                            {t('packages.detail.dialogs.shipment.carrier.use')}
+                        </Button>
+                    )
+                )}
+            </div>
+            <span
+                className={`mm-data break-words text-sm font-semibold ${
+                    tone === 'danger' ? 'text-origin-700 dark:text-night-coral' : 'text-ink dark:text-night-text'
+                }`}
+            >
+                {value}
+            </span>
+            <span className="text-xs text-muted dark:text-night-muted">{note}</span>
+        </div>
+    );
+}
+
+/** Um item do pacote e o SKU da 3CQ que vai na declaração; sem vínculo, vincula aqui. */
+function ProductRow({
+    item,
+    entry,
+    onLinked,
+}: {
+    item: CarrierDraft['items'][number];
+    entry: NonNullable<CarrierDraft['threeCq']>['items'][number] | null;
+    onLinked: () => void;
+}) {
+    const { t } = useTranslation();
+    const [relinking, setRelinking] = useState(false);
+    const link = entry?.link ?? null;
+
+    return (
+        <li className="grid gap-2 rounded-md border border-line p-2 dark:border-night-line">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <strong className="text-sm text-ink dark:text-night-text">
+                    {item.productName}
+                    {item.boxName && (
+                        <span className="ml-2 text-xs font-normal text-muted dark:text-night-muted">
+                            {t('carrier.create.fromBox', { name: item.boxName })}
+                        </span>
+                    )}
+                </strong>
+                <span className="text-xs text-muted dark:text-night-muted">
+                    {t('carrier.create.quantity', { count: item.quantity })}
+                    {link?.priceBrlCents !== null && link?.priceBrlCents !== undefined && (
+                        <>
+                            {' · '}
+                            {t('packages.detail.dialogs.shipment.carrier.declared', {
+                                amount: brl(link.priceBrlCents * item.quantity),
+                            })}
+                        </>
+                    )}
+                </span>
+            </div>
+            {link && link.saleUrl && !relinking ? (
+                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <div className="grid min-w-0 gap-1">
+                        <span className="mm-data text-xs text-muted dark:text-night-muted">
+                            {link.productCode}
+                            {link.skuCode ? ` · SKU ${link.skuCode}` : ''}
+                        </span>
+                        <ThreeCqLinkSummary link={link} />
+                    </div>
+                    <div className="flex items-start">
+                        <Button onClick={() => setRelinking(true)} size="small" type="button" variant="ghost">
+                            {t('threeCq.link.relink')}
+                        </Button>
+                    </div>
+                </div>
+            ) : entry?.storeProductId ? (
+                <ThreeCqLinkForm
+                    initialCode={link?.productCode ?? ''}
+                    initialSaleUrl={link?.saleUrl ?? ''}
+                    onCancel={link?.saleUrl ? () => setRelinking(false) : undefined}
+                    onLinked={() => {
+                        setRelinking(false);
+                        onLinked();
+                    }}
+                    storeProductId={entry.storeProductId}
+                    variantExternalId={link?.variantExternalId ?? null}
+                />
+            ) : (
+                <p className="m-0 text-sm text-muted dark:text-night-muted">{t('threeCq.link.notLinked')}</p>
+            )}
+        </li>
+    );
+}
+
+/** Frete do cliente + imposto estimado = total, antes de salvar. */
+function Summary({
+    customerFreight,
+    tax,
+    loading,
+}: {
+    customerFreight: number | null;
+    tax: CarrierTaxEstimate | null;
+    loading: boolean;
+}) {
+    const { t } = useTranslation();
+    const taxMinor = tax?.amountMinor ?? null;
+    const total = customerFreight !== null && taxMinor !== null ? customerFreight + Number(taxMinor) : null;
+    const row = (label: string, value: string, detail?: string, strong?: boolean) => (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3">
+            <span className={`text-sm ${strong ? 'font-semibold text-ink dark:text-night-text' : 'text-muted dark:text-night-muted'}`}>
+                {label}
+            </span>
+            <span className={`mm-data text-right text-sm ${strong ? 'font-semibold' : ''} text-ink dark:text-night-text`}>
+                {value}
+            </span>
+            {detail && <span className="col-span-2 text-xs text-muted dark:text-night-muted">{detail}</span>}
+        </div>
+    );
+
+    return (
+        <section className="grid gap-2 rounded-lg border border-line bg-surface p-3 dark:border-night-line dark:bg-night-raised">
+            <h3 className="m-0 text-sm font-semibold text-ink dark:text-night-text">
+                {t('packages.detail.dialogs.shipment.carrier.summaryTitle')}
+            </h3>
+            {row(
+                t('packages.detail.dialogs.shipment.carrier.freight'),
+                customerFreight !== null ? cny(customerFreight) : loading ? '…' : t('common.dash'),
+                t('packages.detail.dialogs.shipment.carrier.freightNote'),
+            )}
+            {row(
+                t('packages.detail.dialogs.shipment.carrier.tax'),
+                taxMinor !== null ? `≈ ${cny(taxMinor)}` : loading ? '…' : t('common.dash'),
+                tax && tax.importTaxBrlCents !== null && tax.icmsTaxBrlCents !== null
+                    ? t('packages.detail.dialogs.shipment.carrier.taxDetail', {
+                          ii: brl(tax.importTaxBrlCents),
+                          icms: brl(tax.icmsTaxBrlCents),
+                          cif: brl(tax.cifBrlCents ?? 0),
+                          declared: brl(tax.declaredBrlCents ?? 0),
+                      })
+                    : (tax?.reason ?? undefined),
+            )}
+            {row(
+                t('packages.detail.dialogs.shipment.carrier.total'),
+                total !== null ? `≈ ${cny(total)}` : t('common.dash'),
+                t('packages.detail.dialogs.shipment.carrier.totalNote'),
+                true,
+            )}
+        </section>
+    );
+}

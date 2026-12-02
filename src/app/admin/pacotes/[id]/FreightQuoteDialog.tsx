@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/admin/Alert';
 import { useTotpEnrollmentGate, type ActionDialogField } from '@/components/admin/ActionDialog';
 import { TotpEnrollmentDialog } from '@/components/admin/TotpEnrollmentDialog';
@@ -14,6 +14,7 @@ import { api } from '@/services/api';
 import { cny } from '@/types/api';
 import { lineSummary } from '@/services/admin/shipping-modalities';
 import type { DispatchLine, ShippingSimulation } from '@/types/shipping-table';
+import { FreightCarrierPanel } from './FreightCarrierPanel';
 
 const FORM_ID = 'freight-quote-form';
 const SIDES = ['lengthMillimeters', 'widthMillimeters', 'heightMillimeters'] as const;
@@ -23,6 +24,8 @@ export type FreightQuoteValues = { totpCode: string; reason: string } & Record<s
 
 interface FreightQuoteDialogProps {
     open: boolean;
+    /** Pacote cotado: a API da transportadora e os vínculos da 3CQ saem dele. */
+    packageId: string;
     title: string;
     description?: string;
     confirmLabel: string;
@@ -66,6 +69,7 @@ export function FreightQuoteDialog(props: FreightQuoteDialogProps) {
 }
 
 function FreightQuoteForm({
+    packageId,
     title,
     description,
     confirmLabel,
@@ -94,6 +98,10 @@ function FreightQuoteForm({
     // A resposta da tabela chega depois: ela lê o valor de agora, não o da
     // hora do pedido (senão um custo digitado no meio era sobrescrito).
     const autoCostRef = useRef(autoCost);
+    // A API cotou esta combinação: a tabela não sobrescreve mais o custo.
+    const apiCostRef = useRef(false);
+    const [usingApi, setUsingApi] = useState(false);
+    const [blocking, setBlocking] = useState<string | null>(null);
     const [tableResult, setTableResult] = useState<{ key: string; cost: TableCost }>();
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string>();
@@ -135,7 +143,7 @@ function FreightQuoteForm({
                         settle({ state: 'learned', amountMinor: line.quote.amountMinor });
                     else if (line.quote) {
                         settle({ state: 'priced', amountMinor: line.quote.amountMinor });
-                        if (autoCostRef.current) setCost(line.quote.amountMinor);
+                        if (autoCostRef.current && !apiCostRef.current) setCost(line.quote.amountMinor);
                     } else if (line.onRequest) settle({ state: 'on-request' });
                     else settle({ state: 'rejected', reason: line.rejection ?? '' });
                 })
@@ -156,7 +164,31 @@ function FreightQuoteForm({
 
     function touchParcel() {
         setAuto(true);
+        apiCostRef.current = false;
+        setUsingApi(false);
     }
+
+    const handleApiCost = useCallback((amountMinor: string) => {
+        if (!autoCostRef.current) return;
+        apiCostRef.current = true;
+        setUsingApi(true);
+        setCost(amountMinor);
+    }, []);
+
+    const handleUseCost = useCallback((amountMinor: string) => {
+        setCost(amountMinor);
+        setAuto(false);
+    }, []);
+
+    const selectedLine = lines?.find((line) => line.id === lineId);
+    const parcel = parcelReady
+        ? {
+              weightGrams: Number(weight),
+              lengthMillimeters: Number(sides.lengthMillimeters),
+              widthMillimeters: Number(sides.widthMillimeters),
+              heightMillimeters: Number(sides.heightMillimeters),
+          }
+        : null;
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -180,7 +212,9 @@ function FreightQuoteForm({
     }
 
     const costHint =
-        tableCost.state === 'loading'
+        usingApi && autoCost
+            ? t('packages.detail.dialogs.shipment.apiPriced')
+            : tableCost.state === 'loading'
             ? t('packages.detail.dialogs.shipment.tableCalculating')
             : tableCost.state === 'priced'
               ? autoCost
@@ -209,7 +243,7 @@ function FreightQuoteForm({
                     <Button disabled={submitting} onClick={onCancel} type="button" variant="ghost">
                         {t('common.actions.cancel')}
                     </Button>
-                    <Button form={FORM_ID} loading={submitting} type="submit">
+                    <Button disabled={blocking !== null} form={FORM_ID} loading={submitting} type="submit">
                         {confirmLabel}
                     </Button>
                 </>
@@ -274,7 +308,20 @@ function FreightQuoteForm({
                     required
                     value={lineId}
                 />
-                {lines?.find((line) => line.id === lineId)?.taxMode === 'WITH_FREIGHT' && (
+                {selectedLine && (
+                    <FreightCarrierPanel
+                        cost={cost}
+                        key={selectedLine.id}
+                        line={selectedLine}
+                        onApiCost={handleApiCost}
+                        onBlockingChange={setBlocking}
+                        onUseCost={handleUseCost}
+                        packageId={packageId}
+                        parcel={parcel}
+                        tableAmountMinor={tableCost.state === 'priced' ? tableCost.amountMinor : null}
+                    />
+                )}
+                {selectedLine?.taxMode === 'WITH_FREIGHT' && (
                     <Alert className="sm:col-span-2" tone="info">
                         <p>{t('packages.detail.dialogs.shipment.withFreightTax')}</p>
                     </Alert>

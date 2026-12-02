@@ -45,6 +45,7 @@
 - O cartão Envio desconta do resultado o imposto que a 3CQ debitou do saldo (`threeCq.taxCnyMinor`).
 - Link de venda (`saleUrl`): obrigatório no vínculo (vai em cada item do pedido da 3CQ); pode ser de outro site, como o AliExpress. Vínculo sem link aparece no diálogo de envio já com o formulário aberto e desliga o botão.
 - Imposto cobrado junto com o frete (02/12/2026): linha com modo "Cobrado com o frete (3CQ)" (`WITH_FREIGHT`) avisa na cotação (`FreightQuoteDialog`) que salvar cria o pedido na 3CQ para o imposto exato. O cartão Envio mostra "Impostos de importação" cobrados e o pedido reservado (esperando pagamento, usado ou cancelado); o diálogo de envio avisa que vai despachar a reserva (ou cancelá-la, se a linha for outra). O resultado do frete já fecha: o recebido inclui o imposto cobrado e o imposto debitado lá continua descontado.
+- Definir frete e Trocar linha (03/12/2026): `FreightCarrierPanel` mostra o custo pela tabela e pela API (`/packages/:id/carrier-quotes`, API como padrão enquanto ninguém digita), e na linha `WITH_FREIGHT` os produtos com o SKU vinculado (vincula ali com `ThreeCqLinkForm`) e o resumo frete + imposto estimado = total. Produto sem vínculo, sem link de venda ou linha que recusa o pacote (ex.: só CPF com pacote no CNPJ) desligam o Salvar. Linha com "Só entrega para CPF" (`cpfOnly`) no cadastro de linhas.
 
 ## Pacote pago sai pela linha paga (02/12/2026)
 

@@ -135,6 +135,8 @@ export interface ShippingRateLine {
     roundingGrams: number | null;
     volumetricDivisor: number | null;
     volumetricFromGrams: number | null;
+    /** Só entrega para CPF: pacote no CNPJ não vai por esta linha. */
+    cpfOnly?: boolean;
     maxSumMillimeters: number | null;
     maxSideMillimeters: number | null;
     minLengthMillimeters: number | null;

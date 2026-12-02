@@ -1346,6 +1346,7 @@ export function PackageDetailPage() {
                 ]}
             />
             <FreightQuoteDialog
+                packageId={pkg.id}
                 confirmLabel={t('packages.detail.dialogs.shipment.confirmLabel')}
                 defaults={shipmentDefaults}
                 description={
@@ -1362,6 +1363,7 @@ export function PackageDetailPage() {
                 title={t('packages.detail.dialogs.shipment.title')}
             />
             <FreightQuoteDialog
+                packageId={pkg.id}
                 confirmLabel={t('packages.detail.dialogs.approveQuote.confirmLabel')}
                 defaults={{
                     ...shipmentDefaults,

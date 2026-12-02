@@ -124,7 +124,19 @@ function QuoteLine({
                             tone={line.apiError ? 'danger' : undefined}
                         />
                         {line.customerAmountMinor && (
-                            <Price label={t('carrier.quote.customer')} value={cny(line.customerAmountMinor)} />
+                            <Price
+                                label={t('carrier.quote.customer')}
+                                value={cny(line.customerAmountMinor)}
+                                extra={
+                                    line.taxMode === 'WITH_FREIGHT'
+                                        ? line.taxEstimate?.amountMinor
+                                            ? t('carrier.quote.plusTaxEstimate', {
+                                                  amount: cny(line.taxEstimate.amountMinor),
+                                              })
+                                            : t('carrier.quote.plusTax')
+                                        : undefined
+                                }
+                            />
                         )}
                         {onUse && (
                             <Button disabled={!line.suggestedCostAmountMinor} onClick={onUse} size="small">
@@ -192,7 +204,7 @@ function QuoteLine({
     );
 }
 
-function Price({ label, value, tone }: { label: string; value: string; tone?: 'danger' }) {
+function Price({ label, value, tone, extra }: { label: string; value: string; tone?: 'danger'; extra?: string }) {
     return (
         <div className="grid text-right">
             <span className="text-xs text-muted dark:text-night-muted">{label}</span>
@@ -201,6 +213,7 @@ function Price({ label, value, tone }: { label: string; value: string; tone?: 'd
             ) : (
                 <span className="mm-data text-sm font-semibold text-ink dark:text-night-text">{value}</span>
             )}
+            {extra && <span className="text-xs text-muted dark:text-night-muted">{extra}</span>}
         </div>
     );
 }

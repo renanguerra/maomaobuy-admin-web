@@ -71,6 +71,7 @@ interface FormState {
     notes: string;
     isActive: boolean;
     isPreferred: boolean;
+    cpfOnly: boolean;
 }
 
 const text = (value: number | null | undefined) => (value === null || value === undefined ? '' : String(value));
@@ -122,6 +123,7 @@ function initialState(
         notes: line?.notes ?? '',
         isActive: line?.isActive ?? true,
         isPreferred: line?.isPreferred ?? false,
+        cpfOnly: line?.cpfOnly ?? false,
     };
 }
 
@@ -273,6 +275,7 @@ export function RateLineDialog({
                     notes: form.notes,
                     isActive: form.isActive,
                     isPreferred: form.isPreferred,
+                    cpfOnly: form.cpfOnly,
                 }),
             });
             onSaved();
@@ -459,6 +462,12 @@ export function RateLineDialog({
                             description={t('shippingTable.lineForm.preferredHint')}
                             label={t('shippingTable.lineForm.preferred')}
                             onChange={(event) => set('isPreferred', event.target.checked)}
+                        />
+                        <Checkbox
+                            checked={form.cpfOnly}
+                            description={t('shippingTable.lineForm.cpfOnlyHint')}
+                            label={t('shippingTable.lineForm.cpfOnly')}
+                            onChange={(event) => set('cpfOnly', event.target.checked)}
                         />
                     </div>
                 </Section>

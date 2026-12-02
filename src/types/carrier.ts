@@ -67,7 +67,23 @@ export interface CarrierFee {
     currency: string;
 }
 
+/** Imposto estimado pela fórmula (3CQ), antes de salvar. Valores em centavos de real; total em fen. */
+export interface CarrierTaxEstimate {
+    amountMinor: string | null;
+    importTaxBrlCents: number | null;
+    icmsTaxBrlCents: number | null;
+    declaredBrlCents: number | null;
+    freightBrlCents: number | null;
+    cifBrlCents: number | null;
+    unlinked: string[];
+    reason: string | null;
+}
+
 export interface CarrierQuoteLine {
+    /** ID da linha na tabela de frete. */
+    lineId: string;
+    /** `WITH_FREIGHT`: o imposto é cobrado junto com o frete (3CQ). */
+    taxMode?: string;
     integration: CarrierIntegration;
     channelCode: string;
     channelName: string;
@@ -90,6 +106,8 @@ export interface CarrierQuoteLine {
     suggestedCostAmountMinor: string | null;
     /** Frete que o cliente pagaria: custo sugerido mais a margem atual, em fen. */
     customerAmountMinor: string | null;
+    /** Linha que cobra o imposto junto com o frete (3CQ), na cotação de um pacote. */
+    taxEstimate?: CarrierTaxEstimate | null;
 }
 
 export interface CarrierQuote {
