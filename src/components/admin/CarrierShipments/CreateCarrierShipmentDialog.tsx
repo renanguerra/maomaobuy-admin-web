@@ -366,6 +366,22 @@ export function CreateCarrierShipmentDialog({
                         <p className="m-0 text-xs leading-relaxed text-muted dark:text-night-muted">
                             {isThreeCq ? t('threeCq.draft.hint') : t('carrier.create.declarationHint')}
                         </p>
+                        {draft.taxReservation && (
+                            <Alert tone={channel?.integration === draft.taxReservation.provider ? 'info' : 'warning'}>
+                                <p>
+                                    {channel?.integration === draft.taxReservation.provider
+                                        ? t('carrier.create.reservationUsed', {
+                                              number: draft.taxReservation.externalId,
+                                              importTax: brlText(draft.taxReservation.importTaxBrl),
+                                              icms: brlText(draft.taxReservation.icmsTaxBrl),
+                                          })
+                                        : t('carrier.create.reservationOther', {
+                                              number: draft.taxReservation.externalId,
+                                              provider: draft.taxReservation.provider,
+                                          })}
+                                </p>
+                            </Alert>
+                        )}
                         {isThreeCq && threeCq && threeCq.unlinkedCount > 0 && (
                             <Alert tone="warning">
                                 <p>{t('threeCq.draft.unlinked', { count: threeCq.unlinkedCount })}</p>
@@ -786,4 +802,9 @@ function ThreeCqDeclarationItem({
             />
         </div>
     );
+}
+
+/** "18.00" → "18,00" (o imposto vem em reais, texto decimal). */
+function brlText(value: string): string {
+    return Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

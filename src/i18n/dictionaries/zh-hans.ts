@@ -1563,6 +1563,7 @@ export const zhHans: Messages = {
                 statusOverridden: '已手动更改状态',
                 carrierCreated: '已在 Westlink 创建运单',
                 carrierCancelled: '已在 Westlink 取消运单',
+                taxQuoteExpired: '含税报价已过期：回到待报价',
                 delivered: '已送达',
                 importTax: '已录入税款',
                 other: '团队操作',
@@ -1733,6 +1734,8 @@ export const zhHans: Messages = {
                     height: '高度（毫米）',
                     currency: '货币（BRL 或 CNY）',
                     amount: '承运商成本',
+                    withFreightTax:
+                        '此线路随运费收取税费：保存时会在 3CQ 创建订单（不发货）以计算准确的 II + ICMS，计入客户支付金额。重新报价会取消之前的订单；7 天未付款将取消订单，包裹回到待报价。',
                     amountHint: '表价成本，不含加价。客户支付该成本加上配置的加价。',
                     rateLine: '询价线路',
                     rateLineHint: '得出该成本所用的运费线路。用于需询价线路的估算。',
@@ -3665,6 +3668,7 @@ export const zhHans: Messages = {
             RECIPIENT: '收件人到付',
             DDU: '到港收取（DDU）',
             DDP: '物流商包税（DDP）',
+            WITH_FREIGHT: '随运费收取（3CQ）',
         },
         tracking: {
             TRACKED: '可追踪',
@@ -3909,6 +3913,13 @@ export const zhHans: Messages = {
             threeCqStatus: '3CQ 状态',
             trackingLink: '查看轨迹',
             threeCqTaxCost: '3CQ 税费 · 从余额扣除',
+            carrierTaxCharged: '进口税（II R$ {{importTax}} + ICMS R$ {{icms}}）',
+            reservation: '{{provider}} 预留订单',
+            reservationStatus: {
+                RESERVED: '{{number}} · 等待付款',
+                USED: '{{number}} · 已用于发货',
+                RELEASED: '{{number}} · 已取消（{{reason}}）',
+            },
             threeCqTax: '税费（DDP，从余额扣除）',
             threeCqTaxValue: '{{total}} — 进口税 {{importTax}} + ICMS {{icms}}',
             threeCqException: '3CQ 异常',
@@ -3988,6 +3999,10 @@ export const zhHans: Messages = {
             city: '城市',
             state: '州',
             declaration: '海关申报',
+            reservationUsed:
+                '此次发货将使用报价时在 3CQ 创建的订单 {{number}}（II R$ {{importTax}} + ICMS R$ {{icms}}，已向客户收取）。如商品或收件人有变化，将改为新订单，税费差额由我们承担。',
+            reservationOther:
+                '该包裹在报价时于 {{provider}} 预留了订单 {{number}}。使用其他线路发货会取消该订单；已向客户收取的税费不会自动退回。',
             declarationHint:
                 'Westlink 要求填写英文和中文品名。单价以美元填写，请如实申报——低报会被巴西海关和 Westlink 罚款。',
             declarationHintThreeCq:

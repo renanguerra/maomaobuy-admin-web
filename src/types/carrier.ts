@@ -146,6 +146,13 @@ export interface CarrierDraft {
     packageId: string;
     packageCode: string;
     packageStatus: string;
+    /** Pedido reservado na cotação (3CQ): criar o envio por ela despacha ele. */
+    taxReservation?: {
+        provider: string;
+        externalId: string;
+        importTaxBrl: string;
+        icmsTaxBrl: string;
+    } | null;
     readyToCreate: boolean;
     blockingReason: string | null;
     defaultChannelCode: string | null;
