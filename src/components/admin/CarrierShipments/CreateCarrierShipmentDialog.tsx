@@ -51,6 +51,8 @@ interface ItemForm {
     unitDeclaredUsd: string;
     /** Em reais (3CQ): o preço de venda, que é o valor declarado. */
     unitDeclaredBrl: string;
+    /** LTSD: bateria instalada no produto (só na linha com bateria). */
+    hasBattery: boolean;
 }
 
 /**
@@ -127,6 +129,7 @@ export function CreateCarrierShipmentDialog({
                         unitDeclaredUsd: (item.unitDeclaredUsdCents / 100).toFixed(2),
                         unitDeclaredBrl:
                             item.unitDeclaredBrlCents !== null ? (item.unitDeclaredBrlCents / 100).toFixed(2) : '',
+                        hasBattery: false,
                     })),
                 );
             })
@@ -135,6 +138,7 @@ export function CreateCarrierShipmentDialog({
 
     const channel = channels.find((candidate) => candidate.code === channelCode);
     const isThreeCq = channel?.integration === '3CQ';
+    const isLtsd = channel?.integration === 'LTSD';
     // 3CQ: a declaração é o produto vinculado lá (nomes, NCM, preço do SKU).
     const threeCq = isThreeCq ? (draft?.threeCq ?? null) : null;
     const threeCqByLine = useMemo(
@@ -172,10 +176,11 @@ export function CreateCarrierShipmentDialog({
         if (!draft || !consignee) return;
         // O minLength do navegador só confere campo editado: nome curto que veio
         // do cadastro passaria, e a recusa da Westlink já gasta o TOTP.
-        // Mínimo de 25 é regra da Westlink; a 3CQ confere no backend (3 palavras).
-        const short = isThreeCq
-            ? []
-            : draft.items.filter((_, index) => items[index].englishName.trim().length < ENGLISH_NAME_MIN_LENGTH);
+        // Mínimo de 25 é regra da Westlink; 3CQ e LTSD conferem no backend.
+        const short =
+            isThreeCq || isLtsd
+                ? []
+                : draft.items.filter((_, index) => items[index].englishName.trim().length < ENGLISH_NAME_MIN_LENGTH);
         if (short.length > 0) {
             setError(
                 t('carrier.create.englishNameTooShort', {
@@ -218,6 +223,7 @@ export function CreateCarrierShipmentDialog({
                             unitNetWeightGrams: Number(items[index].unitNetWeightGrams),
                             unitDeclaredUsdCents: Math.max(1, Math.round(Number(items[index].unitDeclaredUsd) * 100)),
                             unitDeclaredBrlCents: link ? link.priceBrlCents : null,
+                            ...(isLtsd ? { hasBattery: items[index].hasBattery } : {}),
                         };
                     }),
                     rememberOnProducts: isThreeCq ? false : remember,
@@ -267,11 +273,11 @@ export function CreateCarrierShipmentDialog({
     return (
         <Modal
             closeLabel={t('common.closeAria')}
-            description={t('carrier.create.description')}
+            description={isLtsd ? t('carrier.create.descriptionLtsd') : t('carrier.create.description')}
             onClose={onClose}
             open
             size="large"
-            title={t('carrier.create.title')}
+            title={isLtsd ? t('carrier.create.titleLtsd') : t('carrier.create.title')}
             footer={
                 <>
                     <Button disabled={submitting} onClick={onClose} type="button" variant="ghost">
@@ -373,7 +379,11 @@ export function CreateCarrierShipmentDialog({
                             {t('carrier.create.declaration')}
                         </legend>
                         <p className="m-0 text-xs leading-relaxed text-muted dark:text-night-muted">
-                            {isThreeCq ? t('threeCq.draft.hint') : t('carrier.create.declarationHint')}
+                            {isThreeCq
+                                ? t('threeCq.draft.hint')
+                                : isLtsd
+                                  ? t('carrier.create.declarationHintLtsd')
+                                  : t('carrier.create.declarationHint')}
                         </p>
                         {draft.taxReservation && (
                             <Alert tone={channel?.integration === draft.taxReservation.provider ? 'info' : 'warning'}>
@@ -427,6 +437,7 @@ export function CreateCarrierShipmentDialog({
                             ) : (
                                 <DeclarationItem
                                     form={items[index]}
+                                    isLtsd={isLtsd}
                                     isThreeCq={false}
                                     item={item}
                                     key={item.lineKey}
@@ -469,7 +480,10 @@ export function CreateCarrierShipmentDialog({
 
                     {error && (
                         <div ref={errorRef}>
-                            <Alert tone="danger" title={t('carrier.create.errorTitle')}>
+                            <Alert
+                                tone="danger"
+                                title={isLtsd ? t('carrier.create.errorTitleLtsd') : t('carrier.create.errorTitle')}
+                            >
                                 <p>{error}</p>
                             </Alert>
                         </div>
@@ -612,11 +626,14 @@ function ConsigneeFields({
 function DeclarationItem({
     item,
     form,
+    isLtsd,
     isThreeCq,
     onChange,
 }: {
     item: CarrierDraftItem;
     form: ItemForm;
+    /** LTSD: NCM de 8 dígitos, nome em chinês até 65 e bateria. */
+    isLtsd: boolean;
     /** 3CQ: NCM de 6 a 8 dígitos obrigatória e valor em reais. */
     isThreeCq: boolean;
     onChange: (next: ItemForm) => void;
@@ -639,7 +656,7 @@ function DeclarationItem({
                 <span className="text-xs text-muted dark:text-night-muted">
                     {t('carrier.create.quantity', { count: item.quantity })} ·{' '}
                     {t('carrier.create.paid', { amount: cny(item.unitPaidAmountMinor) })}
-                    {isThreeCq && (
+                    {(isThreeCq || isLtsd) && (
                         <>
                             {' · '}
                             <a
@@ -660,12 +677,14 @@ function DeclarationItem({
                     hint={
                         isThreeCq
                             ? t('carrier.create.englishNameHintThreeCq')
-                            : t('carrier.create.englishNameHint', { count: form.englishName.trim().length })
+                            : isLtsd
+                              ? undefined
+                              : t('carrier.create.englishNameHint', { count: form.englishName.trim().length })
                     }
                     label={t('carrier.create.englishName')}
                     maxLength={64}
                     // A Westlink recusa abaixo de 25 (30/11/2026) e o TOTP já foi gasto.
-                    minLength={isThreeCq ? undefined : ENGLISH_NAME_MIN_LENGTH}
+                    minLength={isThreeCq || isLtsd ? undefined : ENGLISH_NAME_MIN_LENGTH}
                     onChange={set('englishName')}
                     placeholder="Trading cards"
                     required
@@ -674,7 +693,7 @@ function DeclarationItem({
                 <Input
                     fieldClassName="sm:col-span-3"
                     label={t('carrier.create.chineseName')}
-                    maxLength={100}
+                    maxLength={isLtsd ? 65 : 100}
                     onChange={set('chineseName')}
                     placeholder="卡牌"
                     required
@@ -684,10 +703,10 @@ function DeclarationItem({
                     fieldClassName="sm:col-span-2"
                     hint={isThreeCq ? t('carrier.create.ncmHint') : undefined}
                     inputMode="numeric"
-                    label={isThreeCq ? t('carrier.create.ncm') : t('carrier.create.hsCode')}
+                    label={isThreeCq || isLtsd ? t('carrier.create.ncm') : t('carrier.create.hsCode')}
                     onChange={set('hsCode')}
-                    pattern={isThreeCq ? '\\d{6,8}' : '\\d{4,12}'}
-                    required={isThreeCq}
+                    pattern={isLtsd ? '\\d{8}' : isThreeCq ? '\\d{6,8}' : '\\d{4,12}'}
+                    required={isThreeCq || isLtsd}
                     value={form.hsCode}
                 />
                 <Input
@@ -727,6 +746,15 @@ function DeclarationItem({
                         type="number"
                         value={form.unitDeclaredUsd}
                     />
+                )}
+                {isLtsd && (
+                    <div className="flex items-end sm:col-span-6">
+                        <Checkbox
+                            checked={form.hasBattery}
+                            label={t('carrier.create.hasBattery')}
+                            onChange={(event) => onChange({ ...form, hasBattery: event.target.checked })}
+                        />
+                    </div>
                 )}
             </div>
         </div>

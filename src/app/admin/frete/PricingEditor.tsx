@@ -1,5 +1,6 @@
 'use client';
 
+import { createContext, useContext } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -8,7 +9,10 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { kilograms } from '@/types/carrier';
-import { PRICING_KINDS, yuan, type RatePricing, type RatePricingKind } from '@/types/shipping-table';
+import { money, PRICING_KINDS, type RatePricing, type RatePricingKind } from '@/types/shipping-table';
+
+/** Moeda dos valores da tabela (a linha da LTSD é em dólar). */
+const PricingCurrency = createContext<'CNY' | 'USD'>('CNY');
 
 /** Tabela vazia de cada formato, para trocar de formato sem sobra do anterior. */
 export function emptyPricing(kind: RatePricingKind): RatePricing {
@@ -21,7 +25,8 @@ export function emptyPricing(kind: RatePricingKind): RatePricing {
 /** Uma linha curta para a lista: "¥99/kg + ¥22", "5 faixas até 2 kg"… */
 export function usePricingSummary() {
     const { t } = useTranslation();
-    return (pricing: RatePricing) => {
+    return (pricing: RatePricing, currency: 'CNY' | 'USD' = 'CNY') => {
+        const yuan = (minor: string) => money(minor, currency);
         if (pricing.kind === 'WEIGHT_BANDS')
             return t('shippingTable.pricing.summaryBands', {
                 count: pricing.bands.length,
@@ -65,6 +70,7 @@ function BandsEditor({
     amountLabel: string;
 }) {
     const { t } = useTranslation();
+    const currency = useContext(PricingCurrency);
     return (
         <div className="grid gap-2">
             {rows.map((row, index) => (
@@ -87,7 +93,7 @@ function BandsEditor({
                         value={row.uptoGrams || ''}
                     />
                     <CurrencyInput
-                        currency="CNY"
+                        currency={currency}
                         label={index === 0 ? amountLabel : undefined}
                         aria-label={amountLabel}
                         minor={row.minor}
@@ -139,6 +145,7 @@ function StepEditor({
     onChange: (value: { stepGrams: number; minor: string } | null) => void;
 }) {
     const { t } = useTranslation();
+    const currency = useContext(PricingCurrency);
     return (
         <div className="grid gap-2">
             <Checkbox
@@ -158,7 +165,7 @@ function StepEditor({
                         value={value.stepGrams || ''}
                     />
                     <CurrencyInput
-                        currency="CNY"
+                        currency={currency}
                         label={t('shippingTable.pricing.stepAmount')}
                         minor={value.minor}
                         onMinorChange={(minor) => onChange({ ...value, minor })}
@@ -173,162 +180,180 @@ function StepEditor({
  * Editor dos três formatos de tabela que os fornecedores mandam. Valores em
  * yuan (custo); a margem entra só na hora de mostrar ao cliente.
  */
-export function PricingEditor({ value, onChange }: { value: RatePricing; onChange: (value: RatePricing) => void }) {
+export function PricingEditor({
+    value,
+    onChange,
+    currency = 'CNY',
+}: {
+    value: RatePricing;
+    onChange: (value: RatePricing) => void;
+    currency?: 'CNY' | 'USD';
+}) {
     const { t } = useTranslation();
 
     return (
-        <div className="grid gap-4">
-            <Select
-                label={t('shippingTable.pricing.kind')}
-                onChange={(event) => onChange(emptyPricing(event.target.value as RatePricingKind))}
-                options={PRICING_KINDS.map((kind) => ({
-                    value: kind,
-                    label: t(`shippingTable.pricing.kinds.${kind}`),
-                }))}
-                value={value.kind}
-            />
+        <PricingCurrency.Provider value={currency}>
+            <div className="grid gap-4">
+                <Select
+                    label={t('shippingTable.pricing.kind')}
+                    onChange={(event) => onChange(emptyPricing(event.target.value as RatePricingKind))}
+                    options={PRICING_KINDS.map((kind) => ({
+                        value: kind,
+                        label: t(`shippingTable.pricing.kinds.${kind}`),
+                    }))}
+                    value={value.kind}
+                />
 
-            {value.kind === 'WEIGHT_BANDS' && (
-                <>
-                    <BandsEditor
-                        amountLabel={t('shippingTable.pricing.amount')}
-                        onChange={(rows) =>
-                            onChange({
-                                ...value,
-                                bands: rows.map((row) => ({ uptoGrams: row.uptoGrams, amountMinor: row.minor })),
-                            })
-                        }
-                        rows={value.bands.map((band) => ({ uptoGrams: band.uptoGrams, minor: band.amountMinor }))}
-                    />
-                    <StepEditor
-                        hint={t('shippingTable.pricing.beyondHint')}
-                        label={t('shippingTable.pricing.beyond')}
-                        onChange={(step) =>
-                            onChange({
-                                ...value,
-                                beyond: step ? { stepGrams: step.stepGrams, stepAmountMinor: step.minor } : null,
-                            })
-                        }
-                        value={
-                            value.beyond
-                                ? { stepGrams: value.beyond.stepGrams, minor: value.beyond.stepAmountMinor }
-                                : null
-                        }
-                    />
-                </>
-            )}
-
-            {value.kind === 'PER_KG' && (
-                <>
-                    <div className="grid grid-cols-2 gap-2">
-                        <CurrencyInput
-                            currency="CNY"
-                            label={t('shippingTable.pricing.ratePerKg')}
-                            minor={value.ratePerKgMinor}
-                            onMinorChange={(minor) => onChange({ ...value, ratePerKgMinor: minor })}
-                        />
-                        <CurrencyInput
-                            currency="CNY"
-                            label={t('shippingTable.pricing.fixedFee')}
-                            minor={value.fixedFeeMinor}
-                            onMinorChange={(minor) => onChange({ ...value, fixedFeeMinor: minor })}
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <p className="m-0 text-sm font-semibold text-ink dark:text-night-text">
-                            {t('shippingTable.pricing.feeBands')}
-                        </p>
+                {value.kind === 'WEIGHT_BANDS' && (
+                    <>
                         <BandsEditor
-                            amountLabel={t('shippingTable.pricing.fee')}
+                            amountLabel={t('shippingTable.pricing.amount')}
                             onChange={(rows) =>
                                 onChange({
                                     ...value,
-                                    feeBands: rows.map((row) => ({ uptoGrams: row.uptoGrams, feeMinor: row.minor })),
-                                    beyondFee: rows.length === 0 ? null : value.beyondFee,
+                                    bands: rows.map((row) => ({ uptoGrams: row.uptoGrams, amountMinor: row.minor })),
                                 })
                             }
-                            rows={value.feeBands.map((band) => ({ uptoGrams: band.uptoGrams, minor: band.feeMinor }))}
+                            rows={value.bands.map((band) => ({ uptoGrams: band.uptoGrams, minor: band.amountMinor }))}
                         />
-                    </div>
-                    {value.feeBands.length > 0 && (
                         <StepEditor
-                            label={t('shippingTable.pricing.beyondFee')}
+                            hint={t('shippingTable.pricing.beyondHint')}
+                            label={t('shippingTable.pricing.beyond')}
                             onChange={(step) =>
                                 onChange({
                                     ...value,
-                                    beyondFee: step ? { stepGrams: step.stepGrams, stepFeeMinor: step.minor } : null,
+                                    beyond: step ? { stepGrams: step.stepGrams, stepAmountMinor: step.minor } : null,
                                 })
                             }
                             value={
-                                value.beyondFee
-                                    ? { stepGrams: value.beyondFee.stepGrams, minor: value.beyondFee.stepFeeMinor }
+                                value.beyond
+                                    ? { stepGrams: value.beyond.stepGrams, minor: value.beyond.stepAmountMinor }
                                     : null
                             }
                         />
-                    )}
-                </>
-            )}
+                    </>
+                )}
 
-            {value.kind === 'ON_REQUEST' && (
-                <div className="grid gap-2">
-                    <p className="m-0 text-sm text-muted dark:text-night-muted">
-                        {t('shippingTable.pricing.onRequestHint')}
-                    </p>
+                {value.kind === 'PER_KG' && (
+                    <>
+                        <div className="grid grid-cols-2 gap-2">
+                            <CurrencyInput
+                                currency={currency}
+                                label={t('shippingTable.pricing.ratePerKg')}
+                                minor={value.ratePerKgMinor}
+                                onMinorChange={(minor) => onChange({ ...value, ratePerKgMinor: minor })}
+                            />
+                            <CurrencyInput
+                                currency={currency}
+                                label={t('shippingTable.pricing.fixedFee')}
+                                minor={value.fixedFeeMinor}
+                                onMinorChange={(minor) => onChange({ ...value, fixedFeeMinor: minor })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <p className="m-0 text-sm font-semibold text-ink dark:text-night-text">
+                                {t('shippingTable.pricing.feeBands')}
+                            </p>
+                            <BandsEditor
+                                amountLabel={t('shippingTable.pricing.fee')}
+                                onChange={(rows) =>
+                                    onChange({
+                                        ...value,
+                                        feeBands: rows.map((row) => ({
+                                            uptoGrams: row.uptoGrams,
+                                            feeMinor: row.minor,
+                                        })),
+                                        beyondFee: rows.length === 0 ? null : value.beyondFee,
+                                    })
+                                }
+                                rows={value.feeBands.map((band) => ({
+                                    uptoGrams: band.uptoGrams,
+                                    minor: band.feeMinor,
+                                }))}
+                            />
+                        </div>
+                        {value.feeBands.length > 0 && (
+                            <StepEditor
+                                label={t('shippingTable.pricing.beyondFee')}
+                                onChange={(step) =>
+                                    onChange({
+                                        ...value,
+                                        beyondFee: step
+                                            ? { stepGrams: step.stepGrams, stepFeeMinor: step.minor }
+                                            : null,
+                                    })
+                                }
+                                value={
+                                    value.beyondFee
+                                        ? { stepGrams: value.beyondFee.stepGrams, minor: value.beyondFee.stepFeeMinor }
+                                        : null
+                                }
+                            />
+                        )}
+                    </>
+                )}
+
+                {value.kind === 'ON_REQUEST' && (
+                    <div className="grid gap-2">
+                        <p className="m-0 text-sm text-muted dark:text-night-muted">
+                            {t('shippingTable.pricing.onRequestHint')}
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                            <Input
+                                inputMode="numeric"
+                                label={t('shippingTable.pricing.minSamples')}
+                                max={100}
+                                min={2}
+                                onChange={(event) => onChange({ ...value, minSamples: gramsValue(event.target.value) })}
+                                type="number"
+                                value={value.minSamples || ''}
+                            />
+                            <Input
+                                inputMode="numeric"
+                                label={t('shippingTable.pricing.windowDays')}
+                                max={730}
+                                min={7}
+                                onChange={(event) => onChange({ ...value, windowDays: gramsValue(event.target.value) })}
+                                type="number"
+                                value={value.windowDays || ''}
+                            />
+                        </div>
+                    </div>
+                )}
+
+                {value.kind === 'FIRST_PLUS_STEP' && (
                     <div className="grid grid-cols-2 gap-2">
                         <Input
                             inputMode="numeric"
-                            label={t('shippingTable.pricing.minSamples')}
-                            max={100}
-                            min={2}
-                            onChange={(event) => onChange({ ...value, minSamples: gramsValue(event.target.value) })}
+                            label={t('shippingTable.pricing.firstGrams')}
+                            min={1}
+                            onChange={(event) => onChange({ ...value, firstGrams: gramsValue(event.target.value) })}
                             type="number"
-                            value={value.minSamples || ''}
+                            value={value.firstGrams || ''}
+                        />
+                        <CurrencyInput
+                            currency={currency}
+                            label={t('shippingTable.pricing.firstAmount')}
+                            minor={value.firstAmountMinor}
+                            onMinorChange={(minor) => onChange({ ...value, firstAmountMinor: minor })}
                         />
                         <Input
                             inputMode="numeric"
-                            label={t('shippingTable.pricing.windowDays')}
-                            max={730}
-                            min={7}
-                            onChange={(event) => onChange({ ...value, windowDays: gramsValue(event.target.value) })}
+                            label={t('shippingTable.pricing.stepGrams')}
+                            min={1}
+                            onChange={(event) => onChange({ ...value, stepGrams: gramsValue(event.target.value) })}
                             type="number"
-                            value={value.windowDays || ''}
+                            value={value.stepGrams || ''}
+                        />
+                        <CurrencyInput
+                            currency={currency}
+                            label={t('shippingTable.pricing.stepAmountLabel')}
+                            minor={value.stepAmountMinor}
+                            onMinorChange={(minor) => onChange({ ...value, stepAmountMinor: minor })}
                         />
                     </div>
-                </div>
-            )}
-
-            {value.kind === 'FIRST_PLUS_STEP' && (
-                <div className="grid grid-cols-2 gap-2">
-                    <Input
-                        inputMode="numeric"
-                        label={t('shippingTable.pricing.firstGrams')}
-                        min={1}
-                        onChange={(event) => onChange({ ...value, firstGrams: gramsValue(event.target.value) })}
-                        type="number"
-                        value={value.firstGrams || ''}
-                    />
-                    <CurrencyInput
-                        currency="CNY"
-                        label={t('shippingTable.pricing.firstAmount')}
-                        minor={value.firstAmountMinor}
-                        onMinorChange={(minor) => onChange({ ...value, firstAmountMinor: minor })}
-                    />
-                    <Input
-                        inputMode="numeric"
-                        label={t('shippingTable.pricing.stepGrams')}
-                        min={1}
-                        onChange={(event) => onChange({ ...value, stepGrams: gramsValue(event.target.value) })}
-                        type="number"
-                        value={value.stepGrams || ''}
-                    />
-                    <CurrencyInput
-                        currency="CNY"
-                        label={t('shippingTable.pricing.stepAmountLabel')}
-                        minor={value.stepAmountMinor}
-                        onMinorChange={(minor) => onChange({ ...value, stepAmountMinor: minor })}
-                    />
-                </div>
-            )}
-        </div>
+                )}
+            </div>
+        </PricingCurrency.Provider>
     );
 }

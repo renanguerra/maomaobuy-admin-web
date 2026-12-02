@@ -3560,6 +3560,8 @@ export const zhHans: Messages = {
             toComplete: '待补全',
             complete: '补全',
             noCarrier: '无物流商',
+            usdLine: '美元计价 · 汇率 + {{margin}}%',
+            taxIncluded: '含税',
             noDelivery: '末端派送：未填',
             noModalityShort: '无运输方式',
             deliveredBy: '{{carrier}} 派送',
@@ -3607,6 +3609,12 @@ export const zhHans: Messages = {
             sectionIdentity: '渠道',
             sectionLimits: '限制与计费重量',
             sectionPrice: '成本价（供应商价格表）',
+            currency: '价格表币种',
+            currencyHint: '美元价格表按当日汇率（每小时更新）换算成人民币。',
+            currencyCNY: '人民币（¥）',
+            currencyUSD: '美元（US$）',
+            fxMargin: '汇率加成（%）',
+            fxMarginHint: '加在美元汇率上，覆盖到账单前的汇率波动。例：2。',
             sectionDays: '时效与税费',
             sectionNotes: '内部信息',
             sectionNotesHint: '内部使用，不会显示在网站上',
@@ -3690,7 +3698,8 @@ export const zhHans: Messages = {
         tax: {
             RECIPIENT: '收件人到付',
             DDU: '到港收取（DDU）',
-            DDP: '物流商包税（DDP）',
+            DDP: '物流商垫付税费（DDP）',
+            INCLUDED: '运费已含全部税费',
             WITH_FREIGHT: '随运费收取（3CQ）',
         },
         tracking: {
@@ -3873,6 +3882,14 @@ export const zhHans: Messages = {
             declared: '申报价值',
             submit: '试算',
         },
+        label: {
+            title: 'LTSD 标签',
+            back: '返回包裹',
+            print: '打印',
+            loading: '正在加载订单…',
+            loadError: '无法加载此包裹的订单。',
+            noNumber: '此包裹没有带追踪号的 LTSD 订单。请在包裹页刷新订单后重试。',
+        },
         freightReceipt: {
             title: '运费证明',
             back: '返回包裹',
@@ -3981,6 +3998,10 @@ export const zhHans: Messages = {
             dispatchedToast: '已用 {{carrier}} 订单发货',
             manualDispatch: '手动发货',
             waitingNumber: '{{carrier}} 返回追踪号后才能发货。请点击刷新获取。',
+            printLabel: '打印标签',
+            quotedBy: '{{carrier}} 报价',
+            quotedValue: '{{original}} · 按 {{rate}} 折合 {{converted}}',
+            importTaxIncluded: '运费已含税：由物流商缴纳，无需录入。',
         },
         dialogs: {
             dispatch: {
@@ -4047,6 +4068,13 @@ export const zhHans: Messages = {
             rememberHint: '下次发同样的商品时会自动填好。',
             submit: '下单',
             errorTitle: '物流商未接受此订单',
+            titleLtsd: '在 LTSD 下单',
+            descriptionLtsd:
+                '在 LTSD 创建订单并获取追踪号，追踪号需贴在箱子上（LTSD 不提供面单）。包裹到达 LTSD 仓库后才计费。',
+            declarationHintLtsd:
+                'LTSD 要求中文品名（最多 65 字）、英文品名和 8 位 NCM 编码，每个品名每单最多 8 件。商品链接自动填写。单价以美元填写，请按售价申报——低报会被罚款。',
+            hasBattery: '商品内置电池',
+            errorTitleLtsd: 'LTSD 未接受此订单',
         },
     },
     threeCq: {

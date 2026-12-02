@@ -326,6 +326,11 @@ function LineRow({
                             {t('shippingTable.lines.api')}
                         </StatusPill>
                     )}
+                    {line.taxMode === 'INCLUDED' && (
+                        <StatusPill hideDot tone="success">
+                            {t('shippingTable.lines.taxIncluded')}
+                        </StatusPill>
+                    )}
                 </p>
                 <p className="m-0 text-xs text-muted dark:text-night-muted">
                     {line.deliveryCarrier
@@ -335,7 +340,12 @@ function LineRow({
                 </p>
             </div>
             <div className="mm-data min-w-0">
-                {summarize(line.pricing)}
+                {summarize(line.pricing, line.currency)}
+                {line.currency === 'USD' && (
+                    <span className="block text-xs text-muted dark:text-night-muted">
+                        {t('shippingTable.lines.usdLine', { margin: line.fxMarginBasisPoints / 100 })}
+                    </span>
+                )}
                 {learned && <span className="block text-xs text-muted dark:text-night-muted">{learned}</span>}
             </div>
             <div className="text-xs text-muted dark:text-night-muted">

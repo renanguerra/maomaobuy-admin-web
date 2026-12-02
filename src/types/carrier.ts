@@ -4,10 +4,10 @@
  */
 
 /** Transportadora da linha/envio. */
-export type CarrierIntegration = 'WESTLINK' | '3CQ';
+export type CarrierIntegration = 'WESTLINK' | 'LTSD' | '3CQ';
 
 /** Nome de cada transportadora, para os textos do painel. */
-export const CARRIER_NAMES: Record<CarrierIntegration, string> = { WESTLINK: 'Westlink', '3CQ': '3CQ' };
+export const CARRIER_NAMES: Record<CarrierIntegration, string> = { WESTLINK: 'Westlink', LTSD: 'LTSD', '3CQ': '3CQ' };
 
 export function carrierName(provider: string): string {
     return CARRIER_NAMES[provider as CarrierIntegration] ?? provider;
@@ -18,6 +18,8 @@ export type CarrierCargoType = 'GENERAL' | 'BATTERY_INTERNAL' | 'BATTERY_STANDAL
 export interface CarrierChannel {
     /** Id da linha na tabela de frete (`/admin/frete`). */
     id: string;
+    /** Moeda da tabela da linha (`USD` na LTSD). */
+    currency: 'CNY' | 'USD';
     code: string;
     name: string;
     originalName: string | null;
@@ -252,6 +254,15 @@ export interface CarrierShipment {
     trackingStatusLabel: string | null;
     trackingEvents: CarrierTrackingEvent[];
     trackingSyncedAt: string | null;
+    /** O que a transportadora disse que vai cobrar (LTSD: dólar, com impostos). */
+    quoted: {
+        amountMinor: string;
+        currency: string;
+        originalAmount: string | null;
+        originalCurrency: string | null;
+        exchangeRate: string | null;
+        billableWeightKg: string | null;
+    } | null;
     billed: {
         amountMinor: string;
         currency: string;

@@ -3677,6 +3677,8 @@ export const ptBR = {
             toComplete: 'A completar',
             complete: 'Completar',
             noCarrier: 'Sem transportadora',
+            usdLine: 'Em dólar · câmbio + {{margin}}%',
+            taxIncluded: 'Impostos inclusos',
             noDelivery: 'Quem entrega: não informado',
             noModalityShort: 'sem modalidade',
             deliveredBy: 'entrega {{carrier}}',
@@ -3725,6 +3727,12 @@ export const ptBR = {
             sectionIdentity: 'Linha',
             sectionLimits: 'Limites e peso cobrado',
             sectionPrice: 'Preço de custo (tabela do fornecedor)',
+            currency: 'Moeda da tabela',
+            currencyHint: 'Linha em dólar é convertida para yuan pelo câmbio do dia (atualizado de hora em hora).',
+            currencyCNY: 'Yuan (¥)',
+            currencyUSD: 'Dólar (US$)',
+            fxMargin: 'Margem cambial (%)',
+            fxMarginHint: 'Somada ao câmbio do dólar, para cobrir a variação até a fatura. Ex.: 2.',
             sectionDays: 'Prazo e imposto',
             sectionNotes: 'Informações internas',
             sectionNotesHint: 'interno, não vai para o site',
@@ -3808,7 +3816,8 @@ export const ptBR = {
         tax: {
             RECIPIENT: 'Destinatário paga na entrega',
             DDU: 'Cobrado na chegada (DDU)',
-            DDP: 'Incluso pela transportadora (DDP)',
+            DDP: 'Adiantado pela transportadora (DDP)',
+            INCLUDED: 'Impostos inclusos no preço da linha',
             WITH_FREIGHT: 'Cobrado com o frete (3CQ)',
         },
         tracking: {
@@ -3994,6 +4003,15 @@ export const ptBR = {
             declared: 'Valor declarado',
             submit: 'Simular',
         },
+        label: {
+            title: 'Etiqueta da LTSD',
+            back: 'Voltar ao pacote',
+            print: 'Imprimir',
+            loading: 'Carregando o envio…',
+            loadError: 'Não foi possível carregar o envio deste pacote.',
+            noNumber:
+                'Este pacote não tem envio da LTSD com número de rastreio. Atualize o envio no pacote e tente de novo.',
+        },
         freightReceipt: {
             title: 'Comprovante do frete',
             back: 'Voltar ao pacote',
@@ -4104,6 +4122,10 @@ export const ptBR = {
             cancelledToast: 'Envio cancelado na {{carrier}}',
             dispatchedToast: 'Pacote despachado com o envio {{carrier}}',
             manualDispatch: 'Despachar manualmente',
+            printLabel: 'Imprimir etiqueta',
+            quotedBy: 'Cotado pela {{carrier}}',
+            quotedValue: '{{original}} · {{converted}} a {{rate}}',
+            importTaxIncluded: 'Impostos inclusos no frete: a transportadora paga, não há nada a informar.',
             waitingNumber:
                 'Despachar fica disponível quando a {{carrier}} devolver o número de rastreio. Use Atualizar para buscar.',
         },
@@ -4175,6 +4197,13 @@ export const ptBR = {
             rememberHint: 'O próximo envio com estes produtos já vem preenchido.',
             submit: 'Criar envio',
             errorTitle: 'A transportadora não aceitou o envio',
+            titleLtsd: 'Gerar envio na LTSD',
+            descriptionLtsd:
+                'Cria o envio na LTSD e recebe o número de rastreio, que vai colado na caixa (a LTSD não tem etiqueta própria). A LTSD só cobra quando a caixa chega ao armazém dela.',
+            declarationHintLtsd:
+                'A LTSD exige nome em chinês (até 65 caracteres) e em inglês e NCM de 8 dígitos, e aceita até 8 unidades por item em cada envio. O link do produto vai sozinho. Valor por unidade em dólar: declare o preço de venda — subdeclarar gera multa.',
+            hasBattery: 'Bateria instalada no produto',
+            errorTitleLtsd: 'A LTSD não aceitou o envio',
         },
     },
     threeCq: {
