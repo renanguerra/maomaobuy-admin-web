@@ -37,3 +37,11 @@
 - TOTP só em dinheiro, cancelamento, preço, permissão e conta. Ações de rotina passam `requireTotp={false}` no `ActionDialog`/`OrderAmountDialog`: aprovar pacote, peso e medidas, despachar, corrigir rastreio; aprovar pedido, pedir aprovação ao cliente, frete estimado do pedido; vitrine (feedbacks e categorias).
 - A regra vem do backend (`AdminRoutineActionDto`); não ligue TOTP no painel em ação cujo DTO não pede, nem desligue onde pede.
 
+
+## 3CQ: produtos vinculados (02/12/2026)
+
+- A declaração da 3CQ é o produto cadastrado à mão na plataforma dela. O vínculo fica na tela do produto (`ThreeCqProductLinks`, um para todas as variações e, se preciso, um por variação; box não tem, cada produto de dentro tem o seu) e pode ser feito no próprio diálogo de criar envio (`ThreeCqLinkForm`, `components/admin/ThreeCq/ThreeCqLink.tsx`).
+- No diálogo de envio pela 3CQ os nomes, o NCM e o valor vêm do vínculo e são só leitura; só o peso é editado. Item sem vínculo desliga o botão. Os avisos (2 iguais/5 SKUs, CIF acima de US$ 50, preço do SKU diferente do pago, marca) vêm do backend e não bloqueiam.
+- O cartão Envio desconta do resultado o imposto que a 3CQ debitou do saldo (`threeCq.taxCnyMinor`).
+- Link de venda (`saleUrl`): obrigatório no vínculo (vai em cada item do pedido da 3CQ); pode ser de outro site, como o AliExpress. Vínculo sem link aparece no diálogo de envio já com o formulário aberto e desliga o botão.
+- Imposto cobrado junto com o frete (02/12/2026): linha com modo "Cobrado com o frete (3CQ)" (`WITH_FREIGHT`) avisa na cotação (`FreightQuoteDialog`) que salvar cria o pedido na 3CQ para o imposto exato. O cartão Envio mostra "Impostos de importação" cobrados e o pedido reservado (esperando pagamento, usado ou cancelado); o diálogo de envio avisa que vai despachar a reserva (ou cancelá-la, se a linha for outra). O resultado do frete já fecha: o recebido inclui o imposto cobrado e o imposto debitado lá continua descontado.

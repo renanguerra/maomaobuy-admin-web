@@ -274,6 +274,11 @@ function FreightQuoteForm({
                     required
                     value={lineId}
                 />
+                {lines?.find((line) => line.id === lineId)?.taxMode === 'WITH_FREIGHT' && (
+                    <Alert className="sm:col-span-2" tone="info">
+                        <p>{t('packages.detail.dialogs.shipment.withFreightTax')}</p>
+                    </Alert>
+                )}
                 <CurrencyInput
                     currency="CNY"
                     fieldClassName="sm:col-span-2"

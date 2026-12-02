@@ -69,11 +69,15 @@ export interface LearnedRate {
 }
 
 export type RatePricingKind = RatePricing['kind'];
-export type TaxMode = 'DDP' | 'DDU' | 'RECIPIENT' | 'INCLUDED';
+/**
+ * `WITH_FREIGHT`: a 3CQ — imposto exato na cotação, cobrado junto com o frete.
+ * `INCLUDED`: a LTSD — impostos já no preço da linha.
+ */
+export type TaxMode = 'DDP' | 'DDU' | 'RECIPIENT' | 'INCLUDED' | 'WITH_FREIGHT';
 export type TrackingLevel = 'LIMITED' | 'TRACKED' | 'SIGNED';
 
 export const PRICING_KINDS: RatePricingKind[] = ['WEIGHT_BANDS', 'PER_KG', 'FIRST_PLUS_STEP', 'ON_REQUEST'];
-export const TAX_MODES: TaxMode[] = ['RECIPIENT', 'DDU', 'DDP', 'INCLUDED'];
+export const TAX_MODES: TaxMode[] = ['RECIPIENT', 'DDU', 'DDP', 'INCLUDED', 'WITH_FREIGHT'];
 export const TRACKING_LEVELS: TrackingLevel[] = ['TRACKED', 'SIGNED', 'LIMITED'];
 
 export interface ShippingModality {
@@ -249,9 +253,9 @@ export interface DispatchLine {
     destinationCountry: string;
     isActive: boolean;
     isPreferred: boolean;
+    /** `WITH_FREIGHT`: cotar cria o pedido na 3CQ para o imposto; `INCLUDED`: impostos no preço (LTSD). */
+    taxMode?: TaxMode;
     onRequest: boolean;
-    /** Impostos inclusos no frete (LTSD): não há imposto à Receita a informar. */
-    taxIncluded: boolean;
 }
 
 export interface DispatchOptions {

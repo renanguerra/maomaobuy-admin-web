@@ -868,7 +868,20 @@ export interface AdminPackage {
     /** Cupom de frete aplicado ao pagar e quanto abateu. */
     couponCode: string | null;
     discountAmountMinor: string;
-    /** Frete mais armazenagem, menos o cupom: o que sai da carteira do cliente. */
+    /** Imposto de importação cobrado junto com o frete, em fen (só a 3CQ). */
+    carrierTaxAmountMinor: string | null;
+    /** II e ICMS que a transportadora calculou, em reais (texto decimal). */
+    carrierTax: { importTaxBrl: string; icmsTaxBrl: string } | null;
+    /** Pedido reservado na transportadora para calcular o imposto (3CQ). */
+    carrierTaxReservation?: {
+        provider: string;
+        status: 'RESERVED' | 'USED' | 'RELEASED';
+        externalId: string;
+        reservedAt: string;
+        releasedAt: string | null;
+        releaseReason: string | null;
+    } | null;
+    /** Frete mais armazenagem, menos o cupom, mais o imposto: o que sai da carteira do cliente. */
     totalDueAmountMinor: string | null;
     destination: AddressSnapshot;
     shippedAt: string | null;

@@ -1612,6 +1612,7 @@ export const ptBR = {
                 statusOverridden: 'Status alterado manualmente',
                 carrierCreated: 'Envio criado na Westlink',
                 carrierCancelled: 'Envio cancelado na Westlink',
+                taxQuoteExpired: 'Cotação com imposto vencida: volta para cotação',
                 delivered: 'Entregue',
                 importTax: 'Imposto informado',
                 other: 'Ação da equipe',
@@ -1788,6 +1789,8 @@ export const ptBR = {
                     height: 'Altura (mm)',
                     currency: 'Moeda',
                     amount: 'Custo da transportadora',
+                    withFreightTax:
+                        'Esta linha cobra o imposto junto com o frete: ao salvar, o pedido é criado na 3CQ (sem despacho) para calcular o II + ICMS exatos, que entram no valor que o cliente paga. Recotar cancela o pedido anterior; sem pagamento em 7 dias, ele é cancelado e o pacote volta para cotação.',
                     amountHint: 'Valor de tabela, sem margem. O cliente paga este custo mais a margem configurada.',
                     rateLine: 'Linha consultada',
                     rateLineHint:
@@ -3790,6 +3793,7 @@ export const ptBR = {
             DDU: 'Cobrado na chegada (DDU)',
             DDP: 'Adiantado pela transportadora (DDP)',
             INCLUDED: 'Impostos inclusos no preço da linha',
+            WITH_FREIGHT: 'Cobrado com o frete (3CQ)',
         },
         tracking: {
             TRACKED: 'Rastreável',
@@ -4046,9 +4050,21 @@ export const ptBR = {
             threeCqOrder: 'Pedido na 3CQ',
             threeCqStatus: 'Situação na 3CQ',
             trackingLink: 'Acompanhar',
+            threeCqTaxCost: 'Imposto da 3CQ · do saldo',
+            carrierTaxCharged: 'Impostos de importação (II R$ {{importTax}} + ICMS R$ {{icms}})',
+            reservation: 'Pedido reservado na {{provider}}',
+            reservationStatus: {
+                RESERVED: '{{number}} · esperando o pagamento',
+                USED: '{{number}} · usado no envio',
+                RELEASED: '{{number}} · cancelado ({{reason}})',
+            },
             threeCqTax: 'Imposto (DDP, sai do saldo)',
             threeCqTaxValue: '{{total}} — II {{importTax}} + ICMS {{icms}}',
             threeCqException: 'Erro na 3CQ',
+            threeCqExceptionHint: 'Corrija o problema e cancele este envio para criar outro.',
+            threeCqAwaitingPayment: 'Pedido "a pagar" na 3CQ',
+            threeCqAwaitingPaymentHint:
+                'A 3CQ só gera a etiqueta depois do pagamento. Confira o saldo da conta na 3CQ e clique em Atualizar.',
             created: 'Envio criado',
             createdAt: 'Criado em {{date}}',
             syncedAt: 'Rastreio consultado em {{date}}',
@@ -4131,6 +4147,10 @@ export const ptBR = {
             city: 'Cidade',
             state: 'UF',
             declaration: 'Declaração aduaneira',
+            reservationUsed:
+                'Este envio despacha o pedido {{number}}, criado na 3CQ na cotação (II R$ {{importTax}} + ICMS R$ {{icms}}, já cobrados do cliente). Se itens ou destinatário mudaram, ele é trocado por um novo e a diferença de imposto fica conosco.',
+            reservationOther:
+                'O pacote tem o pedido {{number}} reservado na {{provider}} na cotação. Criar o envio por outra linha cancela esse pedido; o imposto já cobrado do cliente não volta sozinho.',
             declarationHint:
                 'Nome em inglês e em chinês são obrigatórios na Westlink. Valor por unidade, em dólar: declare o valor real — subdeclarar gera multa da Receita e da Westlink.',
             declarationHintThreeCq:
@@ -4159,6 +4179,53 @@ export const ptBR = {
                 'A LTSD exige nome em chinês (até 65 caracteres) e em inglês e NCM de 8 dígitos, e aceita até 8 unidades por item em cada envio. O link do produto vai sozinho. Valor por unidade em dólar: declare o preço de venda — subdeclarar gera multa.',
             hasBattery: 'Bateria instalada no produto',
             errorTitleLtsd: 'A LTSD não aceitou o envio',
+        },
+    },
+    threeCq: {
+        link: {
+            title: 'Produto na 3CQ',
+            description:
+                'O que vale na declaração é o produto cadastrado à mão na plataforma da 3CQ: descrição em português, NCM e preço do SKU.',
+            code: 'Código do produto na 3CQ',
+            codeHint: 'O código que aparece no cadastro do produto na plataforma da 3CQ.',
+            lookup: 'Buscar',
+            sku: 'SKU',
+            skuPick: 'Escolha o SKU',
+            link: 'Vincular',
+            relink: 'Trocar',
+            unlink: 'Desvincular',
+            unlinkConfirm: 'Desvincular este produto da 3CQ? O envio pela 3CQ fica bloqueado até vincular de novo.',
+            linked: 'Vinculado',
+            notLinked: 'Sem vínculo com a 3CQ',
+            missing: 'A 3CQ não acha mais este código. Vincule de novo.',
+            allVariants: 'Todas as variações',
+            variant: 'Variação {{name}}',
+            variantOverride: 'Vínculo próprio para uma variação',
+            fields: {
+                titlePt: 'Descrição (português)',
+                englishName: 'Nome em inglês',
+                chineseName: 'Nome em chinês',
+                ncm: 'NCM',
+                price: 'Valor declarado',
+                saleUrl: 'Link de venda',
+                checkedAt: 'Conferido em {{date}}',
+            },
+            saleUrl: 'Link de venda',
+            saleUrlHint:
+                'Vai em cada item do pedido na 3CQ (obrigatório). Pode ser de outro site, como o AliExpress; cole o endereço completo.',
+            saleUrlMissing: 'Falta o link de venda: clique em Trocar e preencha.',
+            brandListed: 'Cita "{{brand}}", que está na lista de marcas proibidas da 3CQ.',
+            brandWarning: 'Cita "{{brand}}". A 3CQ recomenda não declarar marca em pacote pequeno.',
+            problem: 'A 3CQ recusaria este cadastro: {{problem}}',
+            saved: 'Vínculo salvo.',
+            removed: 'Vínculo removido.',
+        },
+        draft: {
+            hint: 'Na 3CQ, nomes, NCM e valor vêm do produto vinculado; só o peso é daqui. Para mudar a declaração, edite o produto na plataforma da 3CQ.',
+            warnings: 'Atenção antes de enviar',
+            unlinked: '{{count}} item(ns) sem vínculo com a 3CQ. Vincule para liberar o envio.',
+            missingSaleUrl: '{{count}} item(ns) sem link de venda. Preencha no vínculo para liberar o envio.',
+            paid: 'pago {{amount}}/un.',
         },
     },
     actionDialog: {

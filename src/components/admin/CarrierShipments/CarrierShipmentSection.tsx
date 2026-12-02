@@ -217,8 +217,12 @@ export function CarrierShipmentSection({
     // Custo real: o faturado em yuan, quando chegou; senão o cotado.
     const cost = billed && billed.currency === 'CNY' ? billed.amountMinor : quotedCost;
     const received = pkg.paidAt && pkg.totalDueAmountMinor ? pkg.totalDueAmountMinor : null;
+    // 3CQ: o II + ICMS sai do nosso saldo lá e também é custo do frete.
+    const taxCost = threeCq?.taxCnyMinor && BigInt(threeCq.taxCnyMinor) > BigInt(0) ? threeCq.taxCnyMinor : null;
     const result =
-        received && cost ? (BigInt(received) - BigInt(pkg.storageFeeAmountMinor) - BigInt(cost)).toString() : null;
+        received && cost
+            ? (BigInt(received) - BigInt(pkg.storageFeeAmountMinor) - BigInt(cost) - BigInt(taxCost ?? 0)).toString()
+            : null;
 
     // Cabeçalho: a linha inteira; sem linha na tabela, o que ficou gravado no pacote.
     const routeText = line
@@ -520,6 +524,30 @@ export function CarrierShipmentSection({
                                 −{money(pkg.discountAmountMinor, currency)}
                             </Pair>
                         )}
+                        {pkg.carrierTaxAmountMinor && (
+                            <Pair
+                                label={t('carrier.section.carrierTaxCharged', {
+                                    importTax: brlText(pkg.carrierTax?.importTaxBrl),
+                                    icms: brlText(pkg.carrierTax?.icmsTaxBrl),
+                                })}
+                            >
+                                {money(pkg.carrierTaxAmountMinor, currency)}
+                            </Pair>
+                        )}
+                        {pkg.carrierTaxReservation && (
+                            <Pair
+                                label={t('carrier.section.reservation', {
+                                    provider: pkg.carrierTaxReservation.provider,
+                                })}
+                            >
+                                <span className="mm-data text-xs">
+                                    {t(`carrier.section.reservationStatus.${pkg.carrierTaxReservation.status}`, {
+                                        number: pkg.carrierTaxReservation.externalId,
+                                        reason: pkg.carrierTaxReservation.releaseReason ?? dash,
+                                    })}
+                                </span>
+                            </Pair>
+                        )}
                         <Pair
                             label={
                                 pkg.paidAt
@@ -554,6 +582,7 @@ export function CarrierShipmentSection({
                                 })}
                             </Pair>
                         )}
+                        {taxCost && <Pair label={t('carrier.section.threeCqTaxCost')}>−{cny(taxCost)}</Pair>}
                         {billed && billed.currency !== 'CNY' && (
                             <Pair label={t('carrier.section.billed', { carrier })}>
                                 {carrierMoney(billed.amountMinor, billed.currency)}
@@ -575,14 +604,14 @@ export function CarrierShipmentSection({
                     </Column>
                 </div>
 
-                {pkg.shippedAt && pkg.destination.countryCode === 'BR' && line?.taxIncluded && (
+                {pkg.shippedAt && pkg.destination.countryCode === 'BR' && line?.taxMode === 'INCLUDED' && (
                     <p className="m-0 rounded-lg bg-background px-3 py-2 text-sm text-ink dark:bg-night-soft dark:text-night-text">
                         <span className="font-semibold">{t('packages.detail.fields.importTax')}</span>{' '}
                         {t('carrier.section.importTaxIncluded')}
                     </p>
                 )}
 
-                {pkg.shippedAt && pkg.destination.countryCode === 'BR' && !line?.taxIncluded && (
+                {pkg.shippedAt && pkg.destination.countryCode === 'BR' && line?.taxMode !== 'INCLUDED' && (
                     <div
                         className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm ${
                             pkg.importTaxAmountMinor === null
@@ -621,6 +650,12 @@ export function CarrierShipmentSection({
                 {threeCq?.exception && (
                     <Alert tone="warning" title={t('carrier.section.threeCqException')}>
                         <p>{threeCq.exception}</p>
+                        {active && <p>{t('carrier.section.threeCqExceptionHint')}</p>}
+                    </Alert>
+                )}
+                {active && threeCq?.awaitingPayment && (
+                    <Alert tone="warning" title={t('carrier.section.threeCqAwaitingPayment')}>
+                        <p>{t('carrier.section.threeCqAwaitingPaymentHint')}</p>
                     </Alert>
                 )}
 
@@ -870,4 +905,9 @@ function DeclaredItems({ declared }: { declared: CarrierShipment['declared'] }) 
             )}
         </div>
     );
+}
+
+/** "18.00" → "18,00" (o imposto vem em reais, texto decimal). */
+function brlText(value: string | null | undefined): string {
+    return value ? Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
 }
