@@ -30,7 +30,10 @@ export const PACKAGE_QUEUE_TABS = {
     all: { statuses: [] },
     review: { statuses: ['DRAFT', 'AWAITING_APPROVAL'], counts: ['packagesDraft', 'packagesToReview'] },
     quote: { statuses: ['AWAITING_FREIGHT_QUOTE'], counts: ['packagesToQuote'] },
-    freight: { statuses: ['AWAITING_FREIGHT_PAYMENT'], counts: ['packagesAwaitingFreightPayment'] },
+    freight: {
+        statuses: ['AWAITING_FREIGHT_PAYMENT', 'AWAITING_FREIGHT_DIFFERENCE'],
+        counts: ['packagesAwaitingFreightPayment'],
+    },
     dispatch: { statuses: ['READY_FOR_DISPATCH'], counts: ['packagesToDispatch'] },
     transit: {
         statuses: ['SHIPPED', 'IN_TRANSIT', 'CUSTOMS', 'OUT_FOR_DELIVERY'],

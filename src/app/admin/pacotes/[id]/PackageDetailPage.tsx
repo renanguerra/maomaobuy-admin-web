@@ -55,6 +55,7 @@ import { useAdminAccountAuth } from '@/services/auth/admin-account-auth';
 import { customerHref } from '@/services/admin/customer-link';
 import { api, ApiError, uploadToPresignedUrl } from '@/services/api';
 import {
+    cny,
     formatDate,
     formatPhone,
     lineTotalMinor,
@@ -69,6 +70,7 @@ import {
 } from '@/types/api';
 import { QuantityBadge } from '@/components/admin/QuantityBadge';
 import { AddPackageItemsDialog } from './AddPackageItemsDialog';
+import { ChangePaidLineDialog } from './ChangePaidLineDialog';
 import { DispatchDialog } from './DispatchDialog';
 import { FreightQuoteDialog } from './FreightQuoteDialog';
 import { PackageHistory } from './PackageHistory';
@@ -89,6 +91,7 @@ type DialogKind =
     | 'carrier-quote'
     | 'shipping-failure'
     | 'import-tax'
+    | 'change-line'
     | null;
 
 function numberOrNull(value: string | undefined): number | null {
@@ -684,6 +687,16 @@ export function PackageDetailPage() {
             inline: !(lineHasApi || hasCarrierShipment),
             onClick: () => setDialog('dispatch'),
         },
+        // Pacote pago sai pela linha paga; trocar acerta a diferença com o
+        // cliente (02/12/2026). Só no armazém e sem envio na transportadora.
+        freightPaid &&
+            (pkg.status === 'READY_FOR_DISPATCH' || pkg.status === 'AWAITING_FREIGHT_DIFFERENCE') &&
+            !hasCarrierShipment && {
+                key: 'change-line',
+                label: t('packages.detail.actions.changeLine'),
+                icon: Truck,
+                onClick: () => setDialog('change-line'),
+            },
         canCorrectDispatch && {
             key: 'correct-dispatch',
             label: t('packages.detail.actions.correctDispatch'),
@@ -1365,6 +1378,28 @@ export function PackageDetailPage() {
                 open={dialog === 'approve-quote'}
                 title={t('packages.detail.dialogs.approveQuote.title')}
             />
+            {dialog === 'change-line' && (
+                <ChangePaidLineDialog
+                    lines={dispatchLines}
+                    onClose={() => setDialog(null)}
+                    onDone={(updated) => {
+                        const difference = BigInt(updated.freightPaidAmountMinor ?? '0') - BigInt(pkg.freightPaidAmountMinor ?? '0');
+                        applyUpdate(
+                            updated,
+                            updated.freightDifferenceDueMinor
+                                ? t('packages.detail.feedback.changeLineDue', {
+                                      amount: cny(updated.freightDifferenceDueMinor),
+                                  })
+                                : difference < BigInt(0)
+                                  ? t('packages.detail.feedback.changeLineCredited', {
+                                        amount: cny((-difference).toString()),
+                                    })
+                                  : t('packages.detail.feedback.changeLine'),
+                        );
+                    }}
+                    pkg={pkg}
+                />
+            )}
             {(dialog === 'dispatch' || dialog === 'correct-dispatch') && (
                 <DispatchDialog
                     lines={dispatchLines}

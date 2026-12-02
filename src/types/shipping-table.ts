@@ -69,12 +69,15 @@ export interface LearnedRate {
 }
 
 export type RatePricingKind = RatePricing['kind'];
-/** `WITH_FREIGHT`: a 3CQ — imposto exato na cotação, cobrado junto com o frete. */
-export type TaxMode = 'DDP' | 'DDU' | 'RECIPIENT' | 'WITH_FREIGHT';
+/**
+ * `WITH_FREIGHT`: a 3CQ — imposto exato na cotação, cobrado junto com o frete.
+ * `INCLUDED`: a LTSD — impostos já no preço da linha.
+ */
+export type TaxMode = 'DDP' | 'DDU' | 'RECIPIENT' | 'INCLUDED' | 'WITH_FREIGHT';
 export type TrackingLevel = 'LIMITED' | 'TRACKED' | 'SIGNED';
 
 export const PRICING_KINDS: RatePricingKind[] = ['WEIGHT_BANDS', 'PER_KG', 'FIRST_PLUS_STEP', 'ON_REQUEST'];
-export const TAX_MODES: TaxMode[] = ['RECIPIENT', 'DDU', 'DDP', 'WITH_FREIGHT'];
+export const TAX_MODES: TaxMode[] = ['RECIPIENT', 'DDU', 'DDP', 'INCLUDED', 'WITH_FREIGHT'];
 export const TRACKING_LEVELS: TrackingLevel[] = ['TRACKED', 'SIGNED', 'LIMITED'];
 
 export interface ShippingModality {
@@ -115,7 +118,7 @@ export interface ShippingRateLine {
     modalityName: string | null;
     supplierId: string | null;
     supplierName: string | null;
-    integration: 'WESTLINK' | '3CQ' | null;
+    integration: 'WESTLINK' | 'LTSD' | '3CQ' | null;
     /** Quem entrega no Brasil (Correios, Anjun…): vai para o pacote no despacho. */
     deliveryCarrier: string | null;
     /** Linha de antes de 30/11/2026 sem modalidade, transportadora ou entrega. */
@@ -140,6 +143,10 @@ export interface ShippingRateLine {
     daysMax: number;
     daysNote: string | null;
     pricing: RatePricing;
+    /** Moeda dos valores de `pricing`; `USD` vira yuan na conta, pelo câmbio do dia. */
+    currency: 'CNY' | 'USD';
+    /** Margem cambial da linha em dólar, em pontos-base (200 = 2%). */
+    fxMarginBasisPoints: number;
     summary: string | null;
     acceptedGoods: string | null;
     advantages: string[];
@@ -159,7 +166,7 @@ export interface ShippingTable {
     markupBasisPoints: number;
     westlinkConfigured: boolean;
     /** Cada API de transportadora está configurada neste ambiente? */
-    apiConfigured: Record<'WESTLINK' | '3CQ', boolean>;
+    apiConfigured: Record<'WESTLINK' | 'LTSD' | '3CQ', boolean>;
     modalities: ShippingModality[];
     lines: ShippingRateLine[];
     /** Transportadoras = fornecedores de frete. */
@@ -180,13 +187,17 @@ export function receivingAddressText(address: ReceivingAddress): string {
 }
 
 /** Nome da API para quem lê (o código WESTLINK é interno). */
-export const INTEGRATION_LABELS: Record<'WESTLINK' | '3CQ', string> = { WESTLINK: 'Westlink', '3CQ': '3CQ' };
+export const INTEGRATION_LABELS: Record<'WESTLINK' | 'LTSD' | '3CQ', string> = {
+    WESTLINK: 'Westlink',
+    LTSD: 'LTSD',
+    '3CQ': '3CQ',
+};
 
 export interface ShippingCarrier {
     id: string;
     name: string;
     status: string;
-    integration: 'WESTLINK' | '3CQ' | null;
+    integration: 'WESTLINK' | 'LTSD' | '3CQ' | null;
     receivingAddress: ReceivingAddress | null;
 }
 
@@ -236,13 +247,13 @@ export interface DispatchLine {
     modalityActive: boolean;
     carrierId: string;
     carrierName: string;
-    integration: 'WESTLINK' | '3CQ' | null;
+    integration: 'WESTLINK' | 'LTSD' | '3CQ' | null;
     deliveryCarrier: string;
     receivingAddress: ReceivingAddress | null;
     destinationCountry: string;
     isActive: boolean;
     isPreferred: boolean;
-    /** `WITH_FREIGHT`: cotar cria o pedido na 3CQ para o imposto. */
+    /** `WITH_FREIGHT`: cotar cria o pedido na 3CQ para o imposto; `INCLUDED`: impostos no preço (LTSD). */
     taxMode?: TaxMode;
     onRequest: boolean;
 }
@@ -283,6 +294,11 @@ export function canWriteShippingTable(role: string | undefined): boolean {
 
 /** ¥ em centavos de yuan. */
 export function yuan(minor: string | number | null | undefined): string {
+    return money(minor, 'CNY');
+}
+
+/** Valor em centavos na moeda da linha (yuan ou dólar). */
+export function money(minor: string | number | null | undefined, currency: 'CNY' | 'USD' = 'CNY'): string {
     if (minor === null || minor === undefined) return '—';
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'CNY' }).format(Number(minor) / 100);
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(Number(minor) / 100);
 }

@@ -61,7 +61,7 @@ function currentStage(pkg: AdminPackage): Stage | null {
     if (TRANSIT_STATUSES.includes(pkg.status)) return 'transit';
     if (pkg.status === 'SHIPPED') return 'transit';
     if (pkg.status === 'READY_FOR_DISPATCH') return 'shipped';
-    if (pkg.status === 'AWAITING_FREIGHT_PAYMENT') return 'paid';
+    if (pkg.status === 'AWAITING_FREIGHT_PAYMENT' || pkg.status === 'AWAITING_FREIGHT_DIFFERENCE') return 'paid';
     if (pkg.status === 'AWAITING_FREIGHT_QUOTE' || pkg.status === 'AWAITING_APPROVAL' || pkg.status === 'DRAFT')
         return 'quoted';
     return null;
@@ -113,6 +113,8 @@ export function CarrierShipmentSection({
     const hasActive = Boolean(active);
     const carrier = active ? carrierName(active.provider) : '';
     const isWestlink = active?.provider === 'WESTLINK';
+    // A LTSD não tem etiqueta em PDF: a caixa leva o número de rastreio dela.
+    const isLtsd = active?.provider === 'LTSD';
     const threeCq = active?.threeCq ?? null;
 
     useEffect(() => {
@@ -214,7 +216,9 @@ export function CarrierShipmentSection({
             : null;
     // Custo real: o faturado em yuan, quando chegou; senão o cotado.
     const cost = billed && billed.currency === 'CNY' ? billed.amountMinor : quotedCost;
-    const received = pkg.paidAt && pkg.totalDueAmountMinor ? pkg.totalDueAmountMinor : null;
+    // O que o cliente pagou de fato: depois de uma troca de linha, o total
+    // novo pode ser maior (diferença em aberto) ou o excesso já voltou ao saldo.
+    const received = pkg.paidAt ? (pkg.freightPaidAmountMinor ?? pkg.totalDueAmountMinor) : null;
     // 3CQ: o II + ICMS sai do nosso saldo lá e também é custo do frete.
     const taxCost = threeCq?.taxCnyMinor && BigInt(threeCq.taxCnyMinor) > BigInt(0) ? threeCq.taxCnyMinor : null;
     const result =
@@ -268,14 +272,25 @@ export function CarrierShipmentSection({
             loading: busy === 'refresh',
             onClick: () => void refresh(active),
         },
-        active && {
-            key: 'label',
-            label: t('carrier.section.label'),
-            icon: FileText,
-            inline: true,
-            loading: busy === 'label',
-            onClick: () => void openLabel(active),
-        },
+        active &&
+            !isLtsd && {
+                key: 'label',
+                label: t('carrier.section.label'),
+                icon: FileText,
+                inline: true,
+                loading: busy === 'label',
+                onClick: () => void openLabel(active),
+            },
+        active &&
+            isLtsd &&
+            Boolean(active.trackingNumber) && {
+                key: 'label',
+                label: t('carrier.section.printLabel'),
+                icon: FileText,
+                inline: true,
+                href: `/impressao/etiqueta?pacote=${pkg.id}`,
+                newTab: true,
+            },
         isWestlink &&
             active &&
             pkg.shippedAt !== null && {
@@ -542,8 +557,19 @@ export function CarrierShipmentSection({
                                     : t('packages.detail.fields.totalDue')
                             }
                         >
-                            {pkg.totalDueAmountMinor ? money(pkg.totalDueAmountMinor, currency) : dash}
+                            {pkg.paidAt && received
+                                ? money(received, currency)
+                                : pkg.totalDueAmountMinor
+                                  ? money(pkg.totalDueAmountMinor, currency)
+                                  : dash}
                         </Pair>
+                        {pkg.freightDifferenceDueMinor && (
+                            <Pair label={t('packages.detail.fields.freightDifferenceDue')}>
+                                <span className="text-amber-800 dark:text-night-warning">
+                                    {money(pkg.freightDifferenceDueMinor, currency)}
+                                </span>
+                            </Pair>
+                        )}
                         {cost && (
                             <Pair
                                 label={
@@ -555,6 +581,18 @@ export function CarrierShipmentSection({
                                 }
                             >
                                 −{cny(cost)}
+                            </Pair>
+                        )}
+                        {active?.quoted?.originalAmount && (
+                            <Pair label={t('carrier.section.quotedBy', { carrier })}>
+                                {t('carrier.section.quotedValue', {
+                                    original: carrierMoney(
+                                        Math.round(Number(active.quoted.originalAmount) * 100),
+                                        active.quoted.originalCurrency ?? 'USD',
+                                    ),
+                                    converted: cny(active.quoted.amountMinor),
+                                    rate: Number(active.quoted.exchangeRate ?? 0).toFixed(4),
+                                })}
                             </Pair>
                         )}
                         {taxCost && <Pair label={t('carrier.section.threeCqTaxCost')}>−{cny(taxCost)}</Pair>}
@@ -579,7 +617,14 @@ export function CarrierShipmentSection({
                     </Column>
                 </div>
 
-                {pkg.shippedAt && pkg.destination.countryCode === 'BR' && (
+                {pkg.shippedAt && pkg.destination.countryCode === 'BR' && line?.taxMode === 'INCLUDED' && (
+                    <p className="m-0 rounded-lg bg-background px-3 py-2 text-sm text-ink dark:bg-night-soft dark:text-night-text">
+                        <span className="font-semibold">{t('packages.detail.fields.importTax')}</span>{' '}
+                        {t('carrier.section.importTaxIncluded')}
+                    </p>
+                )}
+
+                {pkg.shippedAt && pkg.destination.countryCode === 'BR' && line?.taxMode !== 'INCLUDED' && (
                     <div
                         className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm ${
                             pkg.importTaxAmountMinor === null

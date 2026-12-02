@@ -45,3 +45,9 @@
 - O cartão Envio desconta do resultado o imposto que a 3CQ debitou do saldo (`threeCq.taxCnyMinor`).
 - Link de venda (`saleUrl`): obrigatório no vínculo (vai em cada item do pedido da 3CQ); pode ser de outro site, como o AliExpress. Vínculo sem link aparece no diálogo de envio já com o formulário aberto e desliga o botão.
 - Imposto cobrado junto com o frete (02/12/2026): linha com modo "Cobrado com o frete (3CQ)" (`WITH_FREIGHT`) avisa na cotação (`FreightQuoteDialog`) que salvar cria o pedido na 3CQ para o imposto exato. O cartão Envio mostra "Impostos de importação" cobrados e o pedido reservado (esperando pagamento, usado ou cancelado); o diálogo de envio avisa que vai despachar a reserva (ou cancelá-la, se a linha for outra). O resultado do frete já fecha: o recebido inclui o imposto cobrado e o imposto debitado lá continua descontado.
+
+## Pacote pago sai pela linha paga (02/12/2026)
+
+- Com o frete pago, `DispatchDialog` trava a linha na paga e `CreateCarrierShipmentDialog` só mostra a linha paga (`lockedChannelCode` do rascunho). Outra linha é pela ação "Trocar linha" (`ChangePaidLineDialog`, TOTP e motivo): custo pela tabela, prévia da diferença (volta ao saldo ou o cliente paga) e o imposto da 3CQ calculado ao salvar.
+- Status `AWAITING_FREIGHT_DIFFERENCE` (aguardando a diferença) entra na aba de frete a pagar. O cartão Envio mostra o recebido de fato (`freightPaidAmountMinor`) e a diferença em aberto.
+

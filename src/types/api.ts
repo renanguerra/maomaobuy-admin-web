@@ -738,6 +738,7 @@ export const PACKAGE_STATUSES = [
     'AWAITING_APPROVAL',
     'AWAITING_FREIGHT_QUOTE',
     'AWAITING_FREIGHT_PAYMENT',
+    'AWAITING_FREIGHT_DIFFERENCE',
     'READY_FOR_DISPATCH',
     'SHIPPED',
     'IN_TRANSIT',
@@ -757,6 +758,7 @@ const PACKAGE_STATUS_LABELS: Record<Locale, Record<PackageStatus, string>> = {
         AWAITING_APPROVAL: 'Aguardando conferência',
         AWAITING_FREIGHT_QUOTE: 'Aguardando cotação do frete',
         AWAITING_FREIGHT_PAYMENT: 'Aguardando pagamento do frete',
+        AWAITING_FREIGHT_DIFFERENCE: 'Aguardando a diferença do frete',
         READY_FOR_DISPATCH: 'Pronto para despacho',
         SHIPPED: 'Enviado',
         IN_TRANSIT: 'Em trânsito',
@@ -773,6 +775,7 @@ const PACKAGE_STATUS_LABELS: Record<Locale, Record<PackageStatus, string>> = {
         AWAITING_APPROVAL: '待审核',
         AWAITING_FREIGHT_QUOTE: '待报价运费',
         AWAITING_FREIGHT_PAYMENT: '待支付运费',
+        AWAITING_FREIGHT_DIFFERENCE: '待补运费差价',
         READY_FOR_DISPATCH: '待发货',
         SHIPPED: '已发货',
         IN_TRANSIT: '运输中',
@@ -883,6 +886,10 @@ export interface AdminPackage {
     } | null;
     /** Frete mais armazenagem, menos o cupom, mais o imposto: o que sai da carteira do cliente. */
     totalDueAmountMinor: string | null;
+    /** Linha trocada por uma mais cara depois do pagamento: o que o cliente ainda paga. */
+    freightDifferenceDueMinor: string | null;
+    /** Quanto o cliente já pagou de frete (nulo antes do pagamento). */
+    freightPaidAmountMinor: string | null;
     destination: AddressSnapshot;
     shippedAt: string | null;
     estimatedDeliveryAt: string | null;
@@ -1812,7 +1819,7 @@ export interface Supplier {
     currency: string | null;
     priceReference: string | null;
     /** Transportadora: API e armazém onde recebe (30/11/2026). */
-    integration: 'WESTLINK' | '3CQ' | null;
+    integration: 'WESTLINK' | 'LTSD' | '3CQ' | null;
     receivingAddress: ReceivingAddress | null;
     rateLineCount: number;
     attachments: SupplierAttachment[];

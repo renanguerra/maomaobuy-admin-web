@@ -59,6 +59,9 @@ interface FormState {
     daysMax: string;
     daysNote: string;
     pricing: RatePricing;
+    currency: 'CNY' | 'USD';
+    /** Margem cambial em %, como texto ("2" = 2%). */
+    fxMarginPercent: string;
     summary: string;
     acceptedGoods: string;
     advantages: string;
@@ -108,6 +111,8 @@ function initialState(
         daysMax: text(line?.daysMax ?? 30),
         daysNote: line?.daysNote ?? '',
         pricing: line?.pricing ?? emptyPricing('PER_KG'),
+        currency: line?.currency ?? 'CNY',
+        fxMarginPercent: line ? String((line.fxMarginBasisPoints ?? 0) / 100) : '2',
         summary: line?.summary ?? '',
         acceptedGoods: line?.acceptedGoods ?? '',
         advantages: (line?.advantages ?? []).join('\n'),
@@ -195,6 +200,34 @@ export function RateLineDialog({
         setForm((current) => ({ ...current, [key]: value }));
     const optional = (label: string) => `${label} (${t('shippingTable.lineForm.optional')})`;
 
+    /**
+     * Linha nova da LTSD já vem com o que a cotação dela define: dólar com 2%
+     * de margem cambial, impostos inclusos, Anjun na entrega, volumétrico
+     * ÷5000 (o que a LTSD mandou em 01/12), 30 kg e caixa de até 100 cm (soma 240).
+     */
+    function chooseCarrier(supplierId: string) {
+        const chosen = table.carriers.find((option) => option.id === supplierId);
+        setForm((current) =>
+            !line && chosen?.integration === 'LTSD'
+                ? {
+                      ...current,
+                      supplierId,
+                      currency: 'USD',
+                      fxMarginPercent: '2',
+                      taxMode: 'INCLUDED',
+                      deliveryCarrier: current.deliveryCarrier || 'Anjun',
+                      code: current.code || 'BR_DDP_GENERAL',
+                      volumetricDivisor: current.volumetricDivisor || '5000',
+                      maxWeightGrams: '30000',
+                      maxSumCm: current.maxSumCm || '240',
+                      maxSideCm: current.maxSideCm || '100',
+                      minLengthCm: current.minLengthCm || '10',
+                      minWidthCm: current.minWidthCm || '10',
+                  }
+                : { ...current, supplierId },
+        );
+    }
+
     async function submit(event: FormEvent) {
         event.preventDefault();
         setSaving(true);
@@ -226,6 +259,11 @@ export function RateLineDialog({
                     daysMax: intOrNull(form.daysMax) ?? 0,
                     daysNote: form.daysNote,
                     pricing: form.pricing,
+                    currency: form.currency,
+                    fxMarginBasisPoints:
+                        form.currency === 'USD'
+                            ? Math.round((Number.parseFloat(form.fxMarginPercent.replace(',', '.')) || 0) * 100)
+                            : 0,
                     summary: form.summary,
                     acceptedGoods: form.acceptedGoods,
                     advantages: lines(form.advantages),
@@ -324,7 +362,7 @@ export function RateLineDialog({
                                     : undefined
                             }
                             label={t('shippingTable.lineForm.carrier')}
-                            onChange={(event) => set('supplierId', event.target.value)}
+                            onChange={(event) => chooseCarrier(event.target.value)}
                             options={[
                                 { value: '', label: t('shippingTable.lineForm.choose') },
                                 ...table.carriers.map((option) => ({ value: option.id, label: option.name })),
@@ -426,7 +464,36 @@ export function RateLineDialog({
                 </Section>
 
                 <Section title={t('shippingTable.lineForm.sectionPrice')}>
-                    <PricingEditor onChange={(pricing) => set('pricing', pricing)} value={form.pricing} />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <Select
+                            hint={t('shippingTable.lineForm.currencyHint')}
+                            label={t('shippingTable.lineForm.currency')}
+                            onChange={(event) => set('currency', event.target.value as 'CNY' | 'USD')}
+                            options={[
+                                { value: 'CNY', label: t('shippingTable.lineForm.currencyCNY') },
+                                { value: 'USD', label: t('shippingTable.lineForm.currencyUSD') },
+                            ]}
+                            value={form.currency}
+                        />
+                        {form.currency === 'USD' && (
+                            <Input
+                                hint={t('shippingTable.lineForm.fxMarginHint')}
+                                inputMode="decimal"
+                                label={t('shippingTable.lineForm.fxMargin')}
+                                max={50}
+                                min={0}
+                                onChange={(event) => set('fxMarginPercent', event.target.value)}
+                                step="0.1"
+                                type="number"
+                                value={form.fxMarginPercent}
+                            />
+                        )}
+                    </div>
+                    <PricingEditor
+                        currency={form.currency}
+                        onChange={(pricing) => set('pricing', pricing)}
+                        value={form.pricing}
+                    />
                 </Section>
 
                 <Section title={t('shippingTable.lineForm.sectionLimits')}>
