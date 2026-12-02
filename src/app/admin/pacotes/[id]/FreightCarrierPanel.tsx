@@ -38,6 +38,8 @@ interface FreightCarrierPanelProps {
     onUseCost: (amountMinor: string) => void;
     /** Motivo que impede salvar (linha recusa, produto sem vínculo), ou `null`. */
     onBlockingChange: (reason: string | null) => void;
+    /** Imposto estimado (fen) da linha que cobra junto, para a prévia de quem chama. */
+    onTaxEstimate?: (amountMinor: string | null) => void;
 }
 
 /**
@@ -54,6 +56,7 @@ export function FreightCarrierPanel({
     onApiCost,
     onUseCost,
     onBlockingChange,
+    onTaxEstimate,
 }: FreightCarrierPanelProps) {
     const { t } = useTranslation();
     const withTax = line.taxMode === 'WITH_FREIGHT';
@@ -66,7 +69,9 @@ export function FreightCarrierPanel({
         ? [parcel.weightGrams, parcel.lengthMillimeters, parcel.widthMillimeters, parcel.heightMillimeters].join('|')
         : '';
     const requestKey = `${line.id}|${parcelKey}|${reload}`;
-    const quoteState: QuoteState = !parcel
+    // Só linha com API tem o que cotar aqui (as outras ficam com a tabela).
+    const quotable = Boolean(line.integration) && parcel !== null;
+    const quoteState: QuoteState = !quotable
         ? { state: 'idle' }
         : quote?.key === requestKey
           ? quote.value
@@ -75,19 +80,20 @@ export function FreightCarrierPanel({
     // Cotação do pacote nesta linha: tabela + API (com o CEP do cliente),
     // recusa pelo documento e, na 3CQ, o imposto pela fórmula.
     useEffect(() => {
-        if (!parcel) return;
+        if (!quotable) return;
         let current = true;
         const timer = setTimeout(() => {
             api<CarrierQuote>(`/packages/${packageId}/carrier-quotes`, {
                 method: 'POST',
-                body: JSON.stringify({ parcel, cargoType: 'GENERAL', withApi: true }),
+                // Só a linha escolhida: uma chamada à API, não uma por linha.
+                body: JSON.stringify({ parcel, cargoType: 'GENERAL', withApi: true, lineId: line.id }),
             })
                 .then((result) => {
                     if (!current) return;
                     const found = result.lines.find((candidate) => candidate.lineId === line.id) ?? null;
                     setQuote({ key: requestKey, value: { state: 'done', line: found } });
-                    if (found?.api && found.suggestedCostAmountMinor && found.api.currency === 'CNY')
-                        onApiCost(found.suggestedCostAmountMinor);
+                    // Já em yuan, mesmo quando a API cota em reais (3CQ).
+                    if (found?.apiCostAmountMinor) onApiCost(found.apiCostAmountMinor);
                 })
                 .catch((error: unknown) => {
                     if (!current) return;
@@ -106,7 +112,7 @@ export function FreightCarrierPanel({
         };
         // A chave resume linha, peso, medidas e recargas.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [requestKey]);
+    }, [requestKey, quotable]);
 
     const loadDraft = useCallback(() => {
         api<CarrierDraft>(`/packages/${packageId}/carrier-shipments/draft`)
@@ -138,6 +144,8 @@ export function FreightCarrierPanel({
     useEffect(() => {
         onBlockingChange(blocking);
     }, [blocking, onBlockingChange]);
+    // Trocar para uma linha sem painel não pode deixar o Salvar preso.
+    useEffect(() => () => onBlockingChange(null), [onBlockingChange]);
 
     // Margem de hoje, lida da própria cotação (cliente ÷ custo sugerido).
     const markup =
@@ -146,6 +154,11 @@ export function FreightCarrierPanel({
             : null;
     const customerFreight = markup !== null && Number(cost) > 0 ? Math.ceil(Number(cost) * markup) : null;
     const tax = quoted?.taxEstimate ?? null;
+    const taxAmount = tax?.amountMinor ?? null;
+    useEffect(() => {
+        onTaxEstimate?.(taxAmount);
+    }, [taxAmount, onTaxEstimate]);
+    useEffect(() => () => onTaxEstimate?.(null), [onTaxEstimate]);
 
     return (
         <div className="grid gap-3 sm:col-span-2">
@@ -221,8 +234,8 @@ function CostComparison({
 }) {
     const { t } = useTranslation();
     const quoted = quoteState.state === 'done' ? quoteState.line : null;
-    const apiCny = quoted?.api && quoted.api.currency === 'CNY' ? quoted.api.amountMinor : null;
-    const apiAny = quoted?.suggestedCostAmountMinor && quoted.api ? quoted.suggestedCostAmountMinor : apiCny;
+    // Custo pela API em yuan (a 3CQ pode cotar em reais: o backend converte).
+    const apiAny = quoted?.apiCostAmountMinor ?? null;
     const diff =
         apiAny && tableAmountMinor && Number(tableAmountMinor) > 0
             ? Math.round(((Number(apiAny) - Number(tableAmountMinor)) / Number(tableAmountMinor)) * 100)
@@ -234,7 +247,9 @@ function CostComparison({
             : quoteState.state === 'failed'
               ? quoteState.message
               : quoted?.api
-                ? carrierMoney(quoted.api.amountMinor, quoted.api.currency)
+                ? quoted.api.currency !== 'CNY' && apiAny
+                    ? `${cny(apiAny)} (${carrierMoney(quoted.api.amountMinor, quoted.api.currency)})`
+                    : carrierMoney(quoted.api.amountMinor, quoted.api.currency)
                 : quoted?.apiError
                   ? quoted.apiError
                   : t('packages.detail.dialogs.shipment.carrier.apiNone');

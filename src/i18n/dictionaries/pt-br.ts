@@ -1894,7 +1894,7 @@ export const ptBR = {
                     differenceCredit: 'Volta ao saldo do cliente',
                     differenceNone: 'Sem diferença',
                     withFreightTax:
-                        'Esta linha cobra o imposto junto com o frete (3CQ): salvar cria o pedido na 3CQ, e o imposto exato entra na diferença.',
+                        'Esta linha cobra o imposto junto com o frete (3CQ): o total acima já soma o imposto estimado; salvar cria o pedido na 3CQ e o imposto exato substitui a estimativa na diferença.',
                     reason: 'Motivo',
                     reasonPlaceholder: 'Ex.: a transportadora recusou a caixa na linha cotada.',
                     confirmLabel: 'Trocar linha',

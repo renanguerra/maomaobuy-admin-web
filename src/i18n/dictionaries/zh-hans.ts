@@ -1833,7 +1833,7 @@ export const zhHans: Messages = {
                     differenceDue: '客户需补付',
                     differenceCredit: '退回客户余额',
                     differenceNone: '无差价',
-                    withFreightTax: '该线路随运费收取税费（3CQ）：保存时会在 3CQ 创建订单，确切税费计入差价。',
+                    withFreightTax: '该线路随运费收取税费（3CQ）：上方合计已含估算税费；保存时会在 3CQ 创建订单，以确切税费计入差价。',
                     reason: '原因',
                     reasonPlaceholder: '例如：物流商拒收原报价线路。',
                     confirmLabel: '更换线路',

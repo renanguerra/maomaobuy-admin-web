@@ -69,6 +69,8 @@ function ChangePaidLineForm({
     const apiCost = useRef(false);
     const [tableAmount, setTableAmount] = useState<string | null>(null);
     const [blocking, setBlocking] = useState<string | null>(null);
+    // Imposto estimado da linha nova (3CQ): entra no total, como no backend.
+    const [taxEstimate, setTaxEstimate] = useState<string | null>(null);
     const handleApiCost = useCallback((amountMinor: string) => {
         if (manualCost.current) return;
         apiCost.current = true;
@@ -137,9 +139,11 @@ function ChangePaidLineForm({
     const shipping = withMarkup(BigInt(cost || '0'), pkg.freightMarkupBasisPoints ?? 0);
     const gross = shipping + BigInt(pkg.storageFeeAmountMinor);
     const discount = BigInt(pkg.discountAmountMinor);
-    const total = discount >= gross ? BigInt(0) : gross - discount;
-    const difference = total - paid;
     const withFreightTax = line?.taxMode === 'WITH_FREIGHT';
+    const total =
+        (discount >= gross ? BigInt(0) : gross - discount) +
+        (withFreightTax && taxEstimate ? BigInt(taxEstimate) : BigInt(0));
+    const difference = total - paid;
 
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -211,6 +215,7 @@ function ChangePaidLineForm({
                         line={line}
                         onApiCost={handleApiCost}
                         onBlockingChange={setBlocking}
+                        onTaxEstimate={setTaxEstimate}
                         onUseCost={handleUseCost}
                         packageId={pkg.id}
                         parcel={

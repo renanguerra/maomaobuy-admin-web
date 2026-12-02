@@ -106,6 +106,8 @@ export interface CarrierQuoteLine {
     suggestedCostAmountMinor: string | null;
     /** Frete que o cliente pagaria: custo sugerido mais a margem atual, em fen. */
     customerAmountMinor: string | null;
+    /** Custo pela API já em fen (convertido quando ela cota em reais); nulo sem API. */
+    apiCostAmountMinor?: string | null;
     /** Linha que cobra o imposto junto com o frete (3CQ), na cotação de um pacote. */
     taxEstimate?: CarrierTaxEstimate | null;
 }
