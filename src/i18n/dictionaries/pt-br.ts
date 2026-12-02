@@ -1561,6 +1561,7 @@ export const ptBR = {
                 editMeasurements: 'Corrigir peso e medidas',
                 dispatch: 'Despachar',
                 correctDispatch: 'Corrigir rastreio',
+                changeLine: 'Trocar linha',
                 importTax: 'Informar imposto pago',
                 overrideStatus: 'Alterar status',
                 cancel: 'Cancelar pacote',
@@ -1573,6 +1574,7 @@ export const ptBR = {
                 storageFee: 'Armazenagem',
                 coupon: 'Cupom {{code}}',
                 totalDue: 'Total a cobrar',
+                freightDifferenceDue: 'Diferença a pagar',
                 carrier: 'Transportadora',
                 carrierService: 'Modalidade',
                 shippedAt: 'Enviado em',
@@ -1749,6 +1751,9 @@ export const ptBR = {
                 recipientDocument: 'Documento do envio trocado.',
                 dispatch: 'Pacote despachado.',
                 correctDispatch: 'Dados de rastreio corrigidos.',
+                changeLine: 'Linha trocada, sem diferença para o cliente.',
+                changeLineCredited: 'Linha trocada. {{amount}} voltaram ao saldo do cliente, que foi avisado por e-mail.',
+                changeLineDue: 'Linha trocada. O cliente foi avisado para pagar a diferença de {{amount}}; o despacho espera o pagamento.',
                 importTax: 'Imposto do envio atualizado.',
                 statusOverridden: 'Status do pacote alterado.',
                 trackingAdvanced: 'Rastreio atualizado.',
@@ -1852,6 +1857,24 @@ export const ptBR = {
                     amountHint: 'Usado só quando foi taxado.',
                     amountRequired: 'Informe o valor do imposto.',
                 },
+                changeLine: {
+                    title: 'Trocar a linha do pacote pago',
+                    description:
+                        'O frete já foi pago. Na linha nova o cliente paga o custo com a mesma margem; o cupom continua com o desconto que deu. Se ficar mais barato, a diferença volta ao saldo dele; se ficar mais caro, o pacote só é despachado depois que ele pagar a diferença. Ele é avisado por e-mail.',
+                    line: 'Linha nova',
+                    cost: 'Custo da linha nova',
+                    costHint: 'Pela tabela da linha, com o peso e as medidas do pacote.',
+                    paid: 'Já pago pelo cliente',
+                    newTotal: 'Total na linha nova',
+                    differenceDue: 'Cliente paga a diferença',
+                    differenceCredit: 'Volta ao saldo do cliente',
+                    differenceNone: 'Sem diferença',
+                    withFreightTax:
+                        'Esta linha cobra o imposto junto com o frete (3CQ): salvar cria o pedido na 3CQ, e o imposto exato entra na diferença.',
+                    reason: 'Motivo',
+                    reasonPlaceholder: 'Ex.: a transportadora recusou a caixa na linha cotada.',
+                    confirmLabel: 'Trocar linha',
+                },
                 correctDispatch: {
                     title: 'Corrigir rastreio',
                     description:
@@ -1863,7 +1886,9 @@ export const ptBR = {
                     lineHint: 'A linha define modalidade, transportadora e quem entrega.',
                     realCost: 'Custo real nesta linha',
                     realCostHint:
-                        'A linha mudou. Cotado: {{quoted}}. O cliente não paga diferença; o custo entra no lucro e no preço aprendido.',
+                        'A linha mudou. Cotado: {{quoted}}. O custo entra no lucro e no preço aprendido.',
+                    lineLockedHint:
+                        'O frete foi pago nesta linha, e o pacote só sai por ela. Para outra, use "Trocar linha": o cliente recebe ou paga a diferença.',
                     sendTo: 'Enviar do armazém para {{carrier}}',
                     noAddress:
                         'Esta transportadora não tem endereço de recebimento. Cadastre em Frete › Transportadoras.',

@@ -100,8 +100,17 @@ export function CreateCarrierShipmentDialog({
             .then(([loadedDraft, loadedChannels]) => {
                 setDraft(loadedDraft);
                 // Linha desligada na tabela de frete não cria envio (o backend recusa).
-                setChannels(loadedChannels.channels.filter((channel) => channel.isActive));
-                setChannelCode(initialChannelCode ?? loadedDraft.defaultChannelCode ?? '');
+                // Pacote pago sai pela linha paga: só ela aparece (02/12/2026).
+                setChannels(
+                    loadedChannels.channels.filter(
+                        (channel) =>
+                            channel.isActive &&
+                            (!loadedDraft.lockedChannelCode || channel.code === loadedDraft.lockedChannelCode),
+                    ),
+                );
+                setChannelCode(
+                    loadedDraft.lockedChannelCode ?? initialChannelCode ?? loadedDraft.defaultChannelCode ?? '',
+                );
                 setParcel({
                     weightGrams: String(loadedDraft.parcel.weightGrams ?? ''),
                     lengthMillimeters: String(loadedDraft.parcel.lengthMillimeters ?? ''),

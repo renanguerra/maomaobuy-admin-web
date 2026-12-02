@@ -27,6 +27,7 @@ const PACKAGE_STATUS_TONES: Record<string, StatusTone> = {
     AWAITING_APPROVAL: 'warning',
     AWAITING_FREIGHT_QUOTE: 'info',
     AWAITING_FREIGHT_PAYMENT: 'warning',
+    AWAITING_FREIGHT_DIFFERENCE: 'warning',
     READY_FOR_DISPATCH: 'warning',
     SHIPPED: 'info',
     IN_TRANSIT: 'info',

@@ -61,7 +61,7 @@ function currentStage(pkg: AdminPackage): Stage | null {
     if (TRANSIT_STATUSES.includes(pkg.status)) return 'transit';
     if (pkg.status === 'SHIPPED') return 'transit';
     if (pkg.status === 'READY_FOR_DISPATCH') return 'shipped';
-    if (pkg.status === 'AWAITING_FREIGHT_PAYMENT') return 'paid';
+    if (pkg.status === 'AWAITING_FREIGHT_PAYMENT' || pkg.status === 'AWAITING_FREIGHT_DIFFERENCE') return 'paid';
     if (pkg.status === 'AWAITING_FREIGHT_QUOTE' || pkg.status === 'AWAITING_APPROVAL' || pkg.status === 'DRAFT')
         return 'quoted';
     return null;
@@ -214,7 +214,9 @@ export function CarrierShipmentSection({
             : null;
     // Custo real: o faturado em yuan, quando chegou; senão o cotado.
     const cost = billed && billed.currency === 'CNY' ? billed.amountMinor : quotedCost;
-    const received = pkg.paidAt && pkg.totalDueAmountMinor ? pkg.totalDueAmountMinor : null;
+    // O que o cliente pagou de fato: depois de uma troca de linha, o total
+    // novo pode ser maior (diferença em aberto) ou o excesso já voltou ao saldo.
+    const received = pkg.paidAt ? (pkg.freightPaidAmountMinor ?? pkg.totalDueAmountMinor) : null;
     // 3CQ: o II + ICMS sai do nosso saldo lá e também é custo do frete.
     const taxCost = threeCq?.taxCnyMinor && BigInt(threeCq.taxCnyMinor) > BigInt(0) ? threeCq.taxCnyMinor : null;
     const result =
@@ -542,8 +544,19 @@ export function CarrierShipmentSection({
                                     : t('packages.detail.fields.totalDue')
                             }
                         >
-                            {pkg.totalDueAmountMinor ? money(pkg.totalDueAmountMinor, currency) : dash}
+                            {pkg.paidAt && received
+                                ? money(received, currency)
+                                : pkg.totalDueAmountMinor
+                                  ? money(pkg.totalDueAmountMinor, currency)
+                                  : dash}
                         </Pair>
+                        {pkg.freightDifferenceDueMinor && (
+                            <Pair label={t('packages.detail.fields.freightDifferenceDue')}>
+                                <span className="text-amber-800 dark:text-night-warning">
+                                    {money(pkg.freightDifferenceDueMinor, currency)}
+                                </span>
+                            </Pair>
+                        )}
                         {cost && (
                             <Pair
                                 label={

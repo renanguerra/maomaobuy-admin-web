@@ -156,6 +156,8 @@ export interface CarrierDraft {
     readyToCreate: boolean;
     blockingReason: string | null;
     defaultChannelCode: string | null;
+    /** Linha em que o frete foi pago: o envio só sai por ela (02/12/2026). */
+    lockedChannelCode: string | null;
     parcel: {
         weightGrams: number | null;
         lengthMillimeters: number | null;

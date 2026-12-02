@@ -20,8 +20,9 @@ const FORM_ID = 'dispatch-form';
 /**
  * Despachar e corrigir o despacho (30/11/2026): a linha vem da cotação e
  * diz modalidade, transportadora, quem entrega e para onde o armazém manda
- * o pacote. Trocar de linha (a transportadora recusou a cotada) pede o custo
- * real; o cliente não paga diferença.
+ * o pacote. Pacote pago sai pela linha paga (02/12/2026): a escolha fica
+ * presa nela, e outra linha passa antes por "Trocar linha", que acerta a
+ * diferença com o cliente. Sem pagamento, outra linha pede o custo real.
  */
 export function DispatchDialog({
     mode,
@@ -48,9 +49,23 @@ export function DispatchDialog({
     const line = lines?.find((candidate) => candidate.id === lineId);
     // Pacote cotado sem linha (antes de 30/11/2026): escolher a primeira não é trocar.
     const changed = pkg.freightRateLineId !== null && lineId !== '' && lineId !== pkg.freightRateLineId;
-    const options = lineOptions(lines ?? [], pkg, (label) =>
+    const locked = pkg.paidAt !== null && pkg.freightRateLineId !== null;
+    const listed = lineOptions(lines ?? [], pkg, (label) =>
         t('packages.detail.dialogs.shipment.rateLineInactive', { label }),
-    );
+    ).filter((option) => !locked || option.value === pkg.freightRateLineId);
+    // Linha paga excluída da tabela não vem na lista, mas o pacote ainda sai
+    // por ela (o backend aceita a linha do próprio pacote).
+    const options =
+        locked && lines && listed.length === 0 && pkg.freightRateLineId
+            ? [
+                  {
+                      value: pkg.freightRateLineId,
+                      label: t('packages.detail.dialogs.shipment.rateLineInactive', {
+                          label: [pkg.carrierService, pkg.carrier].filter(Boolean).join(' · ') || '—',
+                      }),
+                  },
+              ]
+            : listed;
     // Na correção, o endereço do despacho é o copiado; só uma linha nova mostra o atual.
     const address =
         mode === 'correct' && !changed
@@ -108,10 +123,13 @@ export function DispatchDialog({
         >
             <form className="grid gap-4" id={FORM_ID} onSubmit={submit}>
                 <Select
+                    disabled={locked}
                     hint={
                         linesFailed
                             ? t('packages.detail.dialogs.shipment.rateLineError')
-                            : line
+                            : locked
+                              ? t('packages.detail.dialogs.dispatch.lineLockedHint')
+                              : line
                               ? lineSummary(line, (carrier) => t('shippingTable.lines.deliveredBy', { carrier }))
                               : t('packages.detail.dialogs.dispatch.lineHint')
                     }
