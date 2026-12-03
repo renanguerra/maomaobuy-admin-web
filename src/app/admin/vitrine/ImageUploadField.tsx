@@ -12,7 +12,10 @@ const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif']
 const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 
 interface ImageUploadFieldProps {
-    target: StorefrontImageTarget;
+    /** Alvo do `/home/images/upload-url`; ignorado quando `uploadPath` é outro. */
+    target?: StorefrontImageTarget;
+    /** Rota que emite a URL de envio. Padrão: a da vitrine da home. */
+    uploadPath?: string;
     label: string;
     hint: string;
     /** URL da imagem já salva, para a prévia. */
@@ -29,6 +32,7 @@ interface ImageUploadFieldProps {
  */
 export function ImageUploadField({
     target,
+    uploadPath = '/home/images/upload-url',
     label,
     hint,
     currentUrl,
@@ -55,9 +59,13 @@ export function ImageUploadField({
         setUploading(true);
         onBusyChange?.(true);
         try {
-            const presigned = await api<PresignedUpload>('/home/images/upload-url', {
+            const presigned = await api<PresignedUpload>(uploadPath, {
                 method: 'POST',
-                body: JSON.stringify({ target, mimeType: file.type, sizeBytes: file.size }),
+                body: JSON.stringify({
+                    ...(target ? { target } : {}),
+                    mimeType: file.type,
+                    sizeBytes: file.size,
+                }),
             });
             const response = await uploadToPresignedUrl(presigned, file);
             if (!response.ok) throw new Error(t('storefront.image.uploadFailed'));

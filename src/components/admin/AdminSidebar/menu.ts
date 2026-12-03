@@ -4,6 +4,7 @@ import {
     ClipboardList,
     Coins,
     Gift,
+    EyeOff,
     Contact,
     CreditCard,
     LayoutDashboard,
@@ -72,6 +73,7 @@ export const MENU_AREAS: readonly MenuArea[] = [
             { key: 'categories', href: '/admin/categorias', icon: Tags },
             { key: 'storefrontFeedbacks', href: '/admin/vitrine/feedbacks', icon: MessageSquareQuote },
             { key: 'siteNotices', href: '/admin/avisos', icon: Megaphone },
+            { key: 'maoVitrine', href: '/admin/maovitrine', icon: EyeOff },
         ],
     },
     {
