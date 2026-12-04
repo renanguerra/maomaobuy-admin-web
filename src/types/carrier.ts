@@ -233,6 +233,23 @@ export interface ThreeCqProductLookup {
     brand: { brand: string; listed: boolean } | null;
 }
 
+/** Produto da maoVitrine que declara um produto nosso na 3CQ (`products/:id/vitrine`). */
+export interface VitrineDeclarationSummary {
+    id: string;
+    title: string;
+    url: string | null;
+    priceBrlCents: number;
+    namePt: string | null;
+    nameZh: string | null;
+    hsCode: string | null;
+    weightGrams: number | null;
+    /** Produto e SKU já criados na 3CQ. */
+    synced: boolean;
+    syncError: string | null;
+    missing: string[];
+    isActive: boolean;
+}
+
 export interface ThreeCqDraft {
     items: {
         lineKey: string;
@@ -240,6 +257,7 @@ export interface ThreeCqDraft {
         variantExternalId: string | null;
         paidBrlCents: number | null;
         link: ThreeCqProductLink | null;
+        vitrine: VitrineDeclarationSummary | null;
     }[];
     warnings: string[];
     unlinkedCount: number;

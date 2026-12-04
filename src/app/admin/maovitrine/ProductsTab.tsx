@@ -20,7 +20,9 @@ import { ImageUploadField } from '../vitrine/ImageUploadField';
 import { GalleryField, type GalleryItem } from './GalleryField';
 import { ImageLinkInput } from './ImageLinkInput';
 import {
+    estimateCnyCents,
     estimateUsdCents,
+    formatBrlCents,
     formatSpecs,
     parseSpecs,
     VITRINE_CATEGORIES,
@@ -48,9 +50,7 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
         <SectionCard
             action={<Button onClick={() => setEditing({})}>{t('maoVitrine.products.new')}</Button>}
             description={
-                result?.usdToCnyRate
-                    ? t('maoVitrine.products.descriptionWithRate', { rate: result.usdToCnyRate })
-                    : t('maoVitrine.products.description')
+                t('maoVitrine.products.description')
             }
             title={t('maoVitrine.tabs.products')}
         >
@@ -83,12 +83,19 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
                                 {t('maoVitrine.products.photoCount', { count: 1 + product.gallery.length })}
                             </span>
                             <span className="tabular-nums">
-                                {product.priceUsdCents !== null && (
-                                    <span className="mr-2 font-semibold">{formatUsdCents(product.priceUsdCents)}</span>
-                                )}
+                                <span className="mr-2 font-semibold">{formatBrlCents(product.priceBrlCents)}</span>
                                 <span className="text-muted dark:text-night-muted">
+                                    {product.priceUsdCents !== null && `${formatUsdCents(product.priceUsdCents)} · `}
                                     {formatCnyCents(product.priceCnyCents)}
                                 </span>
+                            </span>
+                            <span className="flex flex-wrap items-center gap-1.5 text-xs">
+                                <ThreeCqStatus product={product} />
+                                {product.linkedProductCount > 0 && (
+                                    <span className="text-muted dark:text-night-muted">
+                                        {t('maoVitrine.products.linkedCount', { count: product.linkedProductCount })}
+                                    </span>
+                                )}
                             </span>
                             <span className="text-xs text-muted dark:text-night-muted">
                                 {t('maoVitrine.products.signupCount', { count: product.signupCount })}
@@ -126,10 +133,19 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
             {editing && (
                 <ProductDialog
                     onClose={() => setEditing(null)}
-                    onSaved={() => {
+                    cnyToBrlRate={result?.cnyToBrlRate ?? null}
+                    onSaved={(saved) => {
                         setEditing(null);
                         setVersion((value) => value + 1);
-                        notify({ tone: 'success', title: t('maoVitrine.products.saved') });
+                        notify(
+                            saved.threeCq.status === 'FAILED'
+                                ? {
+                                      tone: 'warning',
+                                      title: t('maoVitrine.products.savedSyncFailed'),
+                                      description: saved.threeCq.error ?? undefined,
+                                  }
+                                : { tone: 'success', title: t('maoVitrine.products.saved') },
+                        );
                     }}
                     product={editing.product}
                     usdToCnyRate={result?.usdToCnyRate ?? null}
@@ -139,41 +155,79 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
     );
 }
 
+/** Estado da declaração na 3CQ, em um selo. */
+function ThreeCqStatus({ product }: { product: VitrineProduct }) {
+    const { t } = useTranslation();
+    const { status, missing } = product.threeCq;
+    const tone =
+        status === 'SYNCED' ? 'success' : status === 'FAILED' ? 'danger' : status === 'PENDING' ? 'warning' : 'neutral';
+    return (
+        <span title={status === 'INCOMPLETE' ? t('maoVitrine.declaration.missing', { fields: missing.join(', ') }) : undefined}>
+            <StatusPill tone={tone}>{t(`maoVitrine.declaration.status.${status}`)}</StatusPill>
+        </span>
+    );
+}
+
 function ProductDialog({
     product,
     usdToCnyRate,
+    cnyToBrlRate,
     onClose,
     onSaved,
 }: {
     product?: VitrineProduct;
     usdToCnyRate: string | null;
+    cnyToBrlRate: string | null;
     onClose: () => void;
-    onSaved: () => void;
+    onSaved: (saved: VitrineProduct) => void;
 }) {
     const { t } = useTranslation();
     const [imageKey, setImageKey] = useState<string | null>(product?.imageKey ?? null);
     /** Prévia da foto principal; muda quando a foto vem por link (remonta o campo). */
     const [mainPreview, setMainPreview] = useState<string | null>(product?.imageUrl ?? null);
-    const [priceMinor, setPriceMinor] = useState(product ? String(product.priceCnyCents) : '');
+    const [priceMinor, setPriceMinor] = useState(product ? String(product.priceBrlCents) : '');
+    const [hasBattery, setHasBattery] = useState(product?.declaration.hasBattery ?? false);
+    const [current, setCurrent] = useState(product);
     const [gallery, setGallery] = useState<GalleryItem[]>(
         product?.gallery.map((item) => ({ key: item.key, preview: item.url })) ?? [],
     );
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
-    const usdPreview = estimateUsdCents(Number(priceMinor || 0), usdToCnyRate);
+    const cnyPreview = estimateCnyCents(Number(priceMinor || 0), cnyToBrlRate);
+    const usdPreview = cnyPreview === null ? null : estimateUsdCents(cnyPreview, usdToCnyRate);
+
+    async function syncNow() {
+        if (!current) return;
+        setBusy(true);
+        setError(undefined);
+        try {
+            setCurrent(await api<VitrineProduct>(`/vitrine/products/${current.id}/sync-3cq`, { method: 'POST' }));
+        } catch (err) {
+            setError(err instanceof Error ? err.message : t('maoVitrine.saveError'));
+        } finally {
+            setBusy(false);
+        }
+    }
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!imageKey) return setError(t('maoVitrine.products.photoRequired'));
-        const priceCnyCents = Number(priceMinor || 0);
-        if (priceCnyCents <= 0) return setError(t('maoVitrine.products.priceRequired'));
+        const priceBrlCents = Number(priceMinor || 0);
+        if (priceBrlCents <= 0) return setError(t('maoVitrine.products.priceRequired'));
         const data = new FormData(event.currentTarget);
+        const text = (name: string) => String(data.get(name) ?? '').trim() || null;
+        const weight = Number(String(data.get('weightGrams') ?? '').trim() || 0);
         setBusy(true);
         setError(undefined);
         try {
             const body = {
                 title: String(data.get('title') ?? '').trim(),
-                priceCnyCents,
+                priceBrlCents,
+                declaredNamePt: text('declaredNamePt'),
+                declaredNameZh: text('declaredNameZh'),
+                hsCode: text('hsCode')?.replace(/\D/g, '') || null,
+                weightGrams: weight > 0 ? Math.round(weight) : null,
+                hasBattery,
                 category: String(data.get('category') ?? '') || null,
                 description: String(data.get('description') ?? '').trim() || null,
                 specs: parseSpecs(String(data.get('specs') ?? '')),
@@ -181,11 +235,11 @@ function ProductDialog({
                 ...(imageKey !== product?.imageKey ? { imageKey } : {}),
                 ...(product ? { isActive: data.get('isActive') === 'on' } : {}),
             };
-            await api(product ? `/vitrine/products/${product.id}` : '/vitrine/products', {
+            const saved = await api<VitrineProduct>(product ? `/vitrine/products/${product.id}` : '/vitrine/products', {
                 method: product ? 'PATCH' : 'POST',
                 body: JSON.stringify(body),
             });
-            onSaved();
+            onSaved(saved);
         } catch (err) {
             setError(err instanceof Error ? err.message : t('maoVitrine.saveError'));
         } finally {
@@ -243,10 +297,14 @@ function ProductDialog({
                     required
                 />
                 <CurrencyInput
-                    currency="CNY"
+                    currency="BRL"
                     hint={
-                        usdPreview !== null
-                            ? t('maoVitrine.products.usdPreview', { amount: formatUsdCents(usdPreview) })
+                        cnyPreview !== null
+                            ? t('maoVitrine.products.sitePreview', {
+                                  amount: [usdPreview !== null ? formatUsdCents(usdPreview) : null, formatCnyCents(cnyPreview)]
+                                      .filter(Boolean)
+                                      .join(' · '),
+                              })
                             : t('maoVitrine.products.priceHint')
                     }
                     label={t('maoVitrine.products.price')}
@@ -287,6 +345,71 @@ function ProductDialog({
                     placeholder={'Material: ABS plastic\nRecommended age: 3 years+\nPackage: Color gift box'}
                     rows={5}
                 />
+                <fieldset className="grid gap-3 rounded-lg border border-line p-3 sm:col-span-2 sm:grid-cols-2 dark:border-night-line">
+                    <legend className="px-1 text-sm font-semibold">{t('maoVitrine.declaration.title')}</legend>
+                    <p className="m-0 text-xs text-muted sm:col-span-2 dark:text-night-muted">
+                        {t('maoVitrine.declaration.description')}
+                    </p>
+                    <Input
+                        defaultValue={product?.declaration.namePt ?? ''}
+                        fieldClassName="sm:col-span-2"
+                        hint={t('maoVitrine.declaration.namePtHint')}
+                        label={t('maoVitrine.declaration.namePt')}
+                        maxLength={200}
+                        name="declaredNamePt"
+                        placeholder="Miniaturas de animais em plástico e cartas de jogo de papel"
+                    />
+                    <Input
+                        defaultValue={product?.declaration.nameZh ?? ''}
+                        hint={t('maoVitrine.declaration.nameZhHint')}
+                        label={t('maoVitrine.declaration.nameZh')}
+                        maxLength={200}
+                        name="declaredNameZh"
+                        placeholder="塑料人物模型及纸质游戏卡"
+                    />
+                    <Input
+                        defaultValue={product?.declaration.hsCode ?? ''}
+                        hint={t('maoVitrine.declaration.hsCodeHint')}
+                        inputMode="numeric"
+                        label={t('maoVitrine.declaration.hsCode')}
+                        maxLength={10}
+                        name="hsCode"
+                        placeholder="95044000"
+                    />
+                    <Input
+                        defaultValue={product?.declaration.weightGrams ?? ''}
+                        hint={t('maoVitrine.declaration.weightHint')}
+                        inputMode="numeric"
+                        label={t('maoVitrine.declaration.weight')}
+                        max={30000}
+                        min={1}
+                        name="weightGrams"
+                        type="number"
+                    />
+                    <Checkbox
+                        checked={hasBattery}
+                        label={t('maoVitrine.declaration.battery')}
+                        onChange={(event) => setHasBattery(event.target.checked)}
+                    />
+                    {current && (
+                        <div className="flex flex-wrap items-center gap-2 text-sm sm:col-span-2">
+                            <ThreeCqStatus product={current} />
+                            {current.threeCq.productCode && (
+                                <code className="text-xs">{current.threeCq.productCode}</code>
+                            )}
+                            {current.threeCq.status !== 'INCOMPLETE' && current.threeCq.status !== 'NOT_CONFIGURED' && (
+                                <Button disabled={busy} onClick={() => void syncNow()} size="small" type="button" variant="secondary">
+                                    {t('maoVitrine.declaration.sync')}
+                                </Button>
+                            )}
+                            {current.threeCq.error && (
+                                <Alert className="w-full" tone="warning">
+                                    <p>{current.threeCq.error}</p>
+                                </Alert>
+                            )}
+                        </div>
+                    )}
+                </fieldset>
                 {product && (
                     <Checkbox
                         defaultChecked={product.isActive}

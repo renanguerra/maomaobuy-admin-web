@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/admin/Alert';
 import { useTotpEnrollmentGate } from '@/components/admin/ActionDialog/ActionDialog';
 import { SkeletonCards } from '@/components/admin/Skeleton';
-import { ThreeCqLinkForm, ThreeCqLinkSummary } from '@/components/admin/ThreeCq/ThreeCqLink';
+import { ThreeCqLinkSummary } from '@/components/admin/ThreeCq/ThreeCqLink';
+import { VitrineDeclaration, VitrinePicker } from '@/components/admin/ThreeCq/VitrinePicker';
 import { TotpEnrollmentDialog } from '@/components/admin/TotpEnrollmentDialog';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -802,7 +803,7 @@ function ThreeCqDeclarationItem({
             </div>
             {link && link.saleUrl && !relinking ? (
                 <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                    <ThreeCqLinkSummary link={link} />
+                    {entry?.vitrine ? <VitrineDeclaration vitrine={entry.vitrine} /> : <ThreeCqLinkSummary link={link} />}
                     <div className="flex items-start">
                         <Button onClick={() => setRelinking(true)} size="small" type="button" variant="ghost">
                             {t('threeCq.link.relink')}
@@ -810,19 +811,18 @@ function ThreeCqDeclarationItem({
                     </div>
                 </div>
             ) : entry?.storeProductId ? (
-                <ThreeCqLinkForm
-                    initialCode={link?.productCode ?? ''}
-                    initialSaleUrl={link?.saleUrl ?? ''}
-                    onCancel={link?.saleUrl ? () => setRelinking(false) : undefined}
-                    onLinked={() => {
-                        setRelinking(false);
-                        onLinked();
-                    }}
-                    storeProductId={entry.storeProductId}
-                    // Daqui, um vínculo para todas as variações; trocar mexe no
-                    // vínculo que já vale (o da variação, se houver).
-                    variantExternalId={link?.variantExternalId ?? null}
-                />
+                <div className="grid gap-2">
+                    {entry.vitrine && !relinking && <VitrineDeclaration vitrine={entry.vitrine} />}
+                    <VitrinePicker
+                        current={entry.vitrine}
+                        onCancel={link?.saleUrl ? () => setRelinking(false) : undefined}
+                        onSaved={() => {
+                            setRelinking(false);
+                            onLinked();
+                        }}
+                        storeProductId={entry.storeProductId}
+                    />
+                </div>
             ) : (
                 <p className="m-0 text-sm text-muted dark:text-night-muted">{t('threeCq.link.notLinked')}</p>
             )}

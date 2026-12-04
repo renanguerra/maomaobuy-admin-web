@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from '@/components/admin/Alert';
-import { ThreeCqLinkForm, ThreeCqLinkSummary } from '@/components/admin/ThreeCq/ThreeCqLink';
+import { ThreeCqLinkSummary } from '@/components/admin/ThreeCq/ThreeCqLink';
+import { VitrineDeclaration, VitrinePicker } from '@/components/admin/ThreeCq/VitrinePicker';
 import { Button } from '@/components/ui/Button';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
@@ -378,7 +379,7 @@ function ProductRow({
                             {link.productCode}
                             {link.skuCode ? ` · SKU ${link.skuCode}` : ''}
                         </span>
-                        <ThreeCqLinkSummary link={link} />
+                        {entry?.vitrine ? <VitrineDeclaration vitrine={entry.vitrine} /> : <ThreeCqLinkSummary link={link} />}
                     </div>
                     <div className="flex items-start">
                         <Button onClick={() => setRelinking(true)} size="small" type="button" variant="ghost">
@@ -387,17 +388,18 @@ function ProductRow({
                     </div>
                 </div>
             ) : entry?.storeProductId ? (
-                <ThreeCqLinkForm
-                    initialCode={link?.productCode ?? ''}
-                    initialSaleUrl={link?.saleUrl ?? ''}
-                    onCancel={link?.saleUrl ? () => setRelinking(false) : undefined}
-                    onLinked={() => {
-                        setRelinking(false);
-                        onLinked();
-                    }}
-                    storeProductId={entry.storeProductId}
-                    variantExternalId={link?.variantExternalId ?? null}
-                />
+                <div className="grid gap-2">
+                    {entry.vitrine && !relinking && <VitrineDeclaration vitrine={entry.vitrine} />}
+                    <VitrinePicker
+                        current={entry.vitrine}
+                        onCancel={link?.saleUrl ? () => setRelinking(false) : undefined}
+                        onSaved={() => {
+                            setRelinking(false);
+                            onLinked();
+                        }}
+                        storeProductId={entry.storeProductId}
+                    />
+                </div>
             ) : (
                 <p className="m-0 text-sm text-muted dark:text-night-muted">{t('threeCq.link.notLinked')}</p>
             )}

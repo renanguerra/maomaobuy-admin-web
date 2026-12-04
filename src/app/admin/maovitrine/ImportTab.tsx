@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api } from '@/services/api';
 import { importImageFromUrl } from './ImageLinkInput';
-import { formatCnyCents, VITRINE_CATEGORIES, type VitrineProduct } from './maovitrine-types';
+import { formatBrlCents, VITRINE_CATEGORIES, type VitrineProduct } from './maovitrine-types';
 import { IMPORT_TEMPLATE, parseVitrineImport, type VitrineImportRow } from './vitrine-import';
 
 /** Produtos importados ao mesmo tempo (cada um baixa as próprias fotos). */
@@ -84,7 +84,8 @@ export function ImportTab({ onImported }: { onImported: () => void }) {
                 method: 'POST',
                 body: JSON.stringify({
                     title: row.title,
-                    priceCnyCents: row.priceCnyCents,
+                    priceBrlCents: row.priceBrlCents,
+                    ...row.declaration,
                     imageKey: keys[0],
                     galleryKeys: keys.slice(1),
                     category: row.category,
@@ -136,7 +137,7 @@ export function ImportTab({ onImported }: { onImported: () => void }) {
                     hint={t('maoVitrine.import.hint')}
                     label={t('maoVitrine.import.json')}
                     onChange={(e) => setText(e.target.value)}
-                    placeholder='[{ "title": "…", "priceCny": 45, "category": "plush", "images": ["https://…"] }]'
+                    placeholder='[{ "title": "…", "priceBrl": 35.9, "category": "plush", "images": ["https://…"] }]'
                     rows={10}
                     value={text}
                 />
@@ -189,7 +190,7 @@ function ImportRowItem({ row, state }: { row: VitrineImportRow; state?: RowState
             <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs tabular-nums text-muted">#{row.index + 1}</span>
                 <strong className="min-w-0 flex-1 truncate font-semibold">{row.title || '—'}</strong>
-                {row.priceCnyCents > 0 && <span className="tabular-nums">{formatCnyCents(row.priceCnyCents)}</span>}
+                {row.priceBrlCents > 0 && <span className="tabular-nums">{formatBrlCents(row.priceBrlCents)}</span>}
                 <span className="text-xs text-muted">
                     {category ?? t('maoVitrine.products.noCategory')} ·{' '}
                     {t('maoVitrine.products.photoCount', { count: row.images.length })}

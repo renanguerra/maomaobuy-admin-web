@@ -5,8 +5,27 @@ export interface VitrineProduct {
     /** Link completo; nulo quando `VITRINE_PUBLIC_URL` não está no backend. */
     url: string | null;
     title: string;
+    /** Preço fixo em reais: o valor declarado à 3CQ. */
+    priceBrlCents: number;
+    /** Yuan e dólar que o site mostra hoje. */
     priceCnyCents: number;
     priceUsdCents: number | null;
+    declaration: {
+        namePt: string | null;
+        nameZh: string | null;
+        hsCode: string | null;
+        weightGrams: number | null;
+        hasBattery: boolean;
+    };
+    threeCq: {
+        status: 'SYNCED' | 'PENDING' | 'INCOMPLETE' | 'FAILED' | 'NOT_CONFIGURED';
+        productCode: string | null;
+        syncedAt: string | null;
+        error: string | null;
+        missing: string[];
+    };
+    /** Quantos produtos da MaoMaoBuy apontam para este. */
+    linkedProductCount: number;
     imageKey: string;
     imageUrl: string | null;
     category: string | null;
@@ -22,6 +41,8 @@ export interface VitrineProductsResponse {
     data: VitrineProduct[];
     /** Quantos yuan vale um dólar agora. */
     usdToCnyRate: string | null;
+    /** Quantos reais vale um yuan agora. */
+    cnyToBrlRate: string | null;
 }
 
 export interface VitrineSignup {
@@ -69,6 +90,16 @@ const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' 
 
 export const formatCnyCents = (cents: number) => `¥${cny.format(cents / 100)}`;
 export const formatUsdCents = (cents: number) => usd.format(cents / 100);
+
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+export const formatBrlCents = (cents: number) => brl.format(cents / 100);
+
+/** Mesma conta do backend (`vitrineCnyCents`): yuan = reais ÷ cotação. */
+export function estimateCnyCents(brlCents: number, rate: string | null): number | null {
+    const value = rate === null ? NaN : Number(rate);
+    if (!Number.isFinite(value) || value <= 0 || brlCents <= 0) return null;
+    return Math.max(1, Math.round(brlCents / value));
+}
 
 /** Mesma conta do backend (`vitrineUsdCents`), para a prévia no formulário. */
 export function estimateUsdCents(cnyCents: number, rate: string | null): number | null {

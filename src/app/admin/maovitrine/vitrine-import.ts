@@ -7,7 +7,16 @@ import { VITRINE_CATEGORIES } from './maovitrine-types';
 export interface VitrineImportRow {
     index: number;
     title: string;
-    priceCnyCents: number;
+    /** Preço em reais: o valor declarado à 3CQ. */
+    priceBrlCents: number;
+    /** Declaração da 3CQ (opcional no lote; completa, vai para a 3CQ ao salvar). */
+    declaration: {
+        declaredNamePt: string | null;
+        declaredNameZh: string | null;
+        hsCode: string | null;
+        weightGrams: number | null;
+        hasBattery: boolean;
+    };
     category: string | null;
     description: string | null;
     specs: { label: string; value: string }[];
@@ -21,7 +30,11 @@ export const MAX_IMAGES = 9;
 export const IMPORT_TEMPLATE = [
     {
         title: 'Giant Panda Plush Toy, 30 cm, Soft Cotton Filling',
-        priceCny: 45,
+        priceBrl: 35.9,
+        declaredNamePt: 'Pelúcia de panda de algodão, 30 cm',
+        declaredNameZh: '毛绒熊猫玩具',
+        hsCode: '95030039',
+        weightGrams: 300,
         category: 'plush',
         description: 'Soft and huggable panda plush.\n\nFilled with PP cotton. Machine washable at 30 °C.',
         specs: { Material: 'PP cotton, short plush', 'Recommended age': '3 years+', Size: '30 cm' },
@@ -29,7 +42,7 @@ export const IMPORT_TEMPLATE = [
     },
     {
         title: '2.4GHz RC Stunt Car, 360° Rotation, Rechargeable',
-        priceCny: 89.9,
+        priceBrl: 69.9,
         category: 'rc-vehicles',
         images: ['https://cdn.exemplo.com/rc-car.jpg'],
         isActive: false,
@@ -56,16 +69,44 @@ function readSpecs(raw: unknown, errors: string[]): { label: string; value: stri
 }
 
 function readPrice(raw: Record<string, unknown>, errors: string[]): number {
-    if (raw.priceCnyCents !== undefined) {
-        const cents = Number(raw.priceCnyCents);
+    if (raw.priceCny !== undefined || raw.priceCnyCents !== undefined)
+        errors.push('o preço agora é em reais: use priceBrl (o valor declarado à 3CQ)');
+    if (raw.priceBrlCents !== undefined) {
+        const cents = Number(raw.priceBrlCents);
         if (Number.isInteger(cents) && cents > 0) return cents;
-        errors.push('priceCnyCents precisa ser inteiro maior que zero');
+        errors.push('priceBrlCents precisa ser inteiro maior que zero');
         return 0;
     }
-    const yuan = typeof raw.priceCny === 'string' ? Number(raw.priceCny.replace(',', '.')) : Number(raw.priceCny);
-    if (Number.isFinite(yuan) && yuan > 0) return Math.round(yuan * 100);
-    errors.push('priceCny (preço em yuan) é obrigatório e maior que zero');
+    const reais = typeof raw.priceBrl === 'string' ? Number(raw.priceBrl.replace(',', '.')) : Number(raw.priceBrl);
+    if (Number.isFinite(reais) && reais > 0) return Math.round(reais * 100);
+    errors.push('priceBrl (preço em reais) é obrigatório e maior que zero');
     return 0;
+}
+
+function readDeclaration(raw: Record<string, unknown>, errors: string[]): VitrineImportRow['declaration'] {
+    const text = (key: string, max: number) => {
+        const value = raw[key];
+        if (value === undefined || value === null || value === '') return null;
+        if (typeof value !== 'string') {
+            errors.push(`${key} precisa ser texto`);
+            return null;
+        }
+        const trimmed = value.trim();
+        if (trimmed.length > max) errors.push(`${key} com até ${max} caracteres`);
+        return trimmed || null;
+    };
+    const hsCode = raw.hsCode === undefined || raw.hsCode === null ? null : String(raw.hsCode).replace(/\D/g, '') || null;
+    if (hsCode && !/^\d{6,8}$/.test(hsCode)) errors.push('hsCode (NCM) com 6 a 8 dígitos');
+    const weight = raw.weightGrams === undefined || raw.weightGrams === null ? null : Number(raw.weightGrams);
+    if (weight !== null && !(Number.isInteger(weight) && weight > 0 && weight <= 30_000))
+        errors.push('weightGrams inteiro entre 1 e 30000');
+    return {
+        declaredNamePt: text('declaredNamePt', 200),
+        declaredNameZh: text('declaredNameZh', 200),
+        hsCode,
+        weightGrams: weight !== null && Number.isInteger(weight) && weight > 0 ? weight : null,
+        hasBattery: raw.hasBattery === true,
+    };
 }
 
 export function parseVitrineImport(text: string): { rows: VitrineImportRow[]; error?: string } {
@@ -89,7 +130,8 @@ export function parseVitrineImport(text: string): { rows: VitrineImportRow[]; er
         const raw = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
         const title = typeof raw.title === 'string' ? raw.title.trim() : '';
         if (title.length < 2 || title.length > 200) errors.push('title com 2 a 200 caracteres');
-        const priceCnyCents = readPrice(raw, errors);
+        const priceBrlCents = readPrice(raw, errors);
+        const declaration = readDeclaration(raw, errors);
         let category: string | null = null;
         if (raw.category !== undefined && raw.category !== null && raw.category !== '') {
             if (typeof raw.category === 'string' && CATEGORY_SLUGS.has(raw.category)) category = raw.category;
@@ -108,7 +150,8 @@ export function parseVitrineImport(text: string): { rows: VitrineImportRow[]; er
         return {
             index,
             title,
-            priceCnyCents,
+            priceBrlCents,
+            declaration,
             category,
             description,
             specs,
