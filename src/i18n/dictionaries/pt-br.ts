@@ -4115,7 +4115,7 @@ export const ptBR = {
             threeCqTax: 'Imposto (DDP, sai do saldo)',
             threeCqTaxValue: '{{total}} — II {{importTax}} + ICMS {{icms}}',
             threeCqException: 'Erro na 3CQ',
-            threeCqExceptionHint: 'Corrija o problema e cancele este envio para criar outro.',
+            threeCqExceptionHint: 'Corrija o problema (no produto da 3CQ ou no saldo) e use "Tentar despachar de novo". O pedido na 3CQ é o mesmo; nada é criado de novo.',
             threeCqAwaitingPayment: 'Pedido "a pagar" na 3CQ',
             threeCqAwaitingPaymentHint:
                 'A 3CQ só gera a etiqueta depois do pagamento. Confira o saldo da conta na 3CQ e clique em Atualizar.',
@@ -4146,6 +4146,8 @@ export const ptBR = {
             cancelledAt: 'cancelado em {{date}}',
             warnings: 'Atualizado, com ressalvas',
             refreshed: 'Envio atualizado',
+            retryDispatch: 'Tentar despachar de novo',
+            retried: 'Despacho pedido de novo à 3CQ',
             packageMoved: 'O pacote foi para "{{status}}".',
             createdToast: 'Envio criado na {{carrier}}',
             cancelledToast: 'Envio cancelado na {{carrier}}',
