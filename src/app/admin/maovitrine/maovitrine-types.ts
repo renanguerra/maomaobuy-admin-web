@@ -26,6 +26,8 @@ export interface VitrineProduct {
     };
     /** Quantos produtos da MaoMaoBuy apontam para este. */
     linkedProductCount: number;
+    /** Pacotes cotados com reserva na 3CQ deste SKU (só ao salvar). */
+    reservedPackageCount: number | null;
     imageKey: string;
     imageUrl: string | null;
     category: string | null;

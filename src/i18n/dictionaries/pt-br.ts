@@ -4338,6 +4338,8 @@ export const ptBR = {
             sitePreview: 'Na vitrine hoje: {{amount}}',
             linkedCount: '{{count}} produto(s) da loja usam este',
             savedSyncFailed: 'Produto salvo, mas a 3CQ não aceitou',
+            reservedPackages:
+                '{{count}} pacote(s) já cotados usam este produto. Se você mudou a declaração, o envio deles refaz o pedido na 3CQ e o imposto pode mudar (a diferença fica conosco).',
             priceRequired: 'Informe o preço em reais.',
             usdPreview: 'Na vitrine hoje: {{amount}}',
             activeLabel: 'No ar (desmarcado, some da home e o link dá 404)',

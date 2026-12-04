@@ -4204,6 +4204,7 @@ export const zhHans: Messages = {
             sitePreview: '店铺当前显示：{{amount}}',
             linkedCount: '{{count}} 个商城商品使用此商品',
             savedSyncFailed: '商品已保存，但 3CQ 未接受',
+            reservedPackages: '有 {{count}} 个已报价包裹使用此商品。如果修改了申报信息，发货时会在 3CQ 重新创建订单，税费可能变化（差额由我们承担）。',
             priceRequired: '请填写雷亚尔价格。',
             usdPreview: '店铺当前显示：{{amount}}',
             activeLabel: '上线（取消后从首页移除，链接返回 404）',

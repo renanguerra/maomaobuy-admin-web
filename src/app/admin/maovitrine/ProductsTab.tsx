@@ -144,7 +144,15 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
                                       title: t('maoVitrine.products.savedSyncFailed'),
                                       description: saved.threeCq.error ?? undefined,
                                   }
-                                : { tone: 'success', title: t('maoVitrine.products.saved') },
+                                : saved.reservedPackageCount
+                                  ? {
+                                        tone: 'warning',
+                                        title: t('maoVitrine.products.saved'),
+                                        description: t('maoVitrine.products.reservedPackages', {
+                                            count: saved.reservedPackageCount,
+                                        }),
+                                    }
+                                  : { tone: 'success', title: t('maoVitrine.products.saved') },
                         );
                     }}
                     product={editing.product}
