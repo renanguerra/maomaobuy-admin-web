@@ -22,7 +22,7 @@ import { ProductMediaManager } from '../ProductMediaManager';
 import { productPath } from '../product-kind';
 import { toProductPayload, useProductForm } from '../product-form';
 import { ProductVariantsManager } from './ProductVariantsManager';
-import { ThreeCqProductLinks } from './ThreeCqProductLinks';
+import { ProductVitrineSection } from './ProductVitrineSection';
 import { minorToAmount } from './ProductDetailPage.utils';
 
 /** "05/12/2026 00:00 → 25/12/2026 00:00", sempre em horário de Brasília. */
@@ -318,7 +318,7 @@ export function ProductDetailPage({ kind = 'STORE' }: { kind?: ProductKind }) {
                     <ProductMediaManager media={product.media} onChanged={load} productId={product.id} />
                     {/* A box se declara pelo que vem dentro: cada produto tem o seu vínculo. */}
                     {product.kind !== 'BOX' && (
-                        <ThreeCqProductLinks productId={product.id} variants={product.variants} />
+                        <ProductVitrineSection productId={product.id} />
                     )}
                 </>
             )}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Ban, ExternalLink, FileDown, FileText, ReceiptText, RefreshCw, Send, Truck } from 'lucide-react';
+import { Ban, ExternalLink, FileDown, FileText, ReceiptText, RefreshCw, RotateCcw, Send, Truck } from 'lucide-react';
 import { ActionDialog } from '@/components/admin/ActionDialog';
 import { Alert } from '@/components/admin/Alert';
 import { CopyButton } from '@/components/admin/CopyButton';
@@ -116,6 +116,8 @@ export function CarrierShipmentSection({
     // A LTSD não tem etiqueta em PDF: a caixa leva o número de rastreio dela.
     const isLtsd = active?.provider === 'LTSD';
     const threeCq = active?.threeCq ?? null;
+    // Despacho da 3CQ sem número: refaz lá sem criar pedido novo.
+    const canRetryDispatch = active?.provider === '3CQ' && !active.trackingNumber;
 
     useEffect(() => {
         onActiveChange?.(hasActive);
@@ -161,6 +163,20 @@ export function CarrierShipmentSection({
             announce(
                 await api<CarrierRefresh>(`/carrier-shipments/${shipment.id}/refresh`, { method: 'POST' }),
                 t('carrier.section.refreshed'),
+            );
+        } catch (err) {
+            reportError(err);
+        } finally {
+            setBusy(undefined);
+        }
+    }
+
+    async function retryDispatch(shipment: CarrierShipment) {
+        setBusy('retry');
+        try {
+            announce(
+                await api<CarrierRefresh>(`/carrier-shipments/${shipment.id}/retry`, { method: 'POST' }),
+                t('carrier.section.retried'),
             );
         } catch (err) {
             reportError(err);
@@ -327,6 +343,14 @@ export function CarrierShipmentSection({
             tone: 'primary',
             onClick: () => setDialog('create'),
         },
+        active &&
+            canRetryDispatch && {
+                key: 'carrier-retry',
+                label: t('carrier.section.retryDispatch'),
+                icon: RotateCcw,
+                loading: busy === 'retry',
+                onClick: () => void retryDispatch(active),
+            },
         canDispatchShipment && {
             key: 'carrier-dispatch',
             label: t('carrier.section.dispatch'),
