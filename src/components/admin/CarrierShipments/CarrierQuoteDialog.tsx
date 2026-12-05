@@ -123,6 +123,13 @@ export function CarrierQuoteDialog({ pkg, onClose, onUse }: CarrierQuoteDialogPr
                     <p>{error}</p>
                 </Alert>
             )}
+            {quote?.warnings && quote.warnings.length > 0 && (
+                <Alert className="mt-4" tone="warning">
+                    {quote.warnings.map((warning) => (
+                        <p key={warning}>{warning}</p>
+                    ))}
+                </Alert>
+            )}
             {quote && !quote.configured && (
                 <Alert className="mt-4" tone="warning">
                     <p>{t('carrier.quote.apiOff')}</p>
