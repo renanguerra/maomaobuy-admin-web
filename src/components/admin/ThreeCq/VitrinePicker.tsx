@@ -10,14 +10,26 @@ import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
 import { brl, type VitrineDeclarationSummary } from '@/types/carrier';
 
-/** Lista da vitrine, lida uma vez por página (muda pouco). */
-let optionsRequest: Promise<VitrineDeclarationSummary[]> | null = null;
+/**
+ * Lista da vitrine, guardada por um minuto (o painel não recarrega ao trocar
+ * de página). Salvar um produto da vitrine limpa (`forgetVitrineOptions`).
+ */
+const OPTIONS_TTL_MS = 60_000;
+let optionsRequest: { at: number; promise: Promise<VitrineDeclarationSummary[]> } | null = null;
 function loadOptions(): Promise<VitrineDeclarationSummary[]> {
-    optionsRequest ??= api<VitrineDeclarationSummary[]>('/three-cq/vitrine-options').catch((err: unknown) => {
-        optionsRequest = null;
-        throw err;
-    });
-    return optionsRequest;
+    if (!optionsRequest || Date.now() - optionsRequest.at > OPTIONS_TTL_MS) {
+        const promise = api<VitrineDeclarationSummary[]>('/three-cq/vitrine-options').catch((err: unknown) => {
+            optionsRequest = null;
+            throw err;
+        });
+        optionsRequest = { at: Date.now(), promise };
+    }
+    return optionsRequest.promise;
+}
+
+/** Chamado ao salvar ou sincronizar um produto da vitrine. */
+export function forgetVitrineOptions(): void {
+    optionsRequest = null;
 }
 
 /** A declaração que o produto da vitrine leva à 3CQ, e se ela já está lá. */

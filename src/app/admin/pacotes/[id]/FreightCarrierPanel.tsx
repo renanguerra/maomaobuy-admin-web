@@ -22,7 +22,7 @@ import type { DispatchLine } from '@/types/shipping-table';
 type QuoteState =
     | { state: 'idle' }
     | { state: 'loading' }
-    | { state: 'done'; line: CarrierQuoteLine | null }
+    | { state: 'done'; line: CarrierQuoteLine | null; warnings: string[] }
     | { state: 'failed'; message: string };
 
 interface FreightCarrierPanelProps {
@@ -92,7 +92,10 @@ export function FreightCarrierPanel({
                 .then((result) => {
                     if (!current) return;
                     const found = result.lines.find((candidate) => candidate.lineId === line.id) ?? null;
-                    setQuote({ key: requestKey, value: { state: 'done', line: found } });
+                    setQuote({
+                        key: requestKey,
+                        value: { state: 'done', line: found, warnings: result.warnings ?? [] },
+                    });
                     // Já em yuan, mesmo quando a API cota em reais (3CQ).
                     if (found?.apiCostAmountMinor) onApiCost(found.apiCostAmountMinor);
                 })
@@ -208,6 +211,14 @@ export function FreightCarrierPanel({
                         </Alert>
                     )}
                 </section>
+            )}
+
+            {quoteState.state === 'done' && quoteState.warnings.length > 0 && (
+                <Alert tone="warning">
+                    {quoteState.warnings.map((warning) => (
+                        <p key={warning}>{warning}</p>
+                    ))}
+                </Alert>
             )}
 
             {withTax && <Summary customerFreight={customerFreight} loading={quoteState.state === 'loading'} tax={tax} />}

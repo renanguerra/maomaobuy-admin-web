@@ -115,6 +115,8 @@ export interface CarrierQuoteLine {
 export interface CarrierQuote {
     configured: boolean;
     lines: CarrierQuoteLine[];
+    /** Avisos do destinatário (ex.: CPF com pedido recente na 3CQ). */
+    warnings?: string[];
 }
 
 export interface CarrierParcel {

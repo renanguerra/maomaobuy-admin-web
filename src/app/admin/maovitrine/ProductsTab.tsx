@@ -14,6 +14,7 @@ import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
+import { forgetVitrineOptions } from '@/components/admin/ThreeCq/VitrinePicker';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api } from '@/services/api';
 import { ImageUploadField } from '../vitrine/ImageUploadField';
@@ -135,6 +136,7 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
                     onClose={() => setEditing(null)}
                     cnyToBrlRate={result?.cnyToBrlRate ?? null}
                     onSaved={(saved) => {
+                        forgetVitrineOptions();
                         setEditing(null);
                         setVersion((value) => value + 1);
                         notify(
@@ -210,6 +212,7 @@ function ProductDialog({
         setError(undefined);
         try {
             setCurrent(await api<VitrineProduct>(`/vitrine/products/${current.id}/sync-3cq`, { method: 'POST' }));
+            forgetVitrineOptions();
         } catch (err) {
             setError(err instanceof Error ? err.message : t('maoVitrine.saveError'));
         } finally {
