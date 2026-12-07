@@ -4,12 +4,13 @@ import type { Worksheet } from 'exceljs';
  * Commercial invoice do pacote, para as empresas que despacham por FedEx e
  * DHL. Há três modelos: `DETAILED` segue a planilha de exportação de 2026
  * (rótulos em inglês e chinês), `SIMPLE` segue o invoice da Starlink para o
- * Brasil e `ABC_LEO` segue o modelo bilíngue da ABC Leo (sem linha de frete). Campos que não valem para o Brasil ficaram de fora (EORI, códigos
+ * Brasil, `ABC_LEO` segue o modelo bilíngue da ABC Leo (sem linha de frete) e
+ * `MIYU` segue o invoice da Miyu Express (08/12/2026). Campos que não valem para o Brasil ficaram de fora (EORI, códigos
  * de plataforma, condições de cotação). Só o que vai no papel mora aqui; a
  * tela é o `CommercialInvoiceDialog`.
  */
 
-export type InvoiceModel = 'DETAILED' | 'SIMPLE' | 'ABC_LEO';
+export type InvoiceModel = 'DETAILED' | 'SIMPLE' | 'ABC_LEO' | 'MIYU';
 
 /** Modelos que levam o frete declarado; o ABC Leo soma só a mercadoria. */
 export function invoiceIncludesFreight(model: InvoiceModel): boolean {
@@ -30,6 +31,8 @@ export interface InvoiceConsignee extends InvoiceParty {
     taxId: string;
     taxIdLabel: string;
     stateRegistration: string;
+    /** Cidade do destino (a Miyu tem campo próprio). */
+    city: string;
 }
 
 export interface InvoiceItem {
@@ -67,6 +70,19 @@ export const DEFAULT_SHIPPER: InvoiceParty = {
     postalCode: '',
     attention: '',
     phone: '',
+};
+
+/**
+ * Nossa empresa em Hong Kong, como no cadastro de cliente da Miyu Express
+ * (08/12/2026): exportador padrão do invoice da Miyu. Hong Kong não tem CEP.
+ */
+export const HIMAO_SHIPPER: InvoiceParty = {
+    company: 'HiMao Limited (海貓貓有限公司)',
+    address:
+        "Room 909, Prosperity Millennia Plaza, 663 King's Road, Quarry Bay, Hong Kong (香港鰂魚涌英皇道663號泓富產業千禧廣場909室)",
+    postalCode: '',
+    attention: 'Renan Barbosa Guerra',
+    phone: '+86 13347209427',
 };
 
 export const XLSX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -488,6 +504,156 @@ function fillAbcLeo(sheet: Worksheet, invoice: CommercialInvoice) {
     }
 }
 
+// Colunas A–J do modelo da Miyu Express.
+const MIYU_WIDTHS = [28, 11, 13, 38, 16, 16, 16, 16, 16, 16];
+const MIYU_HEADERS = [
+    'Full Description Of Goods\n货物名称（中英文）',
+    '产品图片',
+    'Model 型号',
+    'Brand 品牌',
+    'HS 产品编码',
+    'Material\n材质（中英文）',
+    'Use\n用途（中英文）',
+    'No. of Items\n数量',
+    'Unit Value(USD)\n单价',
+    'Total Value(USD)\n总价',
+];
+
+function fillMiyu(sheet: Worksheet, invoice: CommercialInvoice) {
+    const last = MIYU_WIDTHS.length;
+    sheet.columns = MIYU_WIDTHS.map((width) => ({ width }));
+    const { shipper, consignee } = invoice;
+
+    const title = band(sheet, 1, 1, last, 'Commercial Invoice  商业发票', true);
+    title.font = { bold: true, size: 16 };
+    title.alignment = { horizontal: 'center', vertical: 'middle' };
+    sheet.getRow(1).height = 28;
+
+    band(sheet, 2, 1, 3, 'International Air Waybill No.:');
+    band(sheet, 2, 4, last, 'Date of Exportation');
+    band(sheet, 3, 1, 1, '运单号：');
+    band(sheet, 3, 2, 3, invoice.waybillNumber);
+    band(sheet, 3, 4, 4, '出口日期：');
+    band(sheet, 3, 5, last, invoice.date);
+    band(sheet, 4, 1, 3, 'Shipper/Exporter (complete name and address)', true);
+    band(sheet, 4, 4, last, 'Consignee (complete name and address)', true);
+
+    band(sheet, 5, 1, 1, 'COMPANY:');
+    band(sheet, 5, 2, 3, shipper.company);
+    band(sheet, 5, 4, 4, 'COMPANY（收件公司名）：');
+    band(sheet, 5, 5, last, consignee.company);
+    sheet.getRow(5).height = 30;
+    band(sheet, 6, 1, 1, 'ATTN:');
+    band(sheet, 6, 2, 3, shipper.attention);
+    band(sheet, 6, 4, 4, 'ATTN（收件人名）：');
+    band(sheet, 6, 5, last, consignee.attention);
+
+    // Endereço do exportador em A7:C10; o do destinatário em E7:J9.
+    sheet.mergeCells(7, 1, 10, 3);
+    const shipperAddress = sheet.getCell(7, 1);
+    shipperAddress.value = shipper.address ? `ADD: ${shipper.address}` : 'ADD:';
+    shipperAddress.font = { size: 10 };
+    shipperAddress.alignment = { vertical: 'top', wrapText: true };
+    sheet.mergeCells(7, 4, 9, 4);
+    const addLabel = sheet.getCell(7, 4);
+    addLabel.value = 'ADD（收件人地址）：';
+    addLabel.font = { size: 10 };
+    addLabel.alignment = { vertical: 'top', wrapText: true };
+    sheet.mergeCells(7, 5, 9, last);
+    const consigneeAddress = sheet.getCell(7, 5);
+    consigneeAddress.value = consignee.address;
+    consigneeAddress.font = { size: 10 };
+    consigneeAddress.alignment = { vertical: 'top', wrapText: true };
+    for (let row = 7; row <= 10; row += 1)
+        for (let column = 1; column <= last; column += 1) sheet.getCell(row, column).border = BORDER;
+    sheet.getRow(8).height = 22;
+    const taxIds = [
+        consignee.taxId && `${consignee.taxIdLabel}: ${consignee.taxId}`,
+        consignee.stateRegistration && `IE: ${consignee.stateRegistration}`,
+    ]
+        .filter(Boolean)
+        .join(' · ');
+    band(sheet, 10, 4, 4, 'VAT NO/EORI NO');
+    band(sheet, 10, 5, last, taxIds);
+
+    band(sheet, 11, 1, 1, 'Tel:');
+    band(sheet, 11, 2, 3, shipper.phone);
+    band(sheet, 11, 4, 4, 'TEL（收件人电话）：');
+    band(sheet, 11, 5, last, consignee.phone);
+    band(sheet, 12, 1, 1, 'POSTAL CODE:');
+    band(sheet, 12, 2, 3, shipper.postalCode);
+    band(sheet, 12, 4, 4, 'POSTAL CODE（收件邮编）：');
+    band(sheet, 12, 5, last, consignee.postalCode);
+    band(sheet, 13, 1, 1, 'Country of Origin');
+    band(sheet, 13, 2, 3, 'CHINA');
+    band(sheet, 13, 4, 4, 'CITY（收件人城市）：');
+    band(sheet, 13, 5, last, consignee.city);
+    band(sheet, 14, 1, 1, '原产国');
+    band(sheet, 14, 2, 3, '中国');
+    band(sheet, 14, 4, 4, 'Country of destination\n（进口国）');
+    band(sheet, 14, 5, last, invoice.destinationCountry.toUpperCase());
+    sheet.getRow(14).height = 32;
+
+    const headerRow = 15;
+    MIYU_HEADERS.forEach((header, index) => {
+        const cell = band(sheet, headerRow, index + 1, index + 1, header, true);
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    });
+    sheet.getRow(headerRow).height = 46;
+
+    const firstItemRow = headerRow + 1;
+    invoice.items.forEach((item, index) => {
+        const row = firstItemRow + index;
+        [
+            [item.description, item.chineseName].filter(Boolean).join('\n'),
+            '',
+            '',
+            item.brand,
+            item.hsCode,
+            item.material,
+            item.purpose,
+            item.quantity,
+            item.unitValueCents / 100,
+        ].forEach((value, position) => {
+            const cell = band(sheet, row, position + 1, position + 1, value);
+            if (position > 0) cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        });
+        sheet.getCell(row, 9).numFmt = USD_FORMAT;
+        const total = band(sheet, row, 10, 10, 0);
+        total.value = { formula: `H${row}*I${row}`, result: (item.quantity * item.unitValueCents) / 100 };
+        total.numFmt = USD_FORMAT;
+        total.alignment = { horizontal: 'center', vertical: 'middle' };
+        sheet.getRow(row).height = 34;
+    });
+    const lastItemRow = firstItemRow + invoice.items.length - 1;
+
+    const freightRow = lastItemRow + 1;
+    band(sheet, freightRow, 1, last - 1, 'FREIGHT PREPAID（USD)：', true);
+    band(sheet, freightRow, last, last, invoice.freightCents / 100).numFmt = USD_FORMAT;
+    band(sheet, freightRow + 1, 1, last - 1, 'Total Invoice Value总价（USD)：', true);
+    const grandTotal = band(sheet, freightRow + 1, last, last, 0, true);
+    grandTotal.value = {
+        formula: `SUM(J${firstItemRow}:J${lastItemRow})+J${freightRow}`,
+        result: (invoiceItemsTotalCents(invoice.items) + invoice.freightCents) / 100,
+    };
+    grandTotal.numFmt = USD_FORMAT;
+
+    const declarationRow = freightRow + 2;
+    sheet.mergeCells(declarationRow, 1, declarationRow + 2, last);
+    const declaration = sheet.getCell(declarationRow, 1);
+    declaration.value = [
+        'I declare that the above information is true and correct to the best of my knowledge, and that the goods are origin China.',
+        '本人认为以上提供的资料属实和正确，货物原产地是：中国(MADE IN CHINA)',
+        `Authorized Signature 签名：                                                            Date 日期：${invoice.date}`,
+    ].join('\n');
+    declaration.font = { size: 10 };
+    declaration.alignment = { vertical: 'top', wrapText: true };
+    for (let row = declarationRow; row <= declarationRow + 2; row += 1) {
+        sheet.getRow(row).height = 24;
+        for (let column = 1; column <= last; column += 1) sheet.getCell(row, column).border = BORDER;
+    }
+}
+
 /** Gera o .xlsx. O exceljs só carrega aqui, para não pesar na tela do pacote. */
 export async function buildCommercialInvoiceFile(invoice: CommercialInvoice, model: InvoiceModel): Promise<Blob> {
     const { default: ExcelJS } = await import('exceljs');
@@ -495,7 +661,7 @@ export async function buildCommercialInvoiceFile(invoice: CommercialInvoice, mod
     const sheet = workbook.addWorksheet('Commercial Invoice', {
         pageSetup: {
             paperSize: 9,
-            orientation: model === 'DETAILED' ? 'landscape' : 'portrait',
+            orientation: model === 'DETAILED' || model === 'MIYU' ? 'landscape' : 'portrait',
             fitToPage: true,
             fitToWidth: 1,
             fitToHeight: 0,
@@ -503,6 +669,7 @@ export async function buildCommercialInvoiceFile(invoice: CommercialInvoice, mod
     });
     if (model === 'DETAILED') fillDetailed(sheet, invoice);
     else if (model === 'ABC_LEO') fillAbcLeo(sheet, invoice);
+    else if (model === 'MIYU') fillMiyu(sheet, invoice);
     else fillSimple(sheet, invoice);
 
     const buffer = await workbook.xlsx.writeBuffer();
