@@ -14,6 +14,7 @@ import { Toolbar } from '@/components/admin/Toolbar';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/LanguageProvider';
@@ -27,6 +28,8 @@ type BulkAction = 'publish' | 'draft' | 'delete';
 const LIMIT = 20;
 
 interface Filters {
+    /** Nome ou slug (08/12/2026): achar um produto sem rolar páginas. */
+    search: string;
     category: string;
     subcategory: string;
     status: string;
@@ -34,7 +37,7 @@ interface Filters {
     cost: string;
 }
 
-const NO_FILTERS: Filters = { category: '', subcategory: '', status: '', cost: '' };
+const NO_FILTERS: Filters = { search: '', category: '', subcategory: '', status: '', cost: '' };
 
 interface LoadedPage {
     /** Identifica a consulta que produziu estes dados (filtros + página). */
@@ -48,7 +51,7 @@ interface Failure {
 }
 
 function filtersKey(filters: Filters, pageNumber: number) {
-    return `${pageNumber}|${filters.category}|${filters.subcategory}|${filters.status}|${filters.cost}`;
+    return `${pageNumber}|${filters.search}|${filters.category}|${filters.subcategory}|${filters.status}|${filters.cost}`;
 }
 
 /**
@@ -87,6 +90,7 @@ export function ProductsListPage({ kind = 'STORE' }: { kind?: ProductKind }) {
         const key = filtersKey(filters, pageNumber);
         const query = new URLSearchParams({ page: String(pageNumber), limit: String(LIMIT), kind });
         if (filters.status) query.set('status', filters.status);
+        if (filters.search) query.set('search', filters.search);
         if (filters.category) query.set('categoryId', filters.category);
         if (filters.subcategory) query.set('subcategoryId', filters.subcategory);
         if (filters.cost === 'missing') query.set('missingCost', 'true');
@@ -122,6 +126,7 @@ export function ProductsListPage({ kind = 'STORE' }: { kind?: ProductKind }) {
     );
 
     const hasFilters =
+        filters.search !== '' ||
         filters.category !== '' || filters.subcategory !== '' || filters.status !== '' || filters.cost !== '';
     const totalPages = result ? Math.max(1, Math.ceil(result.total / result.limit)) : 1;
 
@@ -371,6 +376,14 @@ export function ProductsListPage({ kind = 'STORE' }: { kind?: ProductKind }) {
                         ) : undefined
                     }
                 >
+                    <SearchInput
+                        className="w-full max-w-sm"
+                        clearLabel={t('common.actions.clearSearch')}
+                        label={t('products.list.searchLabel')}
+                        onChange={(value) => updateFilters({ search: value })}
+                        placeholder={t('products.list.searchPlaceholder')}
+                        value={filters.search}
+                    />
                     {/* Categorias são da vitrine: Coin Shop e "Leve junto" não têm. */}
                     {kind === 'STORE' && (
                         <>

@@ -28,6 +28,7 @@ const WRITE_ROLES: Partial<Record<MenuItemKey, readonly string[]>> = {
     coinShop: ['CATALOG'],
     checkoutAddons: ['CATALOG'],
     boxes: ['CATALOG'],
+    sale: ['CATALOG'],
     categories: ['CATALOG'],
     // Fora do menu enquanto não há serviço (decisão de 14/11/2026): o
     // link fica em Configurações, para o SUPERADMIN.

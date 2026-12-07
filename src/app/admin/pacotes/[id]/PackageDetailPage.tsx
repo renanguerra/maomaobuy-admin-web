@@ -315,7 +315,7 @@ export function PackageDetailPage() {
             const updated = await api<AdminPackage>(`/packages/${params.id}/status`, {
                 method: 'POST',
                 body: JSON.stringify({
-                    totpCode: values.totpCode,
+                    ...(values.totpCode ? { totpCode: values.totpCode } : {}),
                     reason: values.reason,
                     status: values.status,
                     notifyCustomer: values.notifyCustomer === 'yes',
@@ -702,6 +702,14 @@ export function PackageDetailPage() {
             label: t('packages.detail.actions.correctDispatch'),
             icon: Pencil,
             onClick: () => setDialog('correct-dispatch'),
+        },
+        // Invoice em qualquer modalidade e status (08/12/2026): não depende da
+        // linha nem de envio na transportadora.
+        {
+            key: 'invoice',
+            label: t('packages.detail.invoice.openButton'),
+            icon: FileText,
+            onClick: () => setInvoiceOpen(true),
         },
         {
             key: 'measurements',
@@ -1426,6 +1434,9 @@ export function PackageDetailPage() {
                 onConfirm={handleActionConfirm}
                 open={dialog === 'override-status'}
                 requireReason
+                // Frete ainda não pago: o ajuste pode dá-lo por pago (dinheiro),
+                // e aí o backend exige TOTP. Depois do pagamento, sem código.
+                requireTotp={!pkg.paidAt || pkg.status === 'AWAITING_FREIGHT_DIFFERENCE'}
                 title={t('packages.detail.dialogs.overrideStatus.title')}
                 fields={[
                     {

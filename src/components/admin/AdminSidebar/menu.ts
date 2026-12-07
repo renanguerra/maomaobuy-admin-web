@@ -1,4 +1,5 @@
 import {
+    BadgePercent,
     Boxes,
     ChartColumn,
     ClipboardList,
@@ -68,6 +69,7 @@ export const MENU_AREAS: readonly MenuArea[] = [
         items: [
             { key: 'products', href: '/admin/produtos', icon: Package },
             { key: 'boxes', href: '/admin/boxes', icon: Gift },
+            { key: 'sale', href: '/admin/sale', icon: BadgePercent },
             { key: 'coinShop', href: '/admin/coin-shop', icon: Coins },
             { key: 'checkoutAddons', href: '/admin/leve-junto', icon: ShoppingBasket },
             { key: 'categories', href: '/admin/categorias', icon: Tags },

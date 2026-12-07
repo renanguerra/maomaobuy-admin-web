@@ -745,17 +745,18 @@ export function CarrierShipmentSection({
                     lastMile: active?.lastMileCarrier ?? line?.deliveryCarrier ?? 'Correios',
                 })}
                 onCancel={() => setDialog(null)}
-                onConfirm={async (values) => {
+                onConfirm={async () => {
                     if (!active) return;
                     const updated = await api<AdminPackage>(`/carrier-shipments/${active.id}/dispatch`, {
                         method: 'POST',
-                        body: JSON.stringify({ totpCode: values.totpCode }),
+                        body: JSON.stringify({}),
                     });
                     setDialog(null);
                     notify({ tone: 'success', title: t('carrier.section.dispatchedToast', { carrier }) });
                     onPackageChanged(updated);
                 }}
                 open={dialog === 'dispatch'}
+                requireTotp={false}
                 title={t('carrier.dialogs.dispatch.title', { carrier })}
             />
             <ActionDialog

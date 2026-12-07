@@ -8,9 +8,10 @@ import { PRODUCT_REQUEST_STATUSES, type AdminProductRequest } from '@/types/api'
 /**
  * Status e nota da decisão — o mesmo diálogo na lista e no detalhe.
  *
- * "Disponibilizado" exige o produto da loja, que se escolhe na seção
- * "Produto da loja" do detalhe; aqui a opção só aparece para quem já está
- * disponibilizado (para editar a nota), reenviando o mesmo produto.
+ * "Disponibilizado" com aviso exige o produto da loja, que se escolhe na
+ * seção "Produto da loja" do detalhe. Desde 08/12/2026 dá para fechar a
+ * encomenda sem avisar o cliente: nenhum e-mail sai e, assim, o produto é
+ * opcional.
  */
 export function ProductRequestStatusDialog({
     request,
@@ -30,6 +31,7 @@ export function ProductRequestStatusDialog({
                 method: 'PATCH',
                 body: JSON.stringify({
                     status: values.status,
+                    notifyCustomer: values.notify !== 'no',
                     ...(values.adminNote ? { adminNote: values.adminNote } : {}),
                     ...(values.status === 'FULFILLED' && request.fulfilledProduct
                         ? { productId: request.fulfilledProduct.id }
@@ -52,12 +54,21 @@ export function ProductRequestStatusDialog({
                     label: t('productRequests.dialog.statusLabel'),
                     kind: 'select',
                     defaultValue: request?.status,
-                    options: PRODUCT_REQUEST_STATUSES.filter(
-                        (status) => status !== 'FULFILLED' || Boolean(request?.fulfilledProduct),
-                    ).map((status) => ({
+                    options: PRODUCT_REQUEST_STATUSES.map((status) => ({
                         value: status,
                         label: t(`productRequests.dialog.statusOptions.${status}`),
                     })),
+                },
+                {
+                    name: 'notify',
+                    label: t('productRequests.dialog.notifyLabel'),
+                    kind: 'select',
+                    defaultValue: 'yes',
+                    hint: t('productRequests.dialog.notifyHint'),
+                    options: [
+                        { value: 'yes', label: t('productRequests.dialog.notifyYes') },
+                        { value: 'no', label: t('productRequests.dialog.notifyNo') },
+                    ],
                 },
                 {
                     name: 'adminNote',
