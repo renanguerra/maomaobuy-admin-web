@@ -4,11 +4,12 @@ import { useState } from 'react';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { PageTabs } from '@/components/admin/PageTabs/PageTabs';
 import { useTranslation } from '@/i18n/LanguageProvider';
+import { BulkEditTab } from './BulkEditTab';
 import { ImportTab } from './ImportTab';
 import { ProductsTab } from './ProductsTab';
 import { SignupsTab } from './SignupsTab';
 
-type Tab = 'products' | 'import' | 'signups';
+type Tab = 'products' | 'import' | 'bulkEdit' | 'signups';
 
 /**
  * maoVitrine: a loja à parte (YiwuToyMarket) que só abre por link, usada nos
@@ -34,6 +35,11 @@ export function MaoVitrinePage() {
                         key: 'import',
                         label: t('maoVitrine.tabs.import'),
                         content: <ImportTab onImported={() => setImported((n) => n + 1)} />,
+                    },
+                    {
+                        key: 'bulkEdit',
+                        label: t('maoVitrine.tabs.bulkEdit'),
+                        content: <BulkEditTab onSaved={() => setImported((n) => n + 1)} />,
                     },
                     { key: 'signups', label: t('maoVitrine.tabs.signups'), content: <SignupsTab /> },
                 ]}

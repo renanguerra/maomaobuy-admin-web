@@ -53,6 +53,8 @@ export interface BulkEditProductBody extends Partial<SalesChannelFields>, Invoic
     subcategoryIds?: string[];
     /** `undefined` = arquivo não trouxe o campo, variações existentes não são tocadas. */
     variants?: BulkEditVariantInput[];
+    /** Produto da maoVitrine (declaração da 3CQ); `undefined` = não mexe, `null` tira. */
+    vitrineProductId?: string | null;
 }
 
 export type BulkEditRowResult = { ok: true; edit: BulkEditProductBody } | { ok: false; error: string };
@@ -155,7 +157,16 @@ function parseEditItem(raw: unknown, categories: readonly AdminCategory[]): Bulk
         ...channel,
         ...taxonomy,
         variants: resolveEditVariants(record.variants),
+        vitrineProductId: resolveVitrineProductId(record.vitrineProductId),
     };
+}
+
+function resolveVitrineProductId(raw: unknown): string | null | undefined {
+    if (raw === undefined) return undefined;
+    if (raw === null || raw === '') return null;
+    if (typeof raw !== 'string' || !UUID_PATTERN.test(raw.trim()))
+        throw new Error('Campo "vitrineProductId" precisa ser o id do produto da maoVitrine (ou null).');
+    return raw.trim();
 }
 
 /**

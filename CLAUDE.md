@@ -53,6 +53,12 @@
 - Imposto cobrado junto com o frete (02/12/2026): linha com modo "Cobrado com o frete (3CQ)" (`WITH_FREIGHT`) avisa na cotação (`FreightQuoteDialog`) que salvar cria o pedido na 3CQ para o imposto exato. O cartão Envio mostra "Impostos de importação" cobrados e o pedido reservado (esperando pagamento, usado ou cancelado); o diálogo de envio avisa que vai despachar a reserva (ou cancelá-la, se a linha for outra). O resultado do frete já fecha: o recebido inclui o imposto cobrado e o imposto debitado lá continua descontado.
 - Definir frete e Trocar linha (03/12/2026): `FreightCarrierPanel` mostra o custo pela tabela e pela API (`/packages/:id/carrier-quotes`, API como padrão enquanto ninguém digita), e na linha `WITH_FREIGHT` os produtos com o SKU vinculado (vincula ali com `ThreeCqLinkForm`) e o resumo frete + imposto estimado = total. Produto sem vínculo, sem link de venda ou linha que recusa o pacote (ex.: só CPF com pacote no CNPJ) desligam o Salvar. Linha com "Só entrega para CPF" (`cpfOnly`) no cadastro de linhas.
 
+## 3CQ: linhas da declaração e lote da maoVitrine (08/12/2026)
+
+- Composição (`components/admin/ThreeCq/DeclarationComposition.tsx`): as linhas do pedido na 3CQ. Padrão = cada produto pelo produto da maoVitrine dele, juntando o que cai no mesmo SKU. "Montar linhas" grava no pacote (`PUT /packages/:id/declaration-composition`, `null` volta ao padrão): cada linha é um produto da vitrine + quantidade declarada + quantas unidades de cada item ela cobre (dividir unidades, kit). Toda unidade do pacote em exatamente uma linha. Aparece no Definir frete (linha `WITH_FREIGHT`) e no diálogo de envio da 3CQ; composição que não bate com o pacote desliga o Salvar. Mudou depois da cotação: o backend avisa (recotar, ou a diferença de imposto fica conosco).
+- maoVitrine: seleção na lista (pôr no ar, desativar, mandar à 3CQ um por vez) e aba "Editar em lote" (exporta JSON com `id`, reenvia; só o que mudou vai no PATCH; fotos não mudam por ali).
+- Editor em lote da loja aceita `vitrineProductId` (aplicado no fim, uma chamada por vitrine: `POST /products/bulk/vitrine`).
+
 ## Pacote pago sai pela linha paga (02/12/2026)
 
 - Com o frete pago, `DispatchDialog` trava a linha na paga e `CreateCarrierShipmentDialog` só mostra a linha paga (`lockedChannelCode` do rascunho). Outra linha é pela ação "Trocar linha" (`ChangePaidLineDialog`, TOTP e motivo): custo pela tabela, prévia da diferença (volta ao saldo ou o cliente paga) e o imposto da 3CQ calculado ao salvar.

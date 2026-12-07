@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/admin/Alert';
+import { DeclarationComposition } from '@/components/admin/ThreeCq/DeclarationComposition';
 import { SkeletonCards } from '@/components/admin/Skeleton';
 import { ThreeCqLinkSummary } from '@/components/admin/ThreeCq/ThreeCqLink';
 import { VitrineDeclaration, VitrinePicker } from '@/components/admin/ThreeCq/VitrinePicker';
@@ -145,9 +146,13 @@ export function CreateCarrierShipmentDialog({
         () => new Map((draft?.threeCq?.items ?? []).map((entry) => [entry.lineKey, entry])),
         [draft],
     );
+    const composition = threeCq?.composition ?? null;
     const declaredTotalCents = useMemo(
         () =>
-            items.reduce(
+            // 3CQ: o declarado são as linhas da composição (dividir, kit).
+            isThreeCq && composition
+                ? composition.lines.reduce((total, line) => total + (line.priceBrlCents ?? 0) * line.quantity, 0)
+                : items.reduce(
                 (total, item, index) =>
                     total +
                     (isThreeCq
@@ -156,7 +161,7 @@ export function CreateCarrierShipmentDialog({
                         (draft?.items[index]?.quantity ?? 0),
                 0,
             ),
-        [items, draft, isThreeCq, threeCqByLine],
+        [items, draft, isThreeCq, threeCqByLine, composition],
     );
 
     /** Depois de vincular um item: só o bloco da 3CQ muda (vínculos e avisos). */
@@ -246,10 +251,13 @@ export function CreateCarrierShipmentDialog({
     }
 
     const blocked = draft ? !draft.readyToCreate : false;
-    const threeCqMissingSaleUrl = isThreeCq
-        ? (threeCq?.items ?? []).filter((entry) => entry.link && !entry.link.saleUrl).length
-        : 0;
-    const threeCqUnlinked = isThreeCq && ((threeCq?.unlinkedCount ?? 1) > 0 || threeCqMissingSaleUrl > 0);
+    const threeCqMissingSaleUrl =
+        isThreeCq && !composition?.custom
+            ? (threeCq?.items ?? []).filter((entry) => entry.link && !entry.link.saleUrl).length
+            : 0;
+    const threeCqUnlinked =
+        isThreeCq &&
+        ((threeCq?.unlinkedCount ?? 1) > 0 || threeCqMissingSaleUrl > 0 || Boolean(composition?.problem));
 
     /**
      * Lojista: troca CPF ↔ CNPJ no pacote (o mesmo PUT da página do pacote) e
@@ -419,6 +427,13 @@ export function CreateCarrierShipmentDialog({
                                 <p>{t('threeCq.draft.missingSaleUrl', { count: threeCqMissingSaleUrl })}</p>
                             </Alert>
                         )}
+                        {isThreeCq && composition && (
+                            <DeclarationComposition
+                                composition={composition}
+                                onChanged={() => void reloadThreeCq()}
+                                packageId={packageId}
+                            />
+                        )}
                         {isThreeCq && threeCq && threeCq.warnings.length > 0 && (
                             <Alert tone="warning" title={t('threeCq.draft.warnings')}>
                                 <ul className="m-0 grid gap-1 pl-4">
@@ -431,6 +446,7 @@ export function CreateCarrierShipmentDialog({
                         {draft.items.map((item, index) =>
                             isThreeCq ? (
                                 <ThreeCqDeclarationItem
+                                    byComposition={Boolean(composition?.custom)}
                                     entry={threeCqByLine.get(item.lineKey) ?? null}
                                     form={items[index]}
                                     item={item}
@@ -765,12 +781,15 @@ function ThreeCqDeclarationItem({
     form,
     onChange,
     onLinked,
+    byComposition = false,
 }: {
     item: CarrierDraftItem;
     entry: ThreeCqDraft['items'][number] | null;
     form: ItemForm;
     onChange: (next: ItemForm) => void;
     onLinked: () => void;
+    /** Linhas na 3CQ montadas à mão: o vínculo deste item não vale. */
+    byComposition?: boolean;
 }) {
     const { t } = useTranslation();
     const [relinking, setRelinking] = useState(false);
@@ -794,7 +813,9 @@ function ThreeCqDeclarationItem({
                     )}
                 </span>
             </div>
-            {link && link.saleUrl && !relinking ? (
+            {byComposition ? (
+                <p className="m-0 text-sm text-muted dark:text-night-muted">{t('threeCq.composition.byLines')}</p>
+            ) : link && link.saleUrl && !relinking ? (
                 <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                     {entry?.vitrine ? <VitrineDeclaration vitrine={entry.vitrine} /> : <ThreeCqLinkSummary link={link} />}
                     <div className="flex items-start">
