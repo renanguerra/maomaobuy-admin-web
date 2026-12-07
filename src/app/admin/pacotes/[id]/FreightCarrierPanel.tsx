@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from '@/components/admin/Alert';
 import { ThreeCqLinkSummary } from '@/components/admin/ThreeCq/ThreeCqLink';
+import { DeclarationComposition } from '@/components/admin/ThreeCq/DeclarationComposition';
 import { VitrineDeclaration, VitrinePicker } from '@/components/admin/ThreeCq/VitrinePicker';
 import { Button } from '@/components/ui/Button';
 import { useTranslation } from '@/i18n/LanguageProvider';
@@ -135,11 +136,17 @@ export function FreightCarrierPanel({
 
     const quoted = quoteState.state === 'done' ? quoteState.line : null;
     const threeCq = draft?.threeCq ?? null;
-    const missingSaleUrl = (threeCq?.items ?? []).filter((entry) => entry.link && !entry.link.saleUrl).length;
+    const composition = threeCq?.composition ?? null;
+    // Com as linhas montadas à mão, o vínculo de cada produto não conta.
+    const missingSaleUrl = composition?.custom
+        ? 0
+        : (threeCq?.items ?? []).filter((entry) => entry.link && !entry.link.saleUrl).length;
     const blocking =
         quoted && !quoted.table && quoted.tableRejection
             ? quoted.tableRejection
-            : withTax && threeCq && threeCq.unlinkedCount > 0
+            : withTax && composition?.problem
+              ? composition.problem
+              : withTax && threeCq && threeCq.unlinkedCount > 0
               ? t('packages.detail.dialogs.shipment.carrier.blockUnlinked', { count: threeCq.unlinkedCount })
               : withTax && missingSaleUrl > 0
                 ? t('packages.detail.dialogs.shipment.carrier.blockSaleUrl', { count: missingSaleUrl })
@@ -190,6 +197,7 @@ export function FreightCarrierPanel({
                         <ul className="m-0 grid list-none gap-2 p-0">
                             {draft.items.map((item) => (
                                 <ProductRow
+                                    byComposition={Boolean(composition?.custom)}
                                     entry={threeCq?.items.find((entry) => entry.lineKey === item.lineKey) ?? null}
                                     item={item}
                                     key={item.lineKey}
@@ -200,6 +208,16 @@ export function FreightCarrierPanel({
                                 />
                             ))}
                         </ul>
+                    )}
+                    {composition && (
+                        <DeclarationComposition
+                            composition={composition}
+                            onChanged={() => {
+                                loadDraft();
+                                setReload((value) => value + 1);
+                            }}
+                            packageId={packageId}
+                        />
                     )}
                     {threeCq && threeCq.warnings.length > 0 && (
                         <Alert tone="warning">
@@ -351,10 +369,13 @@ function ProductRow({
     item,
     entry,
     onLinked,
+    byComposition = false,
 }: {
     item: CarrierDraft['items'][number];
     entry: NonNullable<CarrierDraft['threeCq']>['items'][number] | null;
     onLinked: () => void;
+    /** Linhas na 3CQ montadas à mão: o vínculo deste item não vale. */
+    byComposition?: boolean;
 }) {
     const { t } = useTranslation();
     const [relinking, setRelinking] = useState(false);
@@ -373,7 +394,7 @@ function ProductRow({
                 </strong>
                 <span className="text-xs text-muted dark:text-night-muted">
                     {t('carrier.create.quantity', { count: item.quantity })}
-                    {link?.priceBrlCents !== null && link?.priceBrlCents !== undefined && (
+                    {!byComposition && link?.priceBrlCents !== null && link?.priceBrlCents !== undefined && (
                         <>
                             {' · '}
                             {t('packages.detail.dialogs.shipment.carrier.declared', {
@@ -383,7 +404,9 @@ function ProductRow({
                     )}
                 </span>
             </div>
-            {link && link.saleUrl && !relinking ? (
+            {byComposition ? (
+                <p className="m-0 text-sm text-muted dark:text-night-muted">{t('threeCq.composition.byLines')}</p>
+            ) : link && link.saleUrl && !relinking ? (
                 <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                     <div className="grid min-w-0 gap-1">
                         <span className="mm-data text-xs text-muted dark:text-night-muted">

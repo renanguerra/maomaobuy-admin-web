@@ -73,6 +73,7 @@ function exportRow(product: AdminProduct) {
         wholesaleMinQuantity: product.wholesaleMinQuantity ?? undefined,
         unitsPerPackage: product.unitsPerPackage ?? undefined,
         categories,
+        vitrineProductId: product.vitrineProductId ?? null,
         variants: product.variants.map((variant) => ({
             externalId: variant.externalId,
             label: variant.label,
@@ -175,7 +176,9 @@ export function ProductsBulkEditorPage() {
         reader.readAsText(file);
     }
 
-    async function applyRowEdit(edit: BulkEditProductBody): Promise<{ steps: string[]; failedMessage?: string }> {
+    async function applyRowEdit(
+        edit: BulkEditProductBody,
+    ): Promise<{ steps: string[]; failedMessage?: string; vitrineChange?: string | null }> {
         let current: AdminProduct;
         try {
             current = await api<AdminProduct>(`/products/${edit.id}`, {
@@ -217,7 +220,12 @@ export function ProductsBulkEditorPage() {
         }
 
         const steps = [t('products.bulkEditor.steps.fields')];
-        if (!edit.variants) return { steps };
+        // O produto da maoVitrine vai depois, agrupado (uma chamada por vitrine).
+        const vitrineChange =
+            edit.vitrineProductId !== undefined && edit.vitrineProductId !== (current.vitrineProductId ?? null)
+                ? edit.vitrineProductId
+                : undefined;
+        if (!edit.variants) return { steps, vitrineChange };
 
         const currentByExternalId = new Map(current.variants.map((variant) => [variant.externalId, variant]));
 
@@ -265,7 +273,45 @@ export function ProductsBulkEditorPage() {
             }
         }
 
-        return { steps };
+        return { steps, vitrineChange };
+    }
+
+    /** Produto da maoVitrine em lote: uma chamada por vitrine escolhida. */
+    async function applyVitrineChanges(changes: Map<number, { id: string; vitrineProductId: string | null }>) {
+        const groups = new Map<string, { indexes: number[]; ids: string[] }>();
+        for (const [index, change] of changes) {
+            const key = change.vitrineProductId ?? '';
+            const group = groups.get(key) ?? { indexes: [], ids: [] };
+            group.indexes.push(index);
+            group.ids.push(change.id);
+            groups.set(key, group);
+        }
+        for (const [key, group] of groups) {
+            for (let start = 0; start < group.ids.length; start += 200) {
+                const ids = group.ids.slice(start, start + 200);
+                const indexes = group.indexes.slice(start, start + 200);
+                let failure: string | undefined;
+                try {
+                    await api('/products/bulk/vitrine', {
+                        method: 'POST',
+                        body: JSON.stringify({ ids, vitrineProductId: key || null }),
+                    });
+                } catch (err) {
+                    failure = err instanceof ApiError ? err.message : t('common.errors.generic');
+                }
+                setOutcomes((current) => {
+                    const next = { ...current };
+                    for (const index of indexes) {
+                        const outcome = next[index];
+                        if (!outcome || outcome.status === 'pending' || outcome.status === 'error') continue;
+                        next[index] = failure
+                            ? { status: 'partial', steps: outcome.steps, message: failure }
+                            : { ...outcome, steps: [...outcome.steps, t('products.bulkEditor.steps.vitrine')] };
+                    }
+                    return next;
+                });
+            }
+        }
     }
 
     async function handleApply() {
@@ -274,9 +320,12 @@ export function ProductsBulkEditorPage() {
         setApplying(true);
         setOutcomes(Object.fromEntries(pending.map((row) => [row.index, { status: 'pending' as const }])));
 
+        const vitrineChanges = new Map<number, { id: string; vitrineProductId: string | null }>();
         for (const row of pending) {
             if (!row.result.ok) continue;
-            const { steps, failedMessage } = await applyRowEdit(row.result.edit);
+            const { steps, failedMessage, vitrineChange } = await applyRowEdit(row.result.edit);
+            if (vitrineChange !== undefined && failedMessage === undefined)
+                vitrineChanges.set(row.index, { id: row.result.edit.id, vitrineProductId: vitrineChange });
             const outcome: RowOutcome =
                 failedMessage !== undefined
                     ? steps.length > 0
@@ -285,6 +334,7 @@ export function ProductsBulkEditorPage() {
                     : { status: 'success', steps };
             setOutcomes((current) => ({ ...current, [row.index]: outcome }));
         }
+        if (vitrineChanges.size > 0) await applyVitrineChanges(vitrineChanges);
 
         setApplying(false);
     }

@@ -286,6 +286,8 @@ export interface AdminProduct {
     isCoinExclusive: boolean;
     /** Selo "Exclusivo da China" no card da loja. */
     isChinaExclusive: boolean;
+    /** Produto da maoVitrine que declara este na 3CQ. */
+    vitrineProductId?: string | null;
     language?: string | null;
     condition?: 'SEALED' | 'LOOSE' | null;
     contents?: string | null;

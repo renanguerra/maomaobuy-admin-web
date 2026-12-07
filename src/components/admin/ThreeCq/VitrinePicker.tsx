@@ -16,7 +16,7 @@ import { brl, type VitrineDeclarationSummary } from '@/types/carrier';
  */
 const OPTIONS_TTL_MS = 60_000;
 let optionsRequest: { at: number; promise: Promise<VitrineDeclarationSummary[]> } | null = null;
-function loadOptions(): Promise<VitrineDeclarationSummary[]> {
+export function loadVitrineOptions(): Promise<VitrineDeclarationSummary[]> {
     if (!optionsRequest || Date.now() - optionsRequest.at > OPTIONS_TTL_MS) {
         const promise = api<VitrineDeclarationSummary[]>('/three-cq/vitrine-options').catch((err: unknown) => {
             optionsRequest = null;
@@ -103,7 +103,7 @@ export function VitrinePicker({
     const [error, setError] = useState<string>();
 
     useEffect(() => {
-        loadOptions()
+        loadVitrineOptions()
             .then(setOptions)
             .catch((err) => setError(err instanceof ApiError ? err.message : t('common.errors.generic')));
     }, [t]);

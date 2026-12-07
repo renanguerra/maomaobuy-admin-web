@@ -263,6 +263,44 @@ export interface ThreeCqDraft {
     }[];
     warnings: string[];
     unlinkedCount: number;
+    /** As linhas que vão para o pedido da 3CQ (dividir unidades, kit). */
+    composition?: ThreeCqComposition;
+}
+
+/** Item do pacote numa linha da composição. */
+export interface ThreeCqCompositionMember {
+    /** `orderItemId`, ou `orderItemId:productId` (produto de dentro da box). */
+    unitKey: string;
+    label: string;
+    quantity: number;
+}
+
+/** Linha da composição montada à mão, como o backend grava. */
+export interface DeclarationGroupInput {
+    vitrineProductId: string;
+    quantity: number;
+    members: { unitKey: string; quantity: number }[];
+}
+
+/**
+ * Composição da declaração do pacote na 3CQ (08/12/2026). `custom` = montada
+ * à mão; senão, cada produto pelo produto da maoVitrine dele, juntando o que
+ * cai no mesmo SKU.
+ */
+export interface ThreeCqComposition {
+    custom: boolean;
+    problem: string | null;
+    groups: DeclarationGroupInput[] | null;
+    units: ThreeCqCompositionMember[];
+    lines: {
+        vitrineProductId: string | null;
+        title: string;
+        vitrineTitle: string | null;
+        priceBrlCents: number | null;
+        synced: boolean;
+        quantity: number;
+        members: ThreeCqCompositionMember[];
+    }[];
 }
 
 export interface CarrierTrackingEvent {

@@ -40,6 +40,68 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
     const [error, setError] = useState<string>();
     const [editing, setEditing] = useState<{ product?: VitrineProduct } | null>(null);
     const [version, setVersion] = useState(0);
+    const [selected, setSelected] = useState<Set<string>>(new Set());
+    const [bulkBusy, setBulkBusy] = useState<string>();
+
+    function toggle(id: string) {
+        setSelected((current) => {
+            const next = new Set(current);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    }
+
+    async function bulkSetActive(action: 'activate' | 'deactivate') {
+        const ids = [...selected];
+        setBulkBusy(action);
+        try {
+            const result = await api<{ affected: number }>(`/vitrine/products/bulk/${action}`, {
+                method: 'POST',
+                body: JSON.stringify({ ids }),
+            });
+            notify({
+                tone: 'success',
+                title: t(action === 'activate' ? 'maoVitrine.products.bulkActivated' : 'maoVitrine.products.bulkDeactivated', {
+                    count: result.affected,
+                }),
+            });
+            setSelected(new Set());
+            forgetVitrineOptions();
+            setVersion((value) => value + 1);
+        } catch (err) {
+            notify({ tone: 'danger', title: err instanceof Error ? err.message : t('maoVitrine.products.bulkError') });
+        } finally {
+            setBulkBusy(undefined);
+        }
+    }
+
+    /** Um por vez: cada um é uma ida à 3CQ, na China. */
+    async function bulkSync() {
+        const chosen = (result?.data ?? []).filter((product) => selected.has(product.id));
+        const failed: string[] = [];
+        for (const [index, product] of chosen.entries()) {
+            setBulkBusy(t('maoVitrine.products.bulkSyncProgress', { done: index, total: chosen.length }));
+            try {
+                const saved = await api<VitrineProduct>(`/vitrine/products/${product.id}/sync-3cq`, { method: 'POST' });
+                if (saved.threeCq.status === 'FAILED') failed.push(product.title);
+            } catch {
+                failed.push(product.title);
+            }
+        }
+        setBulkBusy(undefined);
+        notify({
+            tone: failed.length === 0 ? 'success' : failed.length === chosen.length ? 'danger' : 'warning',
+            title: t('maoVitrine.products.bulkSyncDone', { ok: chosen.length - failed.length, total: chosen.length }),
+            description:
+                failed.length > 0
+                    ? t('maoVitrine.products.bulkSyncFailed', { count: failed.length, titles: failed.join(', ') })
+                    : undefined,
+        });
+        setSelected(new Set());
+        forgetVitrineOptions();
+        setVersion((value) => value + 1);
+    }
 
     useEffect(() => {
         api<VitrineProductsResponse>('/vitrine/products')
@@ -60,6 +122,55 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
                     <p>{error}</p>
                 </Alert>
             )}
+            {(result?.data.length ?? 0) > 0 && (
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <Checkbox
+                        checked={result!.data.length > 0 && result!.data.every((product) => selected.has(product.id))}
+                        label={t('maoVitrine.products.selectAll')}
+                        onChange={() =>
+                            setSelected((current) =>
+                                result!.data.every((product) => current.has(product.id))
+                                    ? new Set()
+                                    : new Set(result!.data.map((product) => product.id)),
+                            )
+                        }
+                    />
+                    {selected.size > 0 && (
+                        <>
+                            <span className="text-muted dark:text-night-muted">
+                                {t('maoVitrine.products.selectedCount', { count: selected.size })}
+                            </span>
+                            <Button
+                                disabled={Boolean(bulkBusy)}
+                                loading={bulkBusy === 'activate'}
+                                onClick={() => void bulkSetActive('activate')}
+                                size="small"
+                                variant="secondary"
+                            >
+                                {t('maoVitrine.products.bulkActivate')}
+                            </Button>
+                            <Button
+                                disabled={Boolean(bulkBusy)}
+                                loading={bulkBusy === 'deactivate'}
+                                onClick={() => void bulkSetActive('deactivate')}
+                                size="small"
+                                variant="secondary"
+                            >
+                                {t('maoVitrine.products.bulkDeactivate')}
+                            </Button>
+                            <Button disabled={Boolean(bulkBusy)} onClick={() => void bulkSync()} size="small" variant="secondary">
+                                {t('maoVitrine.products.bulkSync')}
+                            </Button>
+                            <Button disabled={Boolean(bulkBusy)} onClick={() => setSelected(new Set())} size="small" variant="ghost">
+                                {t('maoVitrine.products.clearSelection')}
+                            </Button>
+                            {bulkBusy && bulkBusy !== 'activate' && bulkBusy !== 'deactivate' && (
+                                <span className="text-xs text-muted dark:text-night-muted">{bulkBusy}</span>
+                            )}
+                        </>
+                    )}
+                </div>
+            )}
             {result?.data.length === 0 && (
                 <p className="text-sm text-muted dark:text-night-muted">{t('maoVitrine.products.empty')}</p>
             )}
@@ -76,7 +187,14 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
                             <span className="aspect-square w-full rounded bg-surface dark:bg-night-surface" />
                         )}
                         <div className="grid min-w-0 content-start gap-1.5 text-sm">
-                            <strong className="line-clamp-2 font-semibold">{product.title}</strong>
+                            <div className="flex items-start gap-2">
+                                <Checkbox
+                                    checked={selected.has(product.id)}
+                                    label={<span className="sr-only">{t('maoVitrine.products.select', { title: product.title })}</span>}
+                                    onChange={() => toggle(product.id)}
+                                />
+                                <strong className="line-clamp-2 min-w-0 flex-1 font-semibold">{product.title}</strong>
+                            </div>
                             <span className="text-xs text-muted dark:text-night-muted">
                                 {VITRINE_CATEGORIES.find((c) => c.value === product.category)?.label ??
                                     t('maoVitrine.products.noCategory')}
