@@ -14,6 +14,7 @@ import { usd, type CarrierDraft, type CarrierDraftItem, type CarrierShipment } f
 import {
     buildCommercialInvoiceFile,
     DEFAULT_SHIPPER,
+    HIMAO_SHIPPER,
     invoiceFileName,
     invoiceIncludesFreight,
     invoiceItemsTotalCents,
@@ -46,7 +47,7 @@ interface ItemForm {
     unitValueUsd: string;
 }
 
-type ShipperMode = 'DEFAULT' | 'NONE' | 'CUSTOM';
+type ShipperMode = 'DEFAULT' | 'HIMAO' | 'NONE' | 'CUSTOM';
 
 /** De onde vêm os itens: o que foi declarado à Westlink ou o cadastro atual dos produtos. */
 type ItemsSource = 'WESTLINK' | 'PRODUCTS';
@@ -251,6 +252,7 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
 
     function selectedShipper(): InvoiceParty {
         if (shipperMode === 'DEFAULT') return DEFAULT_SHIPPER;
+        if (shipperMode === 'HIMAO') return HIMAO_SHIPPER;
         return shipperMode === 'CUSTOM' ? customShipper : EMPTY_SHIPPER;
     }
 
@@ -271,6 +273,7 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                 taxId: destination.recipientTaxId ?? '',
                 taxIdLabel: destination.recipientTaxIdType ?? 'CPF',
                 stateRegistration: stateRegistration.trim(),
+                city: destination.locality,
             },
             items: rows.map((row, index) => ({
                 chineseName: items[index].chineseName.trim(),
@@ -416,11 +419,17 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                         hint={t(`packages.detail.invoice.modelHint${model}`)}
                         label={t('packages.detail.invoice.model')}
                         name="invoiceModel"
-                        onChange={(event) => setModel(event.target.value as InvoiceModel)}
+                        onChange={(event) => {
+                            const next = event.target.value as InvoiceModel;
+                            setModel(next);
+                            // A Miyu Express tem a HiMao cadastrada como cliente.
+                            if (next === 'MIYU') setShipperMode('HIMAO');
+                        }}
                         options={[
                             { value: 'DETAILED', label: t('packages.detail.invoice.modelDETAILED') },
                             { value: 'SIMPLE', label: t('packages.detail.invoice.modelSIMPLE') },
                             { value: 'ABC_LEO', label: t('packages.detail.invoice.modelABC_LEO') },
+                            { value: 'MIYU', label: t('packages.detail.invoice.modelMIYU') },
                         ]}
                         value={model}
                     />
@@ -437,6 +446,7 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                             onChange={(event) => setShipperMode(event.target.value as ShipperMode)}
                             options={[
                                 { value: 'DEFAULT', label: DEFAULT_SHIPPER.company },
+                                { value: 'HIMAO', label: HIMAO_SHIPPER.company },
                                 { value: 'NONE', label: t('packages.detail.invoice.shipperNone') },
                                 { value: 'CUSTOM', label: t('packages.detail.invoice.shipperCustom') },
                             ]}
@@ -445,6 +455,11 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                         {shipperMode === 'DEFAULT' && (
                             <p className="m-0 text-xs leading-relaxed text-muted sm:col-span-6 dark:text-night-muted">
                                 {DEFAULT_SHIPPER.address}
+                            </p>
+                        )}
+                        {shipperMode === 'HIMAO' && (
+                            <p className="m-0 text-xs leading-relaxed text-muted sm:col-span-6 dark:text-night-muted">
+                                {HIMAO_SHIPPER.address} · {HIMAO_SHIPPER.attention} · {HIMAO_SHIPPER.phone}
                             </p>
                         )}
                         {shipperMode === 'CUSTOM' && (
@@ -634,7 +649,7 @@ function InvoiceItemFields({
                     required
                     value={form.description}
                 />
-                {model === 'DETAILED' && (
+                {(model === 'DETAILED' || model === 'MIYU') && (
                     <Input
                         fieldClassName="sm:col-span-3"
                         label={t('carrier.create.chineseName')}
@@ -655,6 +670,15 @@ function InvoiceItemFields({
                     required
                     value={form.hsCode}
                 />
+                {model === 'MIYU' && (
+                    <Input
+                        fieldClassName="sm:col-span-2"
+                        label={t('packages.detail.invoice.brand')}
+                        onChange={set('brand')}
+                        required
+                        value={form.brand}
+                    />
+                )}
                 {model === 'DETAILED' && (
                     <>
                         <Input
