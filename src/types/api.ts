@@ -263,6 +263,9 @@ export interface AdminProduct {
     description: string;
     sourceCurrency: string;
     sourceAmountMinor: string;
+    /** Sale (08/12/2026): preço de antes; nulo fora da sale. */
+    saleCompareAtAmountMinor?: string | null;
+    saleStartedAt?: string | null;
     /** Custo unitário em fen — só o painel recebe. Nulo = não cadastrado. */
     costAmountMinor: string | null;
     stock: number;

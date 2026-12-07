@@ -31,6 +31,13 @@ const FOCUSABLE =
  * enquanto aberto e devolve o foco a quem o abriu. O corpo rola sozinho —
  * formulários longos (despacho, criação de pacote) não estouram a tela.
  */
+/**
+ * Modais abertos, do mais antigo ao do topo. A confirmação abre por cima de
+ * outro modal (criar envio, embalagem): só o do topo responde a Esc e Tab, e
+ * o marcador do `body` só sai quando o último fecha.
+ */
+const openModals: symbol[] = [];
+
 export function Modal({ open, title, description, footer, size = 'small', closeLabel, onClose, children }: ModalProps) {
     const titleId = useId();
     const descriptionId = useId();
@@ -40,6 +47,8 @@ export function Modal({ open, title, description, footer, size = 'small', closeL
         if (!open) return;
 
         const previouslyFocused = document.activeElement as HTMLElement | null;
+        const token = Symbol('modal');
+        openModals.push(token);
         document.body.dataset.dialogOpen = 'true';
 
         const panel = panelRef.current;
@@ -47,6 +56,7 @@ export function Modal({ open, title, description, footer, size = 'small', closeL
         (firstField ?? panel)?.focus();
 
         function handleKeyDown(event: KeyboardEvent) {
+            if (openModals[openModals.length - 1] !== token) return;
             if (event.key === 'Escape') {
                 event.stopPropagation();
                 onClose();
@@ -73,7 +83,8 @@ export function Modal({ open, title, description, footer, size = 'small', closeL
         document.addEventListener('keydown', handleKeyDown, true);
         return () => {
             document.removeEventListener('keydown', handleKeyDown, true);
-            delete document.body.dataset.dialogOpen;
+            openModals.splice(openModals.indexOf(token), 1);
+            if (openModals.length === 0) delete document.body.dataset.dialogOpen;
             previouslyFocused?.focus?.();
         };
     }, [onClose, open]);

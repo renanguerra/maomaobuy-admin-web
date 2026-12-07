@@ -36,6 +36,12 @@
 
 - TOTP só em dinheiro, cancelamento, preço, permissão e conta. Ações de rotina passam `requireTotp={false}` no `ActionDialog`/`OrderAmountDialog`: aprovar pacote, peso e medidas, despachar, corrigir rastreio; aprovar pedido, pedir aprovação ao cliente, frete estimado do pedido; vitrine (feedbacks e categorias).
 - A regra vem do backend (`AdminRoutineActionDto`); não ligue TOTP no painel em ação cujo DTO não pede, nem desligue onde pede.
+- 08/12/2026: ajuste manual de status do pacote, criar envio e despachar pela transportadora também sem TOTP (com confirmação). Exceções: o ajuste com frete ainda não pago pede TOTP (pode dar o frete por pago); cancelar envio na transportadora continua com TOTP.
+
+## Sale (08/12/2026)
+
+- `/admin/sale` (Loja, papel CATALOG): escolhe produto da loja e o preço da sale; o preço atual vira o "antes". Tirar da sale volta ao antes. O site mostra a faixa Sale abaixo da pré-venda.
+- Lista de produtos tem busca por nome/slug. Invoice: "Gerar invoice" também nas ações do pacote, em qualquer modalidade; anexar ao pacote deixa visível para o cliente.
 
 
 ## 3CQ: produtos vinculados (02/12/2026)

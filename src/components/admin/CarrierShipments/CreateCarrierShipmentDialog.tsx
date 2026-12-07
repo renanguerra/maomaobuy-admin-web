@@ -2,13 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/admin/Alert';
-import { useTotpEnrollmentGate } from '@/components/admin/ActionDialog/ActionDialog';
 import { SkeletonCards } from '@/components/admin/Skeleton';
 import { ThreeCqLinkSummary } from '@/components/admin/ThreeCq/ThreeCqLink';
 import { VitrineDeclaration, VitrinePicker } from '@/components/admin/ThreeCq/VitrinePicker';
-import { TotpEnrollmentDialog } from '@/components/admin/TotpEnrollmentDialog';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
@@ -71,7 +70,7 @@ export function CreateCarrierShipmentDialog({
     onPackageChanged,
 }: CreateCarrierShipmentDialogProps) {
     const { t } = useTranslation();
-    const needsEnrollment = useTotpEnrollmentGate(true, true);
+    const confirm = useConfirm();
     const [draft, setDraft] = useState<CarrierDraft>();
     const [channels, setChannels] = useState<CarrierChannel[]>([]);
     const [loadError, setLoadError] = useState<string>();
@@ -170,13 +169,11 @@ export function CreateCarrierShipmentDialog({
         }
     }
 
-    if (needsEnrollment) return <TotpEnrollmentDialog onCancel={onClose} onEnrolled={() => undefined} open />;
-
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!draft || !consignee) return;
         // O minLength do navegador só confere campo editado: nome curto que veio
-        // do cadastro passaria, e a recusa da Westlink já gasta o TOTP.
+        // do cadastro passaria, e a recusa da Westlink queima uma tentativa.
         // Mínimo de 25 é regra da Westlink; 3CQ e LTSD conferem no backend.
         const short =
             isThreeCq || isLtsd
@@ -191,14 +188,24 @@ export function CreateCarrierShipmentDialog({
             );
             return;
         }
-        const data = new FormData(event.currentTarget);
+        // Sem TOTP desde 08/12/2026: a confirmação é o passo que segura o
+        // clique sem querer (a criação gera o pedido na transportadora).
+        if (submitting) return;
+        const confirmed = await confirm({
+            title: t('carrier.create.confirmTitle'),
+            description: t('carrier.create.confirmDescription', {
+                carrier: channel ? carrierName(channel.integration) : '',
+                line: channel ? `${channel.code} · ${channel.name}` : channelCode,
+            }),
+            confirmLabel: t('carrier.create.submit'),
+        });
+        if (!confirmed) return;
         setSubmitting(true);
         setError(undefined);
         try {
             const result = await api<CarrierRefresh>(`/packages/${packageId}/carrier-shipments`, {
                 method: 'POST',
                 body: JSON.stringify({
-                    totpCode: String(data.get('totpCode') ?? ''),
                     channelCode,
                     parcel: {
                         weightGrams: Number(parcel.weightGrams),
@@ -464,20 +471,6 @@ export function CreateCarrierShipmentDialog({
                             />
                         )}
                     </fieldset>
-
-                    <Input
-                        autoComplete="one-time-code"
-                        className="font-mono tracking-[0.3em]"
-                        fieldClassName="sm:max-w-xs"
-                        inputMode="numeric"
-                        label={t('common.fields.totpCode')}
-                        maxLength={6}
-                        minLength={6}
-                        name="totpCode"
-                        pattern="\d{6}"
-                        placeholder="000000"
-                        required
-                    />
 
                     {error && (
                         <div ref={errorRef}>

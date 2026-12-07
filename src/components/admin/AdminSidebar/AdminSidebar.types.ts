@@ -16,6 +16,7 @@ export type MenuItemKey =
     | 'coinShop'
     | 'checkoutAddons'
     | 'boxes'
+    | 'sale'
     | 'categories'
     | 'storefrontFeedbacks'
     | 'siteNotices'
