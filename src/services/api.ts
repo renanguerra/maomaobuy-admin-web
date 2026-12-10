@@ -1,5 +1,9 @@
 import { notifyTotpEnrollmentRequired } from '@/services/totp-enrollment-required';
 import type { PresignedUpload } from '@/types/api';
+import { currentStoreSlug } from '@/services/admin/store-paths';
+
+/** Loja do contexto para a API admin (`AdminStoreContextGuard`). */
+export const ADMIN_STORE_HEADER = 'x-admin-store';
 
 export class ApiError extends Error {
     constructor(
@@ -12,12 +16,15 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+    // Loja do endereço da página (fase 1, A10a). Tela da empresa não manda.
+    const store = currentStoreSlug();
     const response = await fetch(`/api${path}`, {
         ...init,
         credentials: 'include',
         cache: 'no-store',
         headers: {
             ...(init?.body ? { 'content-type': 'application/json' } : {}),
+            ...(store ? { [ADMIN_STORE_HEADER]: store } : {}),
             ...init?.headers,
         },
     });

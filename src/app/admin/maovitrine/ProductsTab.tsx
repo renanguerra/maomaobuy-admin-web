@@ -17,7 +17,7 @@ import { useToast } from '@/components/ui/Toast';
 import { forgetVitrineOptions } from '@/components/admin/ThreeCq/VitrinePicker';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api } from '@/services/api';
-import { ImageUploadField } from '../vitrine/ImageUploadField';
+import { ImageUploadField } from '../[loja]/vitrine/ImageUploadField';
 import { GalleryField, type GalleryItem } from './GalleryField';
 import { ImageLinkInput } from './ImageLinkInput';
 import {

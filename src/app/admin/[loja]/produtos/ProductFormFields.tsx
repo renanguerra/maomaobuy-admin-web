@@ -130,6 +130,17 @@ export function ProductFormFields({
                             required
                             value={values.slug}
                         />
+                        {isStore && (
+                            <Input
+                                className="font-mono uppercase"
+                                hint={t('products.new.basicInfo.skuHint')}
+                                label={t('products.new.basicInfo.sku')}
+                                maxLength={40}
+                                onChange={(event) => patch({ sku: event.target.value.toUpperCase() })}
+                                pattern="[A-Za-z0-9][A-Za-z0-9._\-]{1,39}"
+                                value={values.sku}
+                            />
+                        )}
                     </div>
                     <Textarea
                         label={t('products.new.basicInfo.description')}
@@ -239,6 +250,22 @@ export function ProductFormFields({
                                 onMinorChange={(minor) => patch({ wholesaleAmountMinor: minor })}
                                 required
                             />
+                        )}
+                        {values.salesChannel !== 'RETAIL_ONLY' && (
+                            <Input
+                                hint={t('products.new.wholesale.minMarginHint')}
+                                inputMode="decimal"
+                                label={t('products.new.wholesale.minMargin')}
+                                onChange={(event) => patch({ minMarginPercent: event.target.value })}
+                                pattern="[0-9]{1,2}([.,][0-9]{1,2})?"
+                                placeholder={t('products.new.wholesale.minMarginPlaceholder')}
+                                value={values.minMarginPercent}
+                            />
+                        )}
+                        {values.salesChannel !== 'RETAIL_ONLY' && (
+                            <p className="m-0 self-end text-xs text-muted sm:col-span-2 dark:text-night-muted">
+                                {unitMarginLabel(values.wholesaleAmountMinor, values.costAmountMinor, t)}
+                            </p>
                         )}
                         {values.salesChannel === 'BOTH' && (
                             <Input

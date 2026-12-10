@@ -71,6 +71,14 @@ export const ptBR = {
     authGuard: {
         checkingSession: 'Verificando sessão administrativa...',
     },
+    stores: {
+        label: 'Loja',
+        switchTo: 'Trocar de loja',
+        current: 'Loja atual: {{store}}',
+        company: 'Empresa (todas as lojas)',
+        noAccessTitle: 'Sem acesso a esta loja',
+        noAccessBody: 'A loja "{{store}}" não existe ou esta conta não tem acesso a ela. Escolha uma das suas lojas:',
+    },
     sidebar: {
         brandName: 'MaoMaoBuy',
         brandTagline: 'Painel administrativo',
@@ -872,6 +880,8 @@ export const ptBR = {
                 namePlaceholder: 'Ex.: Camiseta MaoMao',
                 slug: 'Slug',
                 slugHint: 'Sugerido a partir do nome. Edite só se precisar de um endereço diferente.',
+                sku: 'Código (SKU)',
+                skuHint: 'Opcional. Usado no pedido rápido do lojista. Letras, números, ".", "_" e "-"; único.',
                 description: 'Descrição',
                 descriptionPlaceholder: 'Descreva o produto para o cliente',
             },
@@ -912,6 +922,10 @@ export const ptBR = {
                 minQuantityHint: 'Soma todas as variações do produto no carrinho.',
                 unitsPerPackage: 'Unidades por caixa (opcional)',
                 unitsPerPackageHint: 'Só informativo: "caixa com 24 un."',
+                minMargin: 'Margem mínima do atacado (%)',
+                minMarginHint:
+                    'Sobre o preço de atacado. Vazio usa o padrão das configurações. Preço abaixo é recusado para qualquer papel; com margem, o custo é obrigatório.',
+                minMarginPlaceholder: 'Padrão',
             },
             shippingStock: {
                 title: 'Frete e estoque',
@@ -3607,6 +3621,7 @@ export const ptBR = {
             influencer_coupon_max_uses_per_user: 'Usos do cupom por cliente',
             user_address_limit: 'Endereços por cliente',
             japanese_min_order_brl_minor: 'Pedido mínimo de produtos japoneses',
+            wholesale_min_margin_bp: 'Margem mínima do atacado (padrão)',
         },
     },
     messages: {

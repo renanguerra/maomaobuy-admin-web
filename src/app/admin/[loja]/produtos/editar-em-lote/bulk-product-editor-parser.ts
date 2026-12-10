@@ -12,6 +12,8 @@ import {
     toInt,
     toNonEmptyString,
     toNullableAmountMinor,
+    toNullableMarginBp,
+    toNullableSku,
     toOptionalInt,
     type InvoiceFields,
 } from '../product-bulk-shared';
@@ -36,6 +38,10 @@ export interface BulkEditProductBody extends Partial<SalesChannelFields>, Invoic
     sourceAmountMinor: string;
     /** `undefined` = não mexe; `null` apaga o custo. */
     costAmountMinor?: string | null;
+    /** Código do produto; `undefined` = não mexe, `null` apaga. */
+    sku?: string | null;
+    /** Piso de margem do atacado em pontos-base; `null` = padrão. */
+    minMarginBp?: number | null;
     stock: number;
     weightGrams?: number;
     lengthMm?: number;
@@ -142,6 +148,8 @@ function parseEditItem(raw: unknown, categories: readonly AdminCategory[]): Bulk
         description,
         sourceAmountMinor: toAmountMinor(record.sourceAmountMinor, 'sourceAmountMinor'),
         costAmountMinor: toNullableAmountMinor(record.costAmountMinor, 'costAmountMinor'),
+        sku: toNullableSku(record.sku),
+        minMarginBp: toNullableMarginBp(record.minMarginBp),
         stock: toInt(record.stock, 'stock', 0),
         weightGrams,
         lengthMm: toOptionalInt(record.lengthMm, 'lengthMm', 1),

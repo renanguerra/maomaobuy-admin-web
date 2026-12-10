@@ -69,6 +69,14 @@ export const zhHans: Messages = {
     authGuard: {
         checkingSession: '正在验证管理员登录状态…',
     },
+    stores: {
+        label: '店铺',
+        switchTo: '切换店铺',
+        current: '当前店铺：{{store}}',
+        company: '公司（所有店铺）',
+        noAccessTitle: '无权访问此店铺',
+        noAccessBody: '店铺“{{store}}”不存在或此账号无权访问。请选择你的店铺：',
+    },
     sidebar: {
         brandName: 'MaoMaoBuy',
         brandTagline: '管理后台',
@@ -848,6 +856,8 @@ export const zhHans: Messages = {
                 namePlaceholder: '例如：MaoMao T恤',
                 slug: 'Slug',
                 slugHint: '根据名称自动生成。仅在需要不同链接地址时才手动修改。',
+                sku: '编码（SKU）',
+                skuHint: '选填。用于批发商快速下单。字母、数字、“.”、“_”、“-”；不可重复。',
                 description: '描述',
                 descriptionPlaceholder: '向客户描述该商品',
             },
@@ -886,6 +896,9 @@ export const zhHans: Messages = {
                 minQuantityHint: '购物车中该商品所有规格的数量合计。',
                 unitsPerPackage: '每箱件数（选填）',
                 unitsPerPackageHint: '仅作展示：“每箱 24 件”。',
+                minMargin: '批发最低利润率（%）',
+                minMarginHint: '按批发价计算。留空使用设置中的默认值。低于此利润率的价格对任何角色都会被拒绝；设置后必须填写成本。',
+                minMarginPlaceholder: '默认',
             },
             shippingStock: {
                 title: '运费与库存',
@@ -3495,6 +3508,7 @@ export const zhHans: Messages = {
             influencer_coupon_max_uses_per_user: '每位客户优惠券使用次数',
             user_address_limit: '每位客户地址上限',
             japanese_min_order_brl_minor: '日版商品最低订单金额',
+            wholesale_min_margin_bp: '批发最低利润率（默认）',
         },
     },
     messages: {

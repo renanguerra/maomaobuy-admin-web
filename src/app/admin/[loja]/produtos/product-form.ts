@@ -16,6 +16,10 @@ export interface ProductFormValues {
     sourceAmountMinor: string;
     /** Custo unitário em fen; "0" = ainda não cadastrado. */
     costAmountMinor: string;
+    /** Código do produto (B2B); vazio = sem código. */
+    sku: string;
+    /** Margem mínima do atacado em %, como o input entrega; vazio = padrão. */
+    minMarginPercent: string;
     stock: string;
     isPublished: boolean;
     isChinaExclusive: boolean;
@@ -67,6 +71,8 @@ const EMPTY: ProductFormValues = {
     description: '',
     sourceAmountMinor: '0',
     costAmountMinor: '0',
+    sku: '',
+    minMarginPercent: '',
     stock: '0',
     isPublished: false,
     isChinaExclusive: false,
@@ -107,6 +113,9 @@ function fromProduct(product: AdminProduct): ProductFormValues {
         description: product.description,
         sourceAmountMinor: product.sourceAmountMinor,
         costAmountMinor: product.costAmountMinor ?? '0',
+        sku: product.sku ?? '',
+        minMarginPercent:
+            product.minMarginBp === null || product.minMarginBp === undefined ? '' : String(product.minMarginBp / 100),
         stock: String(product.stock),
         isPublished: product.isPublished,
         isChinaExclusive: product.isChinaExclusive ?? false,
@@ -196,6 +205,14 @@ export function useProductForm(product?: AdminProduct, kind: ProductKind = 'STOR
 
 export type ProductForm = ReturnType<typeof useProductForm>;
 
+/** "15" ou "15,5" → 1500 / 1550; vazio → nulo (padrão da configuração). */
+export function percentToBasisPoints(percent: string): number | null {
+    const normalized = percent.trim().replace(',', '.');
+    if (!normalized) return null;
+    const value = Math.round(Number(normalized) * 100);
+    return Number.isFinite(value) ? value : null;
+}
+
 /**
  * Corpo aceito pelo backend em `POST /products` e `PATCH /products/:id`. O
  * tipo não vai aqui: só a criação o manda, e ele não muda depois.
@@ -212,6 +229,8 @@ export function toProductPayload(values: ProductFormValues) {
         // O campo de valor não fica vazio; zero quer dizer "ainda não sei" e
         // vai como `null`, para o relatório de lucro avisar em vez de somar zero.
         costAmountMinor: values.costAmountMinor !== '0' ? values.costAmountMinor : null,
+        // O backend normaliza para maiúsculas e recusa código repetido (409).
+        sku: values.sku.trim() || null,
         stock: Number(values.stock),
         isPublished: values.isPublished,
         isChinaExclusive: values.isChinaExclusive,
@@ -259,6 +278,9 @@ export function toProductPayload(values: ProductFormValues) {
                           ? Number(values.wholesaleMinQuantity)
                           : null,
                   unitsPerPackage: values.unitsPerPackage ? Number(values.unitsPerPackage) : null,
+                  // Vazio usa o padrão da configuração; o backend recusa preço
+                  // de atacado abaixo do piso, para qualquer papel.
+                  minMarginBp: percentToBasisPoints(values.minMarginPercent),
               }
             : {}),
         categoryIds: values.categoryIds,

@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
+import { isLegacyStorePath, isReservedSegment, LAST_STORE_COOKIE, parseAdminPath } from '@/services/admin/store-paths';
 
 /**
  * Cabeçalhos de segurança do painel, no mesmo espírito do `proxy.ts` do site.
@@ -17,9 +18,33 @@ const ENFORCED_CSP = ["frame-ancestors 'none'", "object-src 'none'", "base-uri '
 /** O painel não usa nenhuma dessas capacidades — desligar reduz superfície. */
 const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=()';
 
-export function proxy() {
-    const response = NextResponse.next();
+const SLUG = /^[a-z][a-z0-9-]{1,19}$/;
 
+/**
+ * Loja para um link antigo (`/admin/pedidos/1`, sem loja). Primeiro a loja da
+ * página de onde se clicou (o `Referer` é `same-origin`), depois a última loja
+ * aberta (cookie), por fim a BR. Assim, um link antigo clicado dentro da
+ * MaoBloom continua na MaoBloom, mesmo com outra aba aberta na BR.
+ */
+function storeForLegacyLink(request: NextRequest): string {
+    const referer = request.headers.get('referer');
+    if (referer) {
+        try {
+            const url = new URL(referer);
+            if (url.origin === request.nextUrl.origin) {
+                const { store } = parseAdminPath(url.pathname);
+                if (store && SLUG.test(store)) return store;
+            }
+        } catch {
+            // Referer inválido: segue para o cookie.
+        }
+    }
+    const last = request.cookies.get(LAST_STORE_COOKIE)?.value;
+    if (last && SLUG.test(last) && !isReservedSegment(last)) return last;
+    return 'br';
+}
+
+function withSecurityHeaders(response: NextResponse): NextResponse {
     response.headers.set('Content-Security-Policy', ENFORCED_CSP);
     response.headers.set('X-Frame-Options', 'DENY');
     response.headers.set('X-Content-Type-Options', 'nosniff');
@@ -31,6 +56,17 @@ export function proxy() {
     response.headers.set('Permissions-Policy', PERMISSIONS_POLICY);
 
     return response;
+}
+
+export function proxy(request: NextRequest) {
+    const { pathname } = request.nextUrl;
+    // Tela de loja no endereço antigo (fase 1 do multiloja): vai para a loja.
+    if (isLegacyStorePath(pathname)) {
+        const url = request.nextUrl.clone();
+        url.pathname = `/admin/${storeForLegacyLink(request)}${pathname.slice('/admin'.length)}`.replace(/\/$/, '');
+        return withSecurityHeaders(NextResponse.redirect(url, 307));
+    }
+    return withSecurityHeaders(NextResponse.next());
 }
 
 export const config = {
