@@ -6,6 +6,7 @@ import { Menu, Search, X } from 'lucide-react';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { CommandPalette } from '@/components/admin/CommandPalette';
 import { useTranslation } from '@/i18n/LanguageProvider';
+import { useAdminStore } from '@/components/admin/StoreContext';
 
 /**
  * Moldura do painel: barra lateral fixa no desktop e gaveta no celular, com
@@ -15,6 +16,7 @@ import { useTranslation } from '@/i18n/LanguageProvider';
 export function AdminShell({ children }: { children: ReactNode }) {
     const { t } = useTranslation();
     const [drawerOpen, setDrawerOpen] = useState(false);
+    const { current: store } = useAdminStore();
     const [searchOpen, setSearchOpen] = useState(false);
     const closeSearch = useCallback(() => setSearchOpen(false), []);
 
@@ -59,6 +61,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </aside>
 
             <div className="flex min-w-0 flex-1 flex-col">
+                {/* Faixa da loja (fase 1, A10a): a cor diz em qual loja se está editando. */}
+                {store && (
+                    <div
+                        aria-label={t('stores.current', { store: store.name })}
+                        className="sticky top-0 z-40 h-1 w-full shrink-0"
+                        role="note"
+                        style={{ background: store.brandColor }}
+                    />
+                )}
                 <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-surface/95 px-4 py-2.5 backdrop-blur lg:hidden dark:border-night-line dark:bg-night-surface/95">
                     <button
                         className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-lg border border-line bg-surface text-ink transition hover:border-brand-300 dark:border-night-line dark:bg-night-raised dark:text-night-text"
@@ -77,7 +88,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
                             src="/brand/logo-kit/svg/maomaobuy-symbol.svg"
                             width={28}
                         />
-                        <strong className="mm-display truncate text-sm">{t('sidebar.brandTagline')}</strong>
+                        <strong className="mm-display truncate text-sm">
+                            {store?.name ?? t('sidebar.brandTagline')}
+                        </strong>
                     </span>
                     <button
                         className="ml-auto grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-lg border border-line bg-surface text-ink transition hover:border-brand-300 dark:border-night-line dark:bg-night-raised dark:text-night-text"

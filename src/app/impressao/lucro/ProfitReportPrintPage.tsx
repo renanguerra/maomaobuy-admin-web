@@ -21,7 +21,7 @@ import {
     type ProfitPackageRow,
     type ProfitSummary,
 } from '@/types/api';
-import { formatIsoDay, formatMargin } from '../../admin/lucro/profit-shared';
+import { formatIsoDay, formatMargin } from '../../admin/[loja]/lucro/profit-shared';
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** O papel aguenta uma lista curta; a planilha completa sai pelo CSV da tela. */

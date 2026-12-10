@@ -1,0 +1,52 @@
+# Painel: B2B + multiloja
+
+Documentação central (decisões, contratos de API, fases): `maomaobuy-backend/docs/b2b-multiloja/`. Aqui fica só o que é do painel.
+
+## Branches
+
+`feature/b2b-multiloja` é a base; cada etapa é `feature/b2b-multiloja-<fase>-<assunto>` com PR para a base.
+
+## Fase 0: código (SKU) e margem mínima
+
+- Formulário de produto: código ao lado do slug (só loja); margem mínima do atacado (%) no canal de venda, com a margem do preço de atacado sobre o custo. Vazio = padrão da configuração.
+- Importação e edição em lote: campos `sku` e `minMarginBp` (pontos-base, 1500 = 15%). Ausente não mexe; `null` apaga.
+- Configurações: `wholesale_min_margin_bp` em percentual.
+- O backend recusa preço abaixo do piso para qualquer papel; o painel só mostra a mensagem.
+
+## Fase 1: loja no endereço (A10a)
+
+### Endereços
+
+| Tipo | Endereço | Exemplos |
+|---|---|---|
+| Tela de loja | `/admin/<slug>/<tela>` | `/admin/br/pedidos/123`, `/admin/br` (pendências) |
+| Tela da empresa | `/admin/<tela>` | `/admin/fornecedores`, `/admin/transportadoras`, `/admin/embalagens`, `/admin/maovitrine`, `/admin/admins` |
+
+- Telas de loja moram em `src/app/admin/[loja]/`. As listas estão em `src/services/admin/store-paths.ts` (`STORE_SEGMENTS`, `COMPANY_SEGMENTS`). **Slug de loja não pode ser nome de tela.**
+- `/admin` vai para a última loja aberta.
+- Link antigo (`/admin/pedidos/1`, e-mails, favoritos, código que ainda monta assim) é redirecionado pelo `src/proxy.ts` para a loja da página de onde se clicou (`Referer`); sem página de origem, a última loja aberta (cookie `admin_store`); senão `br`.
+- Código novo monta o caminho com `storeHref(slug, '/admin/pedidos')`. A loja atual vem de `useAdminStore()` (`components/admin/StoreContext`).
+
+### Loja na API
+
+- `api()` (`src/services/api.ts`) manda `x-admin-store: <slug>` lido do endereço da página. Tela da empresa não manda.
+- O proxy `/api` repassa o cabeçalho. A API decide acesso e papel por loja (`AdminStoreContextGuard`); o painel nunca escolhe a loja de outro jeito.
+- `GET /stores/mine` (empresa) lista as lojas do admin: `{ id, slug, name, brandColor, features, role }[]`. Carregado uma vez no `StoreProvider`.
+
+### O que a pessoa vê
+
+- Seletor de loja no topo da barra lateral (`StoreSwitcher`). Trocar leva à mesma tela na outra loja (sem os filtros, que são da loja anterior). Não existe "todas as lojas".
+- Faixa fina com a cor da loja (`brandColor`) no topo de toda tela; nome da loja no cabeçalho do celular.
+- Menu sem os itens de recurso desligado na loja: CoinShop (`coinShop`), Influencers (`influencers`), Lojistas (`wholesale`), Recargas (`wallet`), Encomendas (`productRequests`). Mapa em `ITEM_FEATURE` (`AdminSidebar/menu.ts`).
+- Loja sem acesso ou inexistente no endereço: tela "Sem acesso a esta loja" com as lojas da conta (`StoreGate`).
+- Contadores do menu são da loja do endereço; trocar de loja descarta os da anterior. Tela da empresa mantém os da última loja e não busca.
+
+### Limites conhecidos
+
+- A busca geral (Ctrl+K) numa tela da empresa usa rotas de loja sem cabeçalho: vale a BR até `ADMIN_STORE_HEADER_REQUIRED=true` na API; depois disso, buscar a partir de tela da empresa falha. Resolver na fase 5 (A10b) junto com o cadastro de lojas.
+- As páginas de impressão (`/impressao/*`) não têm loja no endereço: usam a BR. Entram na fase 5.
+- Telas de loja viraram dinâmicas no build (segmento `[loja]`), sem efeito para o uso no painel.
+
+### Testar sem o banco de produção
+
+O painel local aponta para o banco de produção. Para ver a navegação, suba uma API falsa que responda `POST /v1/admin-auth/login` (`{ token, admin }`), `GET /v1/admin-auth/me`, `GET /v1/stores/mine` e `GET /v1/dashboard/work-queue` (`{ stages: [] }`), e rode o build com `ADMIN_API_URL` apontando para ela.
