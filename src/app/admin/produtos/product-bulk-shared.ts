@@ -32,6 +32,28 @@ export function toNullableAmountMinor(value: unknown, field: string): string | n
     return toAmountMinor(value, field);
 }
 
+const SKU_PATTERN = /^[A-Z0-9][A-Z0-9._-]{1,39}$/;
+
+/** Código do produto nos arquivos em lote: ausente não mexe, `null` apaga. */
+export function toNullableSku(value: unknown): string | null | undefined {
+    if (value === undefined || value === '') return undefined;
+    if (value === null) return null;
+    const normalized = typeof value === 'string' ? value.trim().toUpperCase() : value;
+    if (typeof normalized !== 'string' || !SKU_PATTERN.test(normalized))
+        throw new Error('Campo "sku" precisa ter de 2 a 40 caracteres: letras, números, ".", "_" e "-".');
+    return normalized;
+}
+
+/** Piso de margem em pontos-base (1500 = 15%): ausente não mexe, `null` volta ao padrão. */
+export function toNullableMarginBp(value: unknown): number | null | undefined {
+    if (value === undefined || value === '') return undefined;
+    if (value === null) return null;
+    const num = typeof value === 'string' ? Number(value) : value;
+    if (typeof num !== 'number' || !Number.isInteger(num) || num < 0 || num > 9999)
+        throw new Error('Campo "minMarginBp" precisa ser inteiro de 0 a 9999 (pontos-base: 1500 = 15%).');
+    return num;
+}
+
 export function toInt(value: unknown, field: string, min: number): number {
     const num = typeof value === 'string' ? Number(value) : value;
     if (typeof num !== 'number' || !Number.isInteger(num) || num < min)
