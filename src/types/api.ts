@@ -268,6 +268,10 @@ export interface AdminProduct {
     saleStartedAt?: string | null;
     /** Custo unitário em fen — só o painel recebe. Nulo = não cadastrado. */
     costAmountMinor: string | null;
+    /** Código do produto (pedido rápido do B2B). Nulo = sem código. */
+    sku?: string | null;
+    /** Piso de margem do atacado em pontos-base; nulo = padrão da configuração. */
+    minMarginBp?: number | null;
     stock: number;
     /** Peso e medidas do item embalado — só a importação em lote os edita hoje. */
     weightGrams: number | null;

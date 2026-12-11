@@ -5,6 +5,7 @@ import {
     ClipboardList,
     Coins,
     Gift,
+    Handshake,
     EyeOff,
     Contact,
     CreditCard,
@@ -54,6 +55,8 @@ export const MENU_AREAS: readonly MenuArea[] = [
                 also: ['/admin/sem-pacote'],
             },
             { key: 'unpacked', href: '/admin/sem-pacote', icon: PackageOpen },
+            // Cotações do portal B2B (fase 2): só em loja com o recurso `b2b`.
+            { key: 'b2bQuotes', href: '/admin/b2b', icon: Handshake },
             {
                 key: 'productRequests',
                 href: '/admin/pedidos-de-produto',
@@ -147,11 +150,32 @@ export function areaOfPath(pathname: string): MenuAreaKey {
     return MENU_AREAS.find((area) => area.items.some((item) => isMenuItemActive(item, pathname)))?.key ?? 'operations';
 }
 
-/** Áreas com o que o papel alcança; área sem nenhum item some. */
-export function visibleAreas(role: string | undefined): MenuArea[] {
+/**
+ * Item que só existe em loja com o recurso ligado (fase 1, "B2B por loja").
+ * Sem recurso aqui = item de toda loja.
+ */
+const ITEM_FEATURE: Partial<Record<MenuItemKey, string>> = {
+    coinShop: 'coinShop',
+    influencers: 'influencers',
+    wholesale: 'wholesale',
+    topUps: 'wallet',
+    productRequests: 'productRequests',
+    b2bQuotes: 'b2b',
+};
+
+export function itemHasFeature(key: MenuItemKey, features: Record<string, boolean> | null): boolean {
+    const feature = ITEM_FEATURE[key];
+    return !feature || !features || features[feature] === true;
+}
+
+/**
+ * Áreas com o que o papel alcança e a loja tem; área sem nenhum item some.
+ * `features` nulo (tela da empresa, lojas ainda carregando) não esconde nada.
+ */
+export function visibleAreas(role: string | undefined, features: Record<string, boolean> | null = null): MenuArea[] {
     return MENU_AREAS.map((area) => ({
         ...area,
-        items: area.items.filter((item) => canSeeMenuItem(role, item.key)),
+        items: area.items.filter((item) => canSeeMenuItem(role, item.key) && itemHasFeature(item.key, features)),
     })).filter((area) => area.items.length > 0);
 }
 

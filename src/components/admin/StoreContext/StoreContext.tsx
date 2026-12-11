@@ -1,0 +1,67 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { api } from '@/services/api';
+import { LAST_STORE_COOKIE, parseAdminPath } from '@/services/admin/store-paths';
+
+/** `GET /stores/mine` (fase 1, A10a). */
+export interface AdminStore {
+    id: number;
+    slug: string;
+    name: string;
+    brandColor: string;
+    features: Record<string, boolean>;
+    role: string;
+}
+
+interface StoreContextValue {
+    stores: AdminStore[] | null;
+    /** Loja do endereço; nula em tela da empresa ou loja sem acesso. */
+    current: AdminStore | null;
+    /** Slug do endereço, mesmo sem acesso (para a mensagem). */
+    slug: string | null;
+    /** Caminho sem a loja (`/admin/pedidos/1`), para comparar com o menu. */
+    logicalPath: string;
+    failed: boolean;
+}
+
+const StoreContext = createContext<StoreContextValue>({
+    stores: null,
+    current: null,
+    slug: null,
+    logicalPath: '/admin',
+    failed: false,
+});
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+    const pathname = usePathname();
+    const [stores, setStores] = useState<AdminStore[] | null>(null);
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        api<AdminStore[]>('/stores/mine').then(setStores, () => setFailed(true));
+    }, []);
+
+    const { store: slug, path: logicalPath } = parseAdminPath(pathname);
+    const current = useMemo(() => stores?.find((store) => store.slug === slug) ?? null, [stores, slug]);
+
+    // Última loja aberta: é para onde vão os links antigos sem página de origem.
+    useEffect(() => {
+        if (current) document.cookie = `${LAST_STORE_COOKIE}=${current.slug}; path=/; samesite=lax; max-age=31536000`;
+    }, [current]);
+
+    return (
+        <StoreContext.Provider value={{ stores, current, slug, logicalPath, failed }}>{children}</StoreContext.Provider>
+    );
+}
+
+export function useAdminStore() {
+    return useContext(StoreContext);
+}
+
+/** Recurso da loja atual; fora de loja (telas da empresa) tudo vale. */
+export function useStoreFeature(feature: string): boolean {
+    const { current } = useAdminStore();
+    return current ? current.features[feature] === true : true;
+}
