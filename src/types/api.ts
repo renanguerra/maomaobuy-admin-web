@@ -266,6 +266,8 @@ export interface AdminProduct {
     /** Sale (08/12/2026): preço de antes; nulo fora da sale. */
     saleCompareAtAmountMinor?: string | null;
     saleStartedAt?: string | null;
+    /** Destaque da home marcado à mão (12/12/2026); nulo fora do destaque. */
+    featuredAt?: string | null;
     /** Custo unitário em fen — só o painel recebe. Nulo = não cadastrado. */
     costAmountMinor: string | null;
     stock: number;
