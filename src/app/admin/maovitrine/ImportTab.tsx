@@ -98,10 +98,27 @@ export function ImportTab({ onImported }: { onImported: () => void }) {
                     method: 'PATCH',
                     body: JSON.stringify({ isActive: false }),
                 });
-            set({
-                status: 'done',
-                warning: skipped ? t('maoVitrine.import.skipped', { count: skipped }) : undefined,
+            // O que o JSON trazia e não voltou salvo aparece na linha.
+            const sent = declarationFields(row.declaration);
+            const saved = declarationFields({
+                declaredNamePt: created.declaration.namePt,
+                declaredNameZh: created.declaration.nameZh,
+                hsCode: created.declaration.hsCode,
+                weightGrams: created.declaration.weightGrams,
+                hasBattery: created.declaration.hasBattery,
             });
+            const lost = sent.filter((field) => !saved.includes(field));
+            const warnings = [
+                skipped ? t('maoVitrine.import.skipped', { count: skipped }) : null,
+                lost.length > 0
+                    ? t('maoVitrine.import.declarationLost', { fields: lost.join(', ') })
+                    : sent.length > 0 && created.threeCq.status === 'INCOMPLETE'
+                      ? t('maoVitrine.import.declarationIncomplete', { fields: created.threeCq.missing.join(', ') })
+                      : created.threeCq.status === 'FAILED'
+                        ? t('maoVitrine.bulkEdit.syncFailed', { error: created.threeCq.error ?? '' })
+                        : null,
+            ].filter(Boolean);
+            set({ status: 'done', warning: warnings.length > 0 ? warnings.join(' · ') : undefined });
         } catch (err) {
             set({ status: 'failed', message: err instanceof Error ? err.message : t('maoVitrine.saveError') });
         }
@@ -198,6 +215,15 @@ function ImportRowItem({ row, state }: { row: VitrineImportRow; state?: RowState
                 </span>
                 <RowStatus row={row} state={state} />
             </div>
+            {row.errors.length === 0 && (
+                <p className="m-0 text-xs text-muted dark:text-night-muted">
+                    {declarationFields(row.declaration).length > 0
+                        ? t('maoVitrine.import.declarationRead', {
+                              fields: declarationSummary(row.declaration),
+                          })
+                        : t('maoVitrine.import.declarationNone')}
+                </p>
+            )}
             {row.errors.length > 0 && <p className="text-xs text-red-600">{row.errors.join(' · ')}</p>}
             {state?.status === 'failed' && <p className="text-xs text-red-600">{state.message}</p>}
             {state?.status === 'done' && state.warning && <p className="text-xs text-amber-600">{state.warning}</p>}
@@ -230,4 +256,27 @@ function RowStatus({ row, state }: { row: VitrineImportRow; state?: RowState }) 
             {t('maoVitrine.import.failed')}
         </span>
     );
+}
+
+/** Campos da declaração preenchidos, pelos nomes do JSON. */
+function declarationFields(declaration: VitrineImportRow['declaration']): string[] {
+    return [
+        declaration.declaredNamePt ? 'declaredNamePt' : null,
+        declaration.declaredNameZh ? 'declaredNameZh' : null,
+        declaration.hsCode ? 'hsCode' : null,
+        declaration.weightGrams ? 'weightGrams' : null,
+        declaration.hasBattery ? 'hasBattery' : null,
+    ].filter((field): field is string => field !== null);
+}
+
+function declarationSummary(declaration: VitrineImportRow['declaration']): string {
+    return [
+        declaration.declaredNamePt,
+        declaration.declaredNameZh,
+        declaration.hsCode && `NCM ${declaration.hsCode}`,
+        declaration.weightGrams && `${declaration.weightGrams} g`,
+        declaration.hasBattery && 'bateria',
+    ]
+        .filter(Boolean)
+        .join(' · ');
 }

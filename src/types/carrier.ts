@@ -265,6 +265,10 @@ export interface ThreeCqDraft {
     unlinkedCount: number;
     /** As linhas que vão para o pedido da 3CQ (dividir unidades, kit). */
     composition?: ThreeCqComposition;
+    /** Frete declarado no pedido sem edição (centavos de real): o da reserva ou o custo convertido. */
+    declaredFreightBrlCents?: number | null;
+    /** Frete declarado na reserva viva da cotação (0 = sem frete; null = sem reserva); mudar recria o pedido lá. */
+    reservedFreightBrlCents?: number | null;
 }
 
 /** Item do pacote numa linha da composição. */

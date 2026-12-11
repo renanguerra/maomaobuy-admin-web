@@ -85,6 +85,8 @@ export function CreateCarrierShipmentDialog({
     const [consignee, setConsignee] = useState<CarrierConsignee>();
     const [items, setItems] = useState<ItemForm[]>([]);
     const [remember, setRemember] = useState(true);
+    /** 3CQ: frete declarado no pedido, em reais (texto do campo). */
+    const [declaredFreight, setDeclaredFreight] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [switchingDocument, setSwitchingDocument] = useState(false);
     const [error, setError] = useState<string>();
@@ -121,6 +123,8 @@ export function CreateCarrierShipmentDialog({
                     heightMillimeters: String(loadedDraft.parcel.heightMillimeters ?? ''),
                 });
                 setConsignee(loadedDraft.consignee);
+                const freightCents = loadedDraft.threeCq?.declaredFreightBrlCents;
+                setDeclaredFreight(freightCents != null ? (freightCents / 100).toFixed(2) : '');
                 setItems(
                     loadedDraft.items.map((item) => ({
                         englishName: item.englishName,
@@ -163,6 +167,23 @@ export function CreateCarrierShipmentDialog({
             ),
         [items, draft, isThreeCq, threeCqByLine, composition],
     );
+
+    // Backend sem o campo (deploy fora de ordem): o campo nem aparece.
+    const freightEditable = isThreeCq && threeCq?.declaredFreightBrlCents !== undefined;
+    const defaultFreightCents = threeCq?.declaredFreightBrlCents ?? null;
+    const declaredFreightCents = useMemo(() => {
+        const value = Number(declaredFreight.replace(',', '.'));
+        return declaredFreight.trim() !== '' && Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null;
+    }, [declaredFreight]);
+    // Só vai no pedido o que foi editado; vazio ou igual = o padrão do backend.
+    const freightOverride =
+        freightEditable && declaredFreightCents !== null && declaredFreightCents !== defaultFreightCents
+            ? declaredFreightCents
+            : null;
+    // Com reserva viva da cotação: mudar o frete recria o pedido lá.
+    const reservedFreightCents = threeCq?.reservedFreightBrlCents ?? null;
+    const freightDiffersFromReservation =
+        reservedFreightCents !== null && freightOverride !== null && freightOverride !== reservedFreightCents;
 
     /** Depois de vincular um item: só o bloco da 3CQ muda (vínculos e avisos). */
     async function reloadThreeCq() {
@@ -240,6 +261,7 @@ export function CreateCarrierShipmentDialog({
                         };
                     }),
                     rememberOnProducts: isThreeCq ? false : remember,
+                    ...(isThreeCq && freightOverride !== null ? { declaredFreightBrlCents: freightOverride } : {}),
                 }),
             });
             onCreated(result);
@@ -478,6 +500,26 @@ export function CreateCarrierShipmentDialog({
                                 amount: isThreeCq ? brl(declaredTotalCents) : usd(declaredTotalCents),
                             })}
                         </p>
+                        {freightEditable && (
+                            <div className="grid gap-2">
+                                <Input
+                                    hint={t('threeCq.draft.freightHint')}
+                                    inputMode="decimal"
+                                    label={t('threeCq.draft.freightLabel')}
+                                    min={0}
+                                    onChange={(event) => setDeclaredFreight(event.target.value)}
+                                    step="0.01"
+                                    suffix="R$"
+                                    type="number"
+                                    value={declaredFreight}
+                                />
+                                {freightDiffersFromReservation && reservedFreightCents !== null && (
+                                    <Alert tone="warning">
+                                        <p>{t('threeCq.draft.freightChanged', { amount: brl(reservedFreightCents) })}</p>
+                                    </Alert>
+                                )}
+                            </div>
+                        )}
                         {!isThreeCq && (
                             <Checkbox
                                 checked={remember}
