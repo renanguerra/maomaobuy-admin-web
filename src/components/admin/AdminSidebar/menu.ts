@@ -5,6 +5,7 @@ import {
     ClipboardList,
     Coins,
     Gift,
+    Handshake,
     EyeOff,
     Contact,
     CreditCard,
@@ -54,6 +55,8 @@ export const MENU_AREAS: readonly MenuArea[] = [
                 also: ['/admin/sem-pacote'],
             },
             { key: 'unpacked', href: '/admin/sem-pacote', icon: PackageOpen },
+            // Cotações do portal B2B (fase 2): só em loja com o recurso `b2b`.
+            { key: 'b2bQuotes', href: '/admin/b2b', icon: Handshake },
             {
                 key: 'productRequests',
                 href: '/admin/pedidos-de-produto',
@@ -157,6 +160,7 @@ const ITEM_FEATURE: Partial<Record<MenuItemKey, string>> = {
     wholesale: 'wholesale',
     topUps: 'wallet',
     productRequests: 'productRequests',
+    b2bQuotes: 'b2b',
 };
 
 export function itemHasFeature(key: MenuItemKey, features: Record<string, boolean> | null): boolean {

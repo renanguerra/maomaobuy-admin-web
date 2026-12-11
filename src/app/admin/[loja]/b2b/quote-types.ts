@@ -1,0 +1,153 @@
+/**
+ * Cotações B2B no painel (fase 2). Formato das respostas da API admin:
+ * `maomaobuy-backend/docs/b2b-multiloja/fase-2.md`, seção 5.
+ */
+import type { StatusTone } from '@/components/admin/StatusPill/status-tone';
+
+export type QuoteRequestStatus = 'OPEN' | 'IN_PROGRESS' | 'PROPOSAL_SENT' | 'ACCEPTED' | 'CLOSED';
+export type QuoteVersionStatus = 'DRAFT' | 'SENT' | 'EXPIRED' | 'ACCEPTED' | 'DECLINED' | 'REPLACED';
+export type QuoteMode = 'IN_STOCK' | 'SOURCED';
+export type QuoteKind = 'ESTIMATE' | 'FIRM';
+
+export interface QueueRow {
+    id: string;
+    code: string;
+    status: QuoteRequestStatus;
+    urgent: boolean;
+    createdAt: string;
+    lastActivityAt: string;
+    nextStep: string | null;
+    nextStepDueAt: string | null;
+    assignee: { id: string; name: string } | null;
+    customer: { id: string; name: string };
+    itemCount: number;
+    stale: boolean;
+}
+
+export interface QueueCounts {
+    unassigned: number;
+    stale: number;
+    expiringWithin24h: number;
+}
+
+export interface RequestItem {
+    id: string;
+    productId: string | null;
+    productName: string | null;
+    productSlug: string | null;
+    sku: string | null;
+    description: string | null;
+    quantity: number;
+}
+
+export interface Offer {
+    id: string;
+    supplier: { id: string; name: string };
+    productId: string | null;
+    description: string | null;
+    requestItemId: string | null;
+    quantity: number;
+    moq: number | null;
+    unitPriceMinor: string;
+    leadDays: number | null;
+    validUntil: string;
+    expired: boolean;
+    hasAttachment: boolean;
+    note: string | null;
+    createdAt: string;
+}
+
+export interface VersionItem {
+    id: string;
+    requestItemId: string | null;
+    productId: string | null;
+    productName: string | null;
+    productSlug: string | null;
+    sku: string | null;
+    description: string | null;
+    quantity: number;
+    unitPriceMinor: string;
+    unitCostMinor: string | null;
+    offerId: string | null;
+    marginBp: number | null;
+    floorBp: number;
+}
+
+export interface QuoteVersion {
+    id: string;
+    number: number;
+    kind: QuoteKind;
+    status: QuoteVersionStatus;
+    validUntil: string | null;
+    depositMinor: string | null;
+    depositDueDays: number | null;
+    balanceDueDays: number | null;
+    freightEstimateMinor: string | null;
+    terms: string | null;
+    totalMinor: string;
+    sentAt: string | null;
+    decidedAt: string | null;
+    decisionReason: string | null;
+    items: VersionItem[];
+}
+
+export interface Quote {
+    id: string;
+    mode: QuoteMode;
+    versions: QuoteVersion[];
+}
+
+export interface QuoteEvent {
+    type: string;
+    body: string | null;
+    data: Record<string, unknown> | null;
+    actorAdminId: string | null;
+    actorUserId: string | null;
+    createdAt: string;
+}
+
+export interface QuoteDetail {
+    id: string;
+    code: string;
+    status: QuoteRequestStatus;
+    urgent: boolean;
+    note: string | null;
+    desiredBy: string | null;
+    nextStep: string | null;
+    nextStepDueAt: string | null;
+    lastActivityAt: string;
+    closedReason: string | null;
+    createdAt: string;
+    customer: { id: string; name: string; email: string };
+    assignee: { id: string; name: string } | null;
+    items: RequestItem[];
+    offers: Offer[];
+    quotes: Quote[];
+    events: QuoteEvent[];
+}
+
+export const REQUEST_TONE: Record<QuoteRequestStatus, StatusTone> = {
+    OPEN: 'warning',
+    IN_PROGRESS: 'info',
+    PROPOSAL_SENT: 'warning',
+    ACCEPTED: 'success',
+    CLOSED: 'neutral',
+};
+
+export const VERSION_TONE: Record<QuoteVersionStatus, StatusTone> = {
+    DRAFT: 'neutral',
+    SENT: 'warning',
+    EXPIRED: 'danger',
+    ACCEPTED: 'success',
+    DECLINED: 'danger',
+    REPLACED: 'neutral',
+};
+
+export function itemLabel(item: { productName: string | null; description: string | null; sku?: string | null }) {
+    const name = item.productName ?? item.description ?? '—';
+    return item.sku ? `${item.sku} · ${name}` : name;
+}
+
+export function percent(bp: number | null) {
+    return bp === null ? '—' : `${(bp / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+}

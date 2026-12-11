@@ -50,3 +50,14 @@ Documentação central (decisões, contratos de API, fases): `maomaobuy-backend/
 ### Testar sem o banco de produção
 
 O painel local aponta para o banco de produção. Para ver a navegação, suba uma API falsa que responda `POST /v1/admin-auth/login` (`{ token, admin }`), `GET /v1/admin-auth/me`, `GET /v1/stores/mine` e `GET /v1/dashboard/work-queue` (`{ stages: [] }`), e rode o build com `ADMIN_API_URL` apontando para ela.
+
+## Fase 2: cotações B2B
+
+Contratos da API: `maomaobuy-backend/docs/b2b-multiloja/fase-2.md` (seção 5).
+
+- Menu: "Cotações B2B" na área Operação (`b2bQuotes`, `/admin/<loja>/b2b`), só em loja com o recurso `b2b` (`ITEM_FEATURE`). `b2b` entrou em `STORE_SEGMENTS`.
+- `/admin/<loja>/b2b` (`QuoteQueuePage`): contadores (`GET /b2b/queue/counts`), abas Sem responsável | Minhas | Todas, busca por código/cliente/e-mail, filtros no endereço (`fila`, `busca`, `pagina`). Urgente e "parada 24 h" aparecem por ícone. "Assumir" leva à mesa; se outra pessoa assumiu antes, a API responde 409 e a lista recarrega.
+- `/admin/<loja>/b2b/<id>` (`QuoteDeskPage`, a mesa): cabeçalho com assumir, devolver, transferir (`GET /b2b/team`), urgência e encerrar; itens pedidos e observação; próximo passo; ofertas (`OffersSection`, diálogo de registrar oferta com fornecedor de `GET /suppliers?kind=PRODUCT`); propostas (`ProposalsSection`): uma por modo, rascunho editável (tipo, validade, sinal e prazos, frete estimado, itens com oferta, preço e custo, margem e mínima por linha), "Enviar" salva e envia, e a lista de problemas do 400 aparece no rascunho; versões enviadas só leitura, "Nova versão" copia a última. Linha do tempo com nota interna ou mensagem ao lojista.
+- Sem TOTP: nada aqui move dinheiro (a margem mínima é conferida na API).
+- Textos no namespace `b2bQuotes` dos dois dicionários.
+- Conferido no navegador com API falsa: fila, mesa, envio bloqueado mostrando os problemas, item de menu só na loja com B2B.
