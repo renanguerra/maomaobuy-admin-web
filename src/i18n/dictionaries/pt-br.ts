@@ -94,7 +94,7 @@ export const ptBR = {
             products: 'Produtos da loja',
             coinShop: 'CoinShop',
             checkoutAddons: 'Leve junto',
-            sale: 'Sale',
+            sale: 'Destaques',
             boxes: 'Boxes',
             categories: 'Categorias',
             orders: 'Pedidos',
@@ -1692,7 +1692,8 @@ export const ptBR = {
                 modelHintDETAILED: 'Colunas de marca, nome em chinês e volumes, com rótulos em inglês e chinês.',
                 modelHintSIMPLE: 'Só em inglês, com o frete como linha do invoice.',
                 modelHintABC_LEO: 'Bilíngue (inglês e chinês), com volumes em caixas e sem linha de frete.',
-                modelHintMIYU: 'Modelo da Miyu Express: bilíngue, com marca, material, uso e frete pago; exportador HiMao Limited.',
+                modelHintMIYU:
+                    'Modelo da Miyu Express: bilíngue, com marca, material, uso e frete pago; exportador HiMao Limited.',
                 shipperNone: 'Não preencher',
                 shipperCustom: 'Personalizado',
                 shipper: 'Exportador',
@@ -1759,8 +1760,10 @@ export const ptBR = {
                 dispatch: 'Pacote despachado.',
                 correctDispatch: 'Dados de rastreio corrigidos.',
                 changeLine: 'Linha trocada, sem diferença para o cliente.',
-                changeLineCredited: 'Linha trocada. {{amount}} voltaram ao saldo do cliente, que foi avisado por e-mail.',
-                changeLineDue: 'Linha trocada. O cliente foi avisado para pagar a diferença de {{amount}}; o despacho espera o pagamento.',
+                changeLineCredited:
+                    'Linha trocada. {{amount}} voltaram ao saldo do cliente, que foi avisado por e-mail.',
+                changeLineDue:
+                    'Linha trocada. O cliente foi avisado para pagar a diferença de {{amount}}; o despacho espera o pagamento.',
                 importTax: 'Imposto do envio atualizado.',
                 statusOverridden: 'Status do pacote alterado.',
                 trackingAdvanced: 'Rastreio atualizado.',
@@ -1837,7 +1840,8 @@ export const ptBR = {
                         freight: 'Frete',
                         freightNote: 'Custo + margem de hoje.',
                         tax: 'Imposto (II + ICMS)',
-                        taxDetail: 'II {{ii}} + ICMS {{icms}} · CIF {{cif}} (declarado {{declared}} + frete). Estimativa pela fórmula da 3CQ.',
+                        taxDetail:
+                            'II {{ii}} + ICMS {{icms}} · CIF {{cif}} (declarado {{declared}} + frete). Estimativa pela fórmula da 3CQ.',
                         total: 'Total',
                         totalNote: 'O imposto exato vem da 3CQ ao salvar e entra no valor cobrado.',
                         blockUnlinked: 'Vincule {{count}} produto(s) à 3CQ antes de salvar.',
@@ -1916,8 +1920,7 @@ export const ptBR = {
                     line: 'Linha do envio',
                     lineHint: 'A linha define modalidade, transportadora e quem entrega.',
                     realCost: 'Custo real nesta linha',
-                    realCostHint:
-                        'A linha mudou. Cotado: {{quoted}}. O custo entra no lucro e no preço aprendido.',
+                    realCostHint: 'A linha mudou. Cotado: {{quoted}}. O custo entra no lucro e no preço aprendido.',
                     lineLockedHint:
                         'O frete foi pago nesta linha, e o pacote só sai por ela. Para outra, use "Trocar linha": o cliente recebe ou paga a diferença.',
                     sendTo: 'Enviar do armazém para {{carrier}}',
@@ -2245,26 +2248,53 @@ export const ptBR = {
         },
     },
     sale: {
-        title: 'Sale',
-        description: 'Produtos da faixa Sale da home, logo abaixo da pré-venda. O preço atual vira o "antes" e o site mostra antes, agora e o desconto.',
+        title: 'Destaques',
+        description:
+            'Faixa Destaques da home, logo abaixo da pré-venda: os produtos destacados pela equipe primeiro e depois os em sale. Destacar não muda o preço; na sale o preço atual vira o "antes" e o site mostra antes, agora e o desconto.',
         truncatedTitle: 'Lista parcial',
-        truncated: 'Mostrando {{shown}} de {{total}} produtos na sale.',
-        add: 'Adicionar produto',
-        loadError: 'Não foi possível carregar a sale.',
-        emptyTitle: 'Nenhum produto na sale',
-        emptyDescription: 'Sem produto, a faixa Sale não aparece na home.',
+        truncated: 'Mostrando {{shown}} de {{total}} produtos nos destaques.',
+        add: 'Pôr em sale',
+        feature: 'Destacar produto',
+        loadError: 'Não foi possível carregar os destaques.',
+        emptyTitle: 'Nenhum produto nos destaques',
+        emptyDescription: 'Sem produto destacado ou em sale, a faixa Destaques não aparece na home.',
+        reasonFeatured: 'Destaque',
+        reasonSale: 'Sale',
+        hiddenUnpublished: 'Não publicado · fora da home',
+        hiddenSoldOut: 'Esgotado · fora da home',
+        putOnSale: 'Pôr em sale',
+        unfeature: 'Tirar do destaque',
+        unfeatureTitle: 'Tirar do destaque?',
+        unfeatureConfirm: '"{{name}}" sai da faixa Destaques. O preço não muda.',
+        unfeatured: 'Produto saiu do destaque.',
+        featured: 'Produto destacado.',
+        featureAgain: 'Destacar',
         inactive: 'sem desconto',
         changePrice: 'Mudar preço',
         remove: 'Tirar da sale',
         removeTitle: 'Tirar da sale?',
-        removeConfirm: '"{{name}}" volta ao preço de antes ({{price}}) e sai da faixa Sale.',
+        removeConfirm:
+            '"{{name}}" volta ao preço de antes ({{price}}). Se não estiver destacado, sai da faixa Destaques.',
         removed: 'Produto saiu da sale.',
         saved: 'Sale salva.',
-        columns: { product: 'Produto', before: 'Antes', now: 'Agora', discount: 'Desconto', actions: 'Ações' },
+        columns: {
+            product: 'Produto',
+            reason: 'Por quê',
+            before: 'Antes',
+            now: 'Agora',
+            discount: 'Desconto',
+            actions: 'Ações',
+        },
         dialog: {
-            addTitle: 'Adicionar à sale',
+            featureTitle: 'Destacar produto',
+            featureDescription: 'O produto entra na faixa Destaques da home com o preço de hoje.',
+            featureConfirm: 'Destacar',
+            alreadyFeatured: 'já destacado',
+            current: 'Preço: {{price}}',
+            addTitle: 'Pôr em sale',
             editTitle: 'Mudar preço da sale',
-            description: 'O cliente paga o preço da sale; o de antes aparece riscado. Carrinho e checkout usam o preço novo na hora.',
+            description:
+                'O cliente paga o preço da sale; o de antes aparece riscado. Carrinho e checkout usam o preço novo na hora.',
             confirm: 'Salvar sale',
             before: 'Antes: {{price}}',
             changeProduct: 'Trocar',
@@ -4160,7 +4190,8 @@ export const ptBR = {
             threeCqTax: 'Imposto (DDP, sai do saldo)',
             threeCqTaxValue: '{{total}} — II {{importTax}} + ICMS {{icms}}',
             threeCqException: 'Erro na 3CQ',
-            threeCqExceptionHint: 'Corrija o problema (no produto da 3CQ ou no saldo) e use "Tentar despachar de novo". O pedido na 3CQ é o mesmo; nada é criado de novo.',
+            threeCqExceptionHint:
+                'Corrija o problema (no produto da 3CQ ou no saldo) e use "Tentar despachar de novo". O pedido na 3CQ é o mesmo; nada é criado de novo.',
             threeCqAwaitingPayment: 'Pedido "a pagar" na 3CQ',
             threeCqAwaitingPaymentHint:
                 'A 3CQ só gera a etiqueta depois do pagamento. Confira o saldo da conta na 3CQ e clique em Atualizar.',
@@ -4221,7 +4252,8 @@ export const ptBR = {
         },
         create: {
             confirmTitle: 'Criar o envio na transportadora?',
-            confirmDescription: 'O pedido é criado agora na {{carrier}}, pela linha {{line}}. Para desfazer, é preciso cancelar o envio.',
+            confirmDescription:
+                'O pedido é criado agora na {{carrier}}, pela linha {{line}}. Para desfazer, é preciso cancelar o envio.',
             title: 'Gerar envio na transportadora',
             description:
                 'Cria o envio na transportadora da linha escolhida (Westlink ou 3CQ), busca o número de rastreio e guarda a etiqueta. A transportadora cobra por este envio.',
@@ -4361,8 +4393,10 @@ export const ptBR = {
             missingSaleUrl: '{{count}} item(ns) sem link de venda. Preencha no vínculo para liberar o envio.',
             paid: 'pago {{amount}}/un.',
             freightLabel: 'Frete declarado à 3CQ',
-            freightHint: 'Vai no pedido da 3CQ e entra no CIF, a base do imposto. Vem do custo do frete (ou do que foi na cotação); 0 = sem frete declarado; vazio = o padrão.',
-            freightChanged: 'Diferente do frete da cotação ({{amount}}): o pedido reservado na 3CQ será cancelado e outro criado com este valor. Se o imposto mudar, a diferença fica conosco.',
+            freightHint:
+                'Vai no pedido da 3CQ e entra no CIF, a base do imposto. Vem do custo do frete (ou do que foi na cotação); 0 = sem frete declarado; vazio = o padrão.',
+            freightChanged:
+                'Diferente do frete da cotação ({{amount}}): o pedido reservado na 3CQ será cancelado e outro criado com este valor. Se o imposto mudar, a diferença fica conosco.',
         },
     },
     vitrinePicker: {
@@ -4476,14 +4510,16 @@ export const ptBR = {
             },
         },
         import: {
-            description: 'Cole ou abra um JSON com a lista de produtos. As fotos vêm por link: o sistema baixa, converte e guarda.',
+            description:
+                'Cole ou abra um JSON com a lista de produtos. As fotos vêm por link: o sistema baixa, converte e guarda.',
             template: 'Baixar modelo',
             json: 'JSON dos produtos',
             hint: 'Campos: title, priceBrl (reais, o valor declarado), declaredNamePt, declaredNameZh, hsCode (NCM), weightGrams, hasBattery (declaração da 3CQ), category, description, specs ({ "Material": "ABS" }), images (links https, a primeira é a principal), isActive.',
             declarationRead: '3CQ lido: {{fields}}',
             declarationNone: '3CQ: sem declaração no JSON',
             declarationIncomplete: 'Importado, mas a declaração da 3CQ ficou incompleta. Falta: {{fields}}',
-            declarationLost: 'Importado, mas a declaração não ficou salva (o JSON trazia {{fields}}). Avise o suporte com este item.',
+            declarationLost:
+                'Importado, mas a declaração não ficou salva (o JSON trazia {{fields}}). Avise o suporte com este item.',
             openFile: 'Abrir arquivo .json',
             validate: 'Conferir',
             run: 'Importar {{count}} produto(s)',

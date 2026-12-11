@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BadgePercent, Pencil, Plus, X } from 'lucide-react';
+import { BadgePercent, Pencil, Plus, Star, X } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
 import { DataTable, type DataTableColumn } from '@/components/admin/DataTable';
 import { EmptyState } from '@/components/admin/EmptyState';
@@ -18,6 +18,21 @@ import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
 import { cny, type AdminProduct, type Page } from '@/types/api';
 
+/** Na sale: tem preço de antes guardado (mesmo que o desconto já não valha). */
+function onSale(product: AdminProduct): boolean {
+    return Boolean(product.saleCompareAtAmountMinor);
+}
+
+/**
+ * Por que o produto não aparece na faixa da home, se não aparece: a home só
+ * mostra publicado e com estoque (ou sob demanda).
+ */
+function hiddenReason(product: AdminProduct): 'sale.hiddenUnpublished' | 'sale.hiddenSoldOut' | null {
+    if (!product.isPublished) return 'sale.hiddenUnpublished';
+    if (product.stock <= 0 && !product.isOnDemand) return 'sale.hiddenSoldOut';
+    return null;
+}
+
 /** Preço de antes: o guardado na sale ou, fora dela, o preço atual. */
 function beforeOf(product: AdminProduct): string {
     return product.saleCompareAtAmountMinor ?? product.sourceAmountMinor;
@@ -30,11 +45,12 @@ function discountPercent(product: AdminProduct): number {
 }
 
 /**
- * Sale da home (08/12/2026): a equipe escolhe os produtos e o preço da sale;
- * o preço atual vira o "antes". O site mostra antes, agora e o desconto na
- * faixa Sale, logo abaixo da pré-venda. Tirar da sale volta ao preço de antes.
+ * Destaques da home (12/12/2026, antes "Sale"): a faixa logo abaixo da
+ * pré-venda junta os produtos destacados pela equipe (sem mexer no preço) e
+ * os em sale (o preço atual vira o "antes"; tirar da sale volta a ele). Um
+ * produto pode estar nos dois.
  */
-export function SalePage() {
+export function HighlightsPage() {
     const { t } = useTranslation();
     const { notify } = useToast();
     const confirm = useConfirm();
@@ -42,9 +58,10 @@ export function SalePage() {
     const [total, setTotal] = useState(0);
     const [error, setError] = useState<string>();
     const [editing, setEditing] = useState<AdminProduct | 'new'>();
+    const [featuring, setFeaturing] = useState(false);
 
     const load = useCallback(() => {
-        const query = new URLSearchParams({ onSale: 'true', kind: 'STORE', limit: '100' });
+        const query = new URLSearchParams({ highlighted: 'true', kind: 'STORE', limit: '100' });
         api<Page<AdminProduct>>(`/products?${query.toString()}`)
             .then((page) => {
                 setProducts(page.data);
@@ -77,6 +94,29 @@ export function SalePage() {
         }
     }
 
+    async function setFeatured(product: AdminProduct, featured: boolean) {
+        if (!featured) {
+            const ok = await confirm({
+                title: t('sale.unfeatureTitle'),
+                description: t('sale.unfeatureConfirm', { name: product.name }),
+                confirmLabel: t('sale.unfeature'),
+                tone: 'danger',
+            });
+            if (!ok) return;
+        }
+        try {
+            await api<AdminProduct>(`/products/${product.id}/featured`, { method: featured ? 'PUT' : 'DELETE' });
+            notify({ tone: 'success', title: t(featured ? 'sale.featured' : 'sale.unfeatured') });
+            load();
+        } catch (err) {
+            notify({
+                tone: 'danger',
+                title: t('common.errors.actionTitle'),
+                description: err instanceof ApiError ? err.message : t('common.errors.generic'),
+            });
+        }
+    }
+
     const columns: DataTableColumn<AdminProduct>[] = [
         {
             key: 'product',
@@ -91,10 +131,34 @@ export function SalePage() {
             ),
         },
         {
+            key: 'reason',
+            header: t('sale.columns.reason'),
+            cell: (product) => (
+                <span className="flex flex-wrap gap-1.5">
+                    {product.featuredAt && (
+                        <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-night-accent-surface dark:text-night-accent">
+                            {t('sale.reasonFeatured')}
+                        </span>
+                    )}
+                    {onSale(product) && (
+                        <span className="rounded-full bg-origin-50 px-2 py-0.5 text-xs font-semibold text-origin-700 dark:bg-night-coral-surface dark:text-night-coral">
+                            {t('sale.reasonSale')}
+                        </span>
+                    )}
+                    {hiddenReason(product) && (
+                        <span className="rounded-full bg-warm-200 px-2 py-0.5 text-xs font-semibold text-muted dark:bg-night-raised dark:text-night-muted">
+                            {t(hiddenReason(product)!)}
+                        </span>
+                    )}
+                </span>
+            ),
+        },
+        {
             key: 'before',
             header: t('sale.columns.before'),
             numeric: true,
-            cell: (product) => <span className="mm-data line-through">{cny(beforeOf(product))}</span>,
+            cell: (product) =>
+                onSale(product) ? <span className="mm-data line-through">{cny(beforeOf(product))}</span> : '—',
         },
         {
             key: 'now',
@@ -107,6 +171,7 @@ export function SalePage() {
             header: t('sale.columns.discount'),
             numeric: true,
             cell: (product) => {
+                if (!onSale(product)) return '—';
                 const percent = discountPercent(product);
                 // Preço editado acima do antes: o site já não mostra a sale.
                 return percent > 0 ? `-${percent}%` : t('sale.inactive');
@@ -116,22 +181,38 @@ export function SalePage() {
             key: 'actions',
             header: <span className="sr-only">{t('sale.columns.actions')}</span>,
             cell: (product) => (
-                <span className="flex justify-end gap-2">
+                <span className="flex flex-wrap justify-end gap-2">
                     <Button
                         leadingIcon={<Pencil className="h-4 w-4" aria-hidden="true" />}
                         onClick={() => setEditing(product)}
                         size="small"
                         variant="secondary"
                     >
-                        {t('sale.changePrice')}
+                        {onSale(product) ? t('sale.changePrice') : t('sale.putOnSale')}
                     </Button>
+                    {onSale(product) && (
+                        <Button
+                            leadingIcon={<X className="h-4 w-4" aria-hidden="true" />}
+                            onClick={() => void remove(product)}
+                            size="small"
+                            variant="ghost"
+                        >
+                            {t('sale.remove')}
+                        </Button>
+                    )}
                     <Button
-                        leadingIcon={<X className="h-4 w-4" aria-hidden="true" />}
-                        onClick={() => void remove(product)}
+                        leadingIcon={
+                            product.featuredAt ? (
+                                <X className="h-4 w-4" aria-hidden="true" />
+                            ) : (
+                                <Star className="h-4 w-4" aria-hidden="true" />
+                            )
+                        }
+                        onClick={() => void setFeatured(product, !product.featuredAt)}
                         size="small"
                         variant="ghost"
                     >
-                        {t('sale.remove')}
+                        {product.featuredAt ? t('sale.unfeature') : t('sale.featureAgain')}
                     </Button>
                 </span>
             ),
@@ -144,9 +225,21 @@ export function SalePage() {
                 title={t('sale.title')}
                 description={t('sale.description')}
                 actions={
-                    <Button leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => setEditing('new')}>
-                        {t('sale.add')}
-                    </Button>
+                    <>
+                        <Button
+                            leadingIcon={<Star className="h-4 w-4" aria-hidden="true" />}
+                            onClick={() => setFeaturing(true)}
+                        >
+                            {t('sale.feature')}
+                        </Button>
+                        <Button
+                            leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                            onClick={() => setEditing('new')}
+                            variant="secondary"
+                        >
+                            {t('sale.add')}
+                        </Button>
+                    </>
                 }
             />
             {error && (
@@ -176,8 +269,21 @@ export function SalePage() {
                     }
                 />
             </SectionCard>
+            {featuring && (
+                <SaleDialog
+                    mode="feature"
+                    initial={undefined}
+                    onClose={() => setFeaturing(false)}
+                    onSaved={() => {
+                        setFeaturing(false);
+                        notify({ tone: 'success', title: t('sale.featured') });
+                        load();
+                    }}
+                />
+            )}
             {editing && (
                 <SaleDialog
+                    mode="sale"
                     initial={editing === 'new' ? undefined : editing}
                     onClose={() => setEditing(undefined)}
                     onSaved={() => {
@@ -191,12 +297,17 @@ export function SalePage() {
     );
 }
 
-/** Escolhe o produto (só ao adicionar) e o preço da sale; mostra antes e desconto. */
+/**
+ * Escolhe o produto (só ao adicionar) e, na sale, o preço; mostra antes e
+ * desconto. Em `feature` só escolhe o produto: destacar não mexe no preço.
+ */
 function SaleDialog({
+    mode,
     initial,
     onClose,
     onSaved,
 }: {
+    mode: 'sale' | 'feature';
     initial: AdminProduct | undefined;
     onClose: () => void;
     onSaved: () => void;
@@ -230,7 +341,7 @@ function SaleDialog({
 
     const before = product ? Number(beforeOf(product)) : 0;
     const price = Number(priceMinor || '0');
-    const valid = Boolean(product) && price > 0 && price < before;
+    const valid = mode === 'feature' ? Boolean(product) : Boolean(product) && price > 0 && price < before;
     const percent = valid ? Math.floor(((before - price) / before) * 100) : 0;
 
     async function save() {
@@ -238,10 +349,12 @@ function SaleDialog({
         setSaving(true);
         setError(undefined);
         try {
-            await api<AdminProduct>(`/products/${product.id}/sale`, {
-                method: 'PUT',
-                body: JSON.stringify({ salePriceMinor: String(price) }),
-            });
+            if (mode === 'feature') await api<AdminProduct>(`/products/${product.id}/featured`, { method: 'PUT' });
+            else
+                await api<AdminProduct>(`/products/${product.id}/sale`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ salePriceMinor: String(price) }),
+                });
             onSaved();
         } catch (err) {
             setError(err instanceof ApiError ? err.message : t('common.errors.generic'));
@@ -253,20 +366,26 @@ function SaleDialog({
     return (
         <Modal
             closeLabel={t('common.closeAria')}
-            description={t('sale.dialog.description')}
+            description={mode === 'feature' ? t('sale.dialog.featureDescription') : t('sale.dialog.description')}
             footer={
                 <>
                     <Button disabled={saving} onClick={onClose} type="button" variant="ghost">
                         {t('common.actions.cancel')}
                     </Button>
                     <Button disabled={!valid} loading={saving} onClick={() => void save()} type="button">
-                        {t('sale.dialog.confirm')}
+                        {mode === 'feature' ? t('sale.dialog.featureConfirm') : t('sale.dialog.confirm')}
                     </Button>
                 </>
             }
             onClose={onClose}
             open
-            title={initial ? t('sale.dialog.editTitle') : t('sale.dialog.addTitle')}
+            title={
+                mode === 'feature'
+                    ? t('sale.dialog.featureTitle')
+                    : initial && onSale(initial)
+                      ? t('sale.dialog.editTitle')
+                      : t('sale.dialog.addTitle')
+            }
         >
             <div className="grid gap-4">
                 {error && (
@@ -281,7 +400,9 @@ function SaleDialog({
                                 {product.name}
                             </span>
                             <span className="mm-data block text-xs text-muted dark:text-night-muted">
-                                {t('sale.dialog.before', { price: cny(beforeOf(product)) })}
+                                {mode === 'feature'
+                                    ? t('sale.dialog.current', { price: cny(product.sourceAmountMinor) })
+                                    : t('sale.dialog.before', { price: cny(beforeOf(product)) })}
                             </span>
                         </span>
                         {!initial && (
@@ -319,7 +440,9 @@ function SaleDialog({
                                                 </span>
                                                 <span className="mm-data block text-xs text-muted dark:text-night-muted">
                                                     {cny(option.sourceAmountMinor)}
-                                                    {option.saleCompareAtAmountMinor && ` · ${t('sale.dialog.alreadyOnSale')}`}
+                                                    {option.saleCompareAtAmountMinor &&
+                                                        ` · ${t('sale.dialog.alreadyOnSale')}`}
+                                                    {option.featuredAt && ` · ${t('sale.dialog.alreadyFeatured')}`}
                                                 </span>
                                             </span>
                                             <Button
@@ -339,7 +462,7 @@ function SaleDialog({
                         )}
                     </>
                 )}
-                {product && (
+                {product && mode === 'sale' && (
                     <CurrencyInput
                         currency="CNY"
                         error={priceMinor && !valid ? t('sale.dialog.priceError') : undefined}
