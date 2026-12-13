@@ -20,7 +20,7 @@ import { storeHref } from '@/services/admin/store-paths';
 import { useAdminAccountAuth } from '@/services/auth/admin-account-auth';
 import { api, ApiError } from '@/services/api';
 import { formatDate } from '@/types/api';
-import { itemLabel, REQUEST_TONE, type QuoteDetail } from '../quote-types';
+import { itemLabel, REQUEST_TONE, toLocalInput, type QuoteDetail } from '../quote-types';
 import { OffersSection } from './OffersSection';
 import { ProposalsSection } from './ProposalsSection';
 
@@ -73,12 +73,14 @@ export function QuoteDeskPage() {
                     tone: 'danger',
                     title: caught instanceof ApiError ? caught.message : t('b2bQuotes.loadError'),
                 });
+                // 409: alguém mexeu antes (assumiu, enviou, encerrou). Mostra o estado de agora.
+                if (caught instanceof ApiError && caught.status === 409) load();
                 return false;
             } finally {
                 setBusy(false);
             }
         },
-        [notify, t],
+        [load, notify, t],
     );
 
     if (error)
@@ -263,7 +265,8 @@ type Act = (path: string, method: 'POST' | 'PUT', body?: unknown, success?: stri
 function NextStepForm({ detail, busy, onSave }: { detail: QuoteDetail; busy: boolean; onSave: Act }) {
     const { t } = useTranslation();
     const [text, setText] = useState(detail.nextStep ?? '');
-    const [dueAt, setDueAt] = useState(detail.nextStepDueAt ? detail.nextStepDueAt.slice(0, 16) : '');
+    // A API guarda em UTC; o campo mostra no fuso de quem usa (antes andava 3 h a cada salvar).
+    const [dueAt, setDueAt] = useState(toLocalInput(detail.nextStepDueAt));
 
     function submit(event: FormEvent) {
         event.preventDefault();

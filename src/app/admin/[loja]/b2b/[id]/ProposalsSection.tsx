@@ -17,6 +17,7 @@ import { cny, formatDate } from '@/types/api';
 import {
     itemLabel,
     percent,
+    toLocalInput,
     VERSION_TONE,
     type Quote,
     type QuoteDetail,
@@ -43,7 +44,12 @@ export function ProposalsSection({
     replace: (next: QuoteDetail) => void;
 }) {
     const { t } = useTranslation();
-    const [mode, setMode] = useState<QuoteMode>('IN_STOCK');
+    // Uma proposta por modo: só oferece o modo que ainda não tem proposta.
+    const freeModes = (['IN_STOCK', 'SOURCED'] as const).filter(
+        (value) => !detail.quotes.some((quote) => quote.mode === value),
+    );
+    const [picked, setPicked] = useState<QuoteMode>('IN_STOCK');
+    const mode = freeModes.includes(picked as (typeof freeModes)[number]) ? picked : freeModes[0];
     const active = detail.status !== 'CLOSED' && detail.status !== 'ACCEPTED';
 
     return (
@@ -51,12 +57,12 @@ export function ProposalsSection({
             title={t('b2bQuotes.desk.proposals')}
             description={t('b2bQuotes.desk.proposalsHint')}
             action={
-                active ? (
+                active && mode ? (
                     <span className="flex flex-wrap items-end gap-2">
                         <Select
                             label={t('b2bQuotes.desk.mode')}
-                            onChange={(event) => setMode(event.target.value as QuoteMode)}
-                            options={(['IN_STOCK', 'SOURCED'] as const).map((value) => ({
+                            onChange={(event) => setPicked(event.target.value as QuoteMode)}
+                            options={freeModes.map((value) => ({
                                 value,
                                 label: t(`b2bQuotes.mode.${value}`),
                             }))}
@@ -113,6 +119,9 @@ function QuoteBlock({
     const { t } = useTranslation();
     const latest = quote.versions[0];
     const hasDraft = quote.versions.some((version) => version.status === 'DRAFT');
+    // Os problemas do envio ficam aqui, fora do editor: salvar troca os itens
+    // e o editor volta a nascer com a margem recalculada pelo servidor.
+    const [problems, setProblems] = useState<string[]>([]);
     return (
         <div className="rounded-xl border border-line p-4 dark:border-night-line">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -137,8 +146,10 @@ function QuoteBlock({
                             replace={replace}
                             busy={busy}
                             detail={detail}
-                            key={version.id}
+                            key={draftKey(version)}
+                            problems={problems}
                             quote={quote}
+                            setProblems={setProblems}
                             version={version}
                         />
                     ) : (
@@ -219,12 +230,16 @@ function toLines(version: QuoteVersion): LineState[] {
     }));
 }
 
-const toLocalInput = (value: string | null) => {
-    if (!value) return '';
-    const date = new Date(value);
-    const offset = date.getTimezoneOffset() * 60_000;
-    return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-};
+/**
+ * O editor guarda o que se digita; a margem e a mínima de cada linha vêm do
+ * servidor. Salvar troca os itens (ids novos), e a chave nova faz o editor
+ * recomeçar com os números recalculados.
+ */
+const draftKey = (version: QuoteVersion) =>
+    `${version.id}:${version.items.map((item) => `${item.id}/${item.marginBp ?? ''}`).join(',')}`;
+
+/** Preço inteiro em fen, maior que zero (a API recusa zero). */
+const POSITIVE_MINOR = /^[1-9]\d*$/;
 
 function DraftEditor({
     version,
@@ -233,6 +248,8 @@ function DraftEditor({
     busy,
     act,
     replace,
+    problems,
+    setProblems,
 }: {
     replace: (next: QuoteDetail) => void;
     version: QuoteVersion;
@@ -240,6 +257,8 @@ function DraftEditor({
     detail: QuoteDetail;
     busy: boolean;
     act: Act;
+    problems: string[];
+    setProblems: (problems: string[]) => void;
 }) {
     const { t } = useTranslation();
     const { notify } = useToast();
@@ -251,8 +270,9 @@ function DraftEditor({
     const [freight, setFreight] = useState(version.freightEstimateMinor ?? '0');
     const [terms, setTerms] = useState(version.terms ?? '');
     const [lines, setLines] = useState<LineState[]>(toLines(version));
-    const [problems, setProblems] = useState<string[]>([]);
     const [sending, setSending] = useState(false);
+    /** Linhas que a API recusaria: barram salvar e enviar. */
+    const [lineErrors, setLineErrors] = useState<string[]>([]);
 
     const total = lines.reduce(
         (sum, line) => sum + BigInt(line.unitPriceMinor || '0') * BigInt(line.quantity || '0'),
@@ -284,12 +304,14 @@ function DraftEditor({
         setLines((current) => [...current, ...added]);
     }
 
+    const firm = kind === 'FIRM';
     const body = () => ({
         kind,
         validUntil: validUntil ? new Date(validUntil).toISOString() : null,
-        depositMinor: deposit !== '0' ? deposit : null,
-        depositDueDays: depositDays ? Number(depositDays) : null,
-        balanceDueDays: balanceDays ? Number(balanceDays) : null,
+        // Estimativa não tem sinal nem prazos: os campos ficam escondidos e não vão.
+        depositMinor: firm && deposit !== '0' ? deposit : null,
+        depositDueDays: firm && depositDays ? Number(depositDays) : null,
+        balanceDueDays: firm && deposit !== '0' && balanceDays ? Number(balanceDays) : null,
         freightEstimateMinor: freight !== '0' ? freight : null,
         terms: terms.trim() || null,
         items: lines.map((line) => ({
@@ -303,21 +325,45 @@ function DraftEditor({
         })),
     });
 
+    /**
+     * A API recusa linha sem preço ou sem quantidade até no rascunho (e a
+     * mensagem de validação dela é genérica): confere aqui antes.
+     */
+    function lineProblems(): string[] {
+        return lines.flatMap((line) => [
+            ...(POSITIVE_MINOR.test(line.unitPriceMinor) ? [] : [t('b2bQuotes.draft.linePrice', { line: line.label })]),
+            ...(/^[1-9]\d*$/.test(line.quantity) ? [] : [t('b2bQuotes.draft.lineQuantity', { line: line.label })]),
+        ]);
+    }
+
     async function save() {
+        const invalid = lineProblems();
+        setLineErrors(invalid);
         setProblems([]);
+        if (invalid.length) return;
         await act(`/b2b/quote-versions/${version.id}`, 'PUT', body(), t('b2bQuotes.saved'));
     }
 
     async function send() {
-        setSending(true);
+        const invalid = lineProblems();
+        setLineErrors(invalid);
         setProblems([]);
+        if (invalid.length) return;
+        setSending(true);
+        let saved: QuoteDetail | undefined;
         try {
             // Salva o que está na tela e envia; o 400 do envio traz todos os problemas.
-            await api(`/b2b/quote-versions/${version.id}`, { method: 'PUT', body: JSON.stringify(body()) });
+            saved = await api<QuoteDetail>(`/b2b/quote-versions/${version.id}`, {
+                method: 'PUT',
+                body: JSON.stringify(body()),
+            });
             const sent = await api<QuoteDetail>(`/b2b/quote-versions/${version.id}/send`, { method: 'POST' });
             replace(sent);
+            setProblems([]);
             notify({ tone: 'success', title: t('b2bQuotes.sent') });
         } catch (caught) {
+            // O rascunho foi salvo: mostra a margem recalculada junto dos problemas.
+            if (saved) replace(saved);
             const list =
                 caught instanceof ApiError &&
                 typeof caught.body === 'object' &&
@@ -487,6 +533,16 @@ function DraftEditor({
                 rows={2}
                 value={terms}
             />
+
+            {lineErrors.length > 0 && (
+                <Alert tone="danger" title={t('b2bQuotes.draft.fixLines')}>
+                    <ul className="m-0 pl-4">
+                        {lineErrors.map((problem) => (
+                            <li key={problem}>{problem}</li>
+                        ))}
+                    </ul>
+                </Alert>
+            )}
 
             {problems.length > 0 && (
                 <Alert tone="danger" title={t('b2bQuotes.draft.problems')}>

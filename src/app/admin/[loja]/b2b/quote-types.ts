@@ -148,6 +148,14 @@ export function itemLabel(item: { productName: string | null; description: strin
     return item.sku ? `${item.sku} · ${name}` : name;
 }
 
+/** Data da API (UTC) no formato do `<input type="datetime-local">`, no fuso de quem usa. */
+export function toLocalInput(value: string | null) {
+    if (!value) return '';
+    const date = new Date(value);
+    const offset = date.getTimezoneOffset() * 60_000;
+    return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
 export function percent(bp: number | null) {
     return bp === null ? '—' : `${(bp / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 }
