@@ -903,6 +903,7 @@ export const zhHans: Messages = {
                 minMarginHint:
                     '按批发价计算。留空使用设置中的默认值。低于此利润率的价格对任何角色都会被拒绝；设置后必须填写成本。',
                 minMarginPlaceholder: '默认',
+                minMarginInvalid: '最低利润率无效：请填写 0 到 99.99 的数字（如 15 或 12.5），或留空使用默认值。',
             },
             shippingStock: {
                 title: '运费与库存',

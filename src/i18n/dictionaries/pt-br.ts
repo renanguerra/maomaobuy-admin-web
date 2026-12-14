@@ -929,6 +929,8 @@ export const ptBR = {
                 minMarginHint:
                     'Sobre o preço de atacado. Vazio usa o padrão das configurações. Preço abaixo é recusado para qualquer papel; com margem, o custo é obrigatório.',
                 minMarginPlaceholder: 'Padrão',
+                minMarginInvalid:
+                    'Margem mínima inválida: use um número de 0 a 99,99 (ex.: 15 ou 12,5) ou deixe vazio para usar o padrão.',
             },
             shippingStock: {
                 title: 'Frete e estoque',
