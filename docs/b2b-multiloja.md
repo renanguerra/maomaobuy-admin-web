@@ -93,6 +93,20 @@ Revisão de #96, #97 e #99 contra `maomaobuy-backend/docs/b2b-multiloja/` (branc
 | Baixa | Diálogo de oferta lista os 100 primeiros fornecedores, ativos ou não. |
 | Baixa | Margem mínima digitada inválida no produto vira "padrão" sem aviso. |
 
+### Fechamento das pendências (14/12/2026)
+
+| Pendência | Como ficou | Branch |
+|---|---|---|
+| Alta: Embalagens e Transportadoras chamavam rotas de loja | Resolvido no backend: `shipping-boxes`, `shipping-table` e `carrier-shipments/channels`/`simulate` viraram rotas da empresa (`@CompanyScope()`, backend #138). Varredura das telas da empresa (admins, embalagens, fornecedores, maoVitrine, transportadoras): todas as outras chamadas já eram de rotas da empresa. Sobra só a busca geral (`CommandPalette`) aberta a partir de tela da empresa, que já estava registrada para a A10b. | backend #138 |
+| Baixa: margem mínima inválida virava "padrão" | Ao salvar (novo e edição), margem fora de 0–99,99 para com a mensagem "Margem mínima inválida…"; vazio continua sendo o padrão (`invalidMinMargin` em `product-form.ts`). | #96 |
+| Baixa: tela de recurso desligado abria pelo endereço | `StoreGate` confere o recurso do item de menu do caminho (`featureOfPath` em `AdminSidebar/menu.ts`) e mostra "Não disponível nesta loja" com link para o início da loja. Vale para Coin Shop, influencers, lojistas, recargas, pedidos de produto e cotações B2B. | #97 |
+| Média (backend): duas propostas no mesmo modo | API responde 409 e tem índice único (migração 25900). O painel já escondia o modo usado; um 409 recarrega a mesa. | backend #140 |
+| Média: conflito com a `main` (Destaques) | Resolvido na branch `feature/b2b-multiloja-sync-main` (ver PR). | sync |
+
+Conferido: lint (só os 4 avisos antigos), `tsc` e build em #96, #97 e #99. Sem conferência no navegador desta vez (o painel sem `.env` exige o login real).
+
+Continuam abertos: fila de cotações com resposta antiga por cima da nova ao trocar de aba rápido; diálogo de oferta com os 100 primeiros fornecedores; quantidade/MOQ acima de 100.000 só recusada pela API (400).
+
 ### Ordem de mesclagem
 
 #96 → #97 → #99 em `feature/b2b-multiloja` (empilhados). Depois trazer a `main` para `feature/b2b-multiloja` resolvendo o conflito de Destaques acima, e só então `feature/b2b-multiloja` → `main`, junto do backend.
