@@ -17,6 +17,7 @@ export const STORE_SEGMENTS = [
     'coin-shop',
     'configuracoes',
     'cupons',
+    'destaques',
     'emails',
     'financeiro',
     'frete',
