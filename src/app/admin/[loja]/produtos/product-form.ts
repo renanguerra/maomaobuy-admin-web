@@ -206,6 +206,18 @@ export function useProductForm(product?: AdminProduct, kind: ProductKind = 'STOR
 export type ProductForm = ReturnType<typeof useProductForm>;
 
 /** "15" ou "15,5" → 1500 / 1550; vazio → nulo (padrão da configuração). */
+/** Margem mínima em % com até duas casas, de 0 a 99,99 (o backend aceita 0–9999 pontos-base). */
+const MARGIN_PERCENT = /^\d{1,2}([.,]\d{1,2})?$/;
+
+/**
+ * Margem mínima digitada que não é número válido. Vazio é válido (usa o
+ * padrão da configuração); o resto não pode virar "padrão" em silêncio.
+ */
+export function invalidMinMargin(values: Pick<ProductFormValues, 'minMarginPercent' | 'salesChannel'>): boolean {
+    const text = values.minMarginPercent.trim();
+    return values.salesChannel !== 'RETAIL_ONLY' && text !== '' && !MARGIN_PERCENT.test(text);
+}
+
 export function percentToBasisPoints(percent: string): number | null {
     const normalized = percent.trim().replace(',', '.');
     if (!normalized) return null;

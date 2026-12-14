@@ -20,7 +20,7 @@ import { BoxContentsManager } from './BoxContentsManager';
 import { ProductFormFields } from '../ProductFormFields';
 import { ProductMediaManager } from '../ProductMediaManager';
 import { productPath } from '../product-kind';
-import { toProductPayload, useProductForm } from '../product-form';
+import { invalidMinMargin, toProductPayload, useProductForm } from '../product-form';
 import { ProductVariantsManager } from './ProductVariantsManager';
 import { ProductVitrineSection } from './ProductVitrineSection';
 import { minorToAmount } from './ProductDetailPage.utils';
@@ -98,6 +98,10 @@ export function ProductDetailPage({ kind = 'STORE' }: { kind?: ProductKind }) {
         event.preventDefault();
         if (product?.kind !== 'COIN_SHOP' && form.values.sourceAmountMinor === '0') {
             notify({ tone: 'warning', title: t('products.detail.priceRequiredError') });
+            return;
+        }
+        if (invalidMinMargin(form.values)) {
+            notify({ tone: 'warning', title: t('products.new.wholesale.minMarginInvalid') });
             return;
         }
 
@@ -317,9 +321,7 @@ export function ProductDetailPage({ kind = 'STORE' }: { kind?: ProductKind }) {
                     )}
                     <ProductMediaManager media={product.media} onChanged={load} productId={product.id} />
                     {/* A box se declara pelo que vem dentro: cada produto tem o seu vínculo. */}
-                    {product.kind !== 'BOX' && (
-                        <ProductVitrineSection productId={product.id} />
-                    )}
+                    {product.kind !== 'BOX' && <ProductVitrineSection productId={product.id} />}
                 </>
             )}
         </div>
