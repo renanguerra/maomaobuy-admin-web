@@ -889,8 +889,10 @@ export const zhHans: Messages = {
                 unitsPerPackage: '每箱件数（选填）',
                 unitsPerPackageHint: '仅作展示：“每箱 24 件”。',
                 minMargin: '批发最低利润率（%）',
-                minMarginHint: '按批发价计算。留空使用设置中的默认值。低于此利润率的价格对任何角色都会被拒绝；设置后必须填写成本。',
+                minMarginHint:
+                    '按批发价计算。留空使用设置中的默认值。低于此利润率的价格对任何角色都会被拒绝；设置后必须填写成本。',
                 minMarginPlaceholder: '默认',
+                minMarginInvalid: '最低利润率无效：请填写 0 到 99.99 的数字（如 15 或 12.5），或留空使用默认值。',
             },
             shippingStock: {
                 title: '运费与库存',
@@ -1785,7 +1787,8 @@ export const zhHans: Messages = {
                         freight: '运费',
                         freightNote: '成本 + 当前加价。',
                         tax: '税费（II + ICMS）',
-                        taxDetail: 'II {{ii}} + ICMS {{icms}} · CIF {{cif}}（申报 {{declared}} + 运费）。按 3CQ 公式估算。',
+                        taxDetail:
+                            'II {{ii}} + ICMS {{icms}} · CIF {{cif}}（申报 {{declared}} + 运费）。按 3CQ 公式估算。',
                         total: '合计',
                         totalNote: '保存时以 3CQ 返回的确切税费计入应付金额。',
                         blockUnlinked: '保存前请将 {{count}} 个商品关联到 3CQ。',
@@ -1845,7 +1848,8 @@ export const zhHans: Messages = {
                     differenceDue: '客户需补付',
                     differenceCredit: '退回客户余额',
                     differenceNone: '无差价',
-                    withFreightTax: '该线路随运费收取税费（3CQ）：上方合计已含估算税费；保存时会在 3CQ 创建订单，以确切税费计入差价。',
+                    withFreightTax:
+                        '该线路随运费收取税费（3CQ）：上方合计已含估算税费；保存时会在 3CQ 创建订单，以确切税费计入差价。',
                     reason: '原因',
                     reasonPlaceholder: '例如：物流商拒收原报价线路。',
                     confirmLabel: '更换线路',
@@ -1860,7 +1864,8 @@ export const zhHans: Messages = {
                     lineHint: '线路决定运输方式、物流商和末端派送。',
                     realCost: '该线路实际成本',
                     realCostHint: '线路已更改。报价：{{quoted}}。成本计入利润和学习价格。',
-                    lineLockedHint: '运费已按此线路支付，包裹只能走这条线路。如需更换，请用“更换线路”：差价退回客户余额或由客户补付。',
+                    lineLockedHint:
+                        '运费已按此线路支付，包裹只能走这条线路。如需更换，请用“更换线路”：差价退回客户余额或由客户补付。',
                     sendTo: '从仓库寄往 {{carrier}}',
                     noAddress: '该物流商没有收货地址，请在“运费 › 物流商”中登记。',
                     title: '包裹发货',
@@ -4253,7 +4258,8 @@ export const zhHans: Messages = {
         statusFailed: '3CQ 拒绝',
         fixInVitrine: '请在 maoVitrine 中补全或修改并保存，3CQ 会随之更新。',
         sectionTitle: '3CQ 申报',
-        sectionDescription: '这里的价格是实际售价。发送给 3CQ 的信息（名称、NCM、申报金额和销售链接）来自所选的 maoVitrine 商品。多个商品可以共用一个。',
+        sectionDescription:
+            '这里的价格是实际售价。发送给 3CQ 的信息（名称、NCM、申报金额和销售链接）来自所选的 maoVitrine 商品。多个商品可以共用一个。',
         saved: '已保存店铺商品',
         removed: '已移除店铺商品',
         legacy: '此商品仍有旧的手动关联（{{code}}），在选择 maoVitrine 商品之前继续有效。',
@@ -4288,7 +4294,8 @@ export const zhHans: Messages = {
             sitePreview: '店铺当前显示：{{amount}}',
             linkedCount: '{{count}} 个商城商品使用此商品',
             savedSyncFailed: '商品已保存，但 3CQ 未接受',
-            reservedPackages: '有 {{count}} 个已报价包裹使用此商品。如果修改了申报信息，发货时会在 3CQ 重新创建订单，税费可能变化（差额由我们承担）。',
+            reservedPackages:
+                '有 {{count}} 个已报价包裹使用此商品。如果修改了申报信息，发货时会在 3CQ 重新创建订单，税费可能变化（差额由我们承担）。',
             priceRequired: '请填写雷亚尔价格。',
             usdPreview: '店铺当前显示：{{amount}}',
             activeLabel: '上线（取消后从首页移除，链接返回 404）',
@@ -4322,7 +4329,8 @@ export const zhHans: Messages = {
         },
         declaration: {
             title: '3CQ 申报信息',
-            description: '3CQ 从这里读取商品：保存时会用这些信息和雷亚尔价格创建或更新 3CQ 的商品和 SKU。请勿在 3CQ 平台上修改。',
+            description:
+                '3CQ 从这里读取商品：保存时会用这些信息和雷亚尔价格创建或更新 3CQ 的商品和 SKU。请勿在 3CQ 平台上修改。',
             namePt: '申报名称（葡萄牙语）',
             namePtHint: '不含品牌，至少 3 个单词。作为 3CQ 的标题和申报外语名称。',
             nameZh: '中文名称',

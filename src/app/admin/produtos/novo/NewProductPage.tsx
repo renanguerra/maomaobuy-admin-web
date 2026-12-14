@@ -18,7 +18,7 @@ import { ProductFormFields } from '../ProductFormFields';
 import { ProductMediaManager } from '../ProductMediaManager';
 import { VariantFormDialog, type VariantFormValues } from '../VariantFormDialog';
 import { productPath } from '../product-kind';
-import { toProductPayload, useProductForm } from '../product-form';
+import { invalidMinMargin, toProductPayload, useProductForm } from '../product-form';
 import { minorToAmount } from '../[id]/ProductDetailPage.utils';
 import type { VariantDraft } from './NewProductPage.types';
 
@@ -75,6 +75,10 @@ export function NewProductPage({ kind = 'STORE' }: { kind?: ProductKind }) {
         // Na Coin Shop o valor em yuan é só referência; pode ficar zerado.
         if (kind !== 'COIN_SHOP' && form.values.sourceAmountMinor === '0') {
             setError(t('products.new.priceRequiredError'));
+            return;
+        }
+        if (invalidMinMargin(form.values)) {
+            setError(t('products.new.wholesale.minMarginInvalid'));
             return;
         }
 

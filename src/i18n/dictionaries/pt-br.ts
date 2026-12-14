@@ -918,6 +918,8 @@ export const ptBR = {
                 minMarginHint:
                     'Sobre o preço de atacado. Vazio usa o padrão das configurações. Preço abaixo é recusado para qualquer papel; com margem, o custo é obrigatório.',
                 minMarginPlaceholder: 'Padrão',
+                minMarginInvalid:
+                    'Margem mínima inválida: use um número de 0 a 99,99 (ex.: 15 ou 12,5) ou deixe vazio para usar o padrão.',
             },
             shippingStock: {
                 title: 'Frete e estoque',
@@ -1698,7 +1700,8 @@ export const ptBR = {
                 modelHintDETAILED: 'Colunas de marca, nome em chinês e volumes, com rótulos em inglês e chinês.',
                 modelHintSIMPLE: 'Só em inglês, com o frete como linha do invoice.',
                 modelHintABC_LEO: 'Bilíngue (inglês e chinês), com volumes em caixas e sem linha de frete.',
-                modelHintMIYU: 'Modelo da Miyu Express: bilíngue, com marca, material, uso e frete pago; exportador HiMao Limited.',
+                modelHintMIYU:
+                    'Modelo da Miyu Express: bilíngue, com marca, material, uso e frete pago; exportador HiMao Limited.',
                 shipperNone: 'Não preencher',
                 shipperCustom: 'Personalizado',
                 shipper: 'Exportador',
@@ -1765,8 +1768,10 @@ export const ptBR = {
                 dispatch: 'Pacote despachado.',
                 correctDispatch: 'Dados de rastreio corrigidos.',
                 changeLine: 'Linha trocada, sem diferença para o cliente.',
-                changeLineCredited: 'Linha trocada. {{amount}} voltaram ao saldo do cliente, que foi avisado por e-mail.',
-                changeLineDue: 'Linha trocada. O cliente foi avisado para pagar a diferença de {{amount}}; o despacho espera o pagamento.',
+                changeLineCredited:
+                    'Linha trocada. {{amount}} voltaram ao saldo do cliente, que foi avisado por e-mail.',
+                changeLineDue:
+                    'Linha trocada. O cliente foi avisado para pagar a diferença de {{amount}}; o despacho espera o pagamento.',
                 importTax: 'Imposto do envio atualizado.',
                 statusOverridden: 'Status do pacote alterado.',
                 trackingAdvanced: 'Rastreio atualizado.',
@@ -1843,7 +1848,8 @@ export const ptBR = {
                         freight: 'Frete',
                         freightNote: 'Custo + margem de hoje.',
                         tax: 'Imposto (II + ICMS)',
-                        taxDetail: 'II {{ii}} + ICMS {{icms}} · CIF {{cif}} (declarado {{declared}} + frete). Estimativa pela fórmula da 3CQ.',
+                        taxDetail:
+                            'II {{ii}} + ICMS {{icms}} · CIF {{cif}} (declarado {{declared}} + frete). Estimativa pela fórmula da 3CQ.',
                         total: 'Total',
                         totalNote: 'O imposto exato vem da 3CQ ao salvar e entra no valor cobrado.',
                         blockUnlinked: 'Vincule {{count}} produto(s) à 3CQ antes de salvar.',
@@ -1922,8 +1928,7 @@ export const ptBR = {
                     line: 'Linha do envio',
                     lineHint: 'A linha define modalidade, transportadora e quem entrega.',
                     realCost: 'Custo real nesta linha',
-                    realCostHint:
-                        'A linha mudou. Cotado: {{quoted}}. O custo entra no lucro e no preço aprendido.',
+                    realCostHint: 'A linha mudou. Cotado: {{quoted}}. O custo entra no lucro e no preço aprendido.',
                     lineLockedHint:
                         'O frete foi pago nesta linha, e o pacote só sai por ela. Para outra, use "Trocar linha": o cliente recebe ou paga a diferença.',
                     sendTo: 'Enviar do armazém para {{carrier}}',
@@ -2252,7 +2257,8 @@ export const ptBR = {
     },
     sale: {
         title: 'Sale',
-        description: 'Produtos da faixa Sale da home, logo abaixo da pré-venda. O preço atual vira o "antes" e o site mostra antes, agora e o desconto.',
+        description:
+            'Produtos da faixa Sale da home, logo abaixo da pré-venda. O preço atual vira o "antes" e o site mostra antes, agora e o desconto.',
         truncatedTitle: 'Lista parcial',
         truncated: 'Mostrando {{shown}} de {{total}} produtos na sale.',
         add: 'Adicionar produto',
@@ -2270,7 +2276,8 @@ export const ptBR = {
         dialog: {
             addTitle: 'Adicionar à sale',
             editTitle: 'Mudar preço da sale',
-            description: 'O cliente paga o preço da sale; o de antes aparece riscado. Carrinho e checkout usam o preço novo na hora.',
+            description:
+                'O cliente paga o preço da sale; o de antes aparece riscado. Carrinho e checkout usam o preço novo na hora.',
             confirm: 'Salvar sale',
             before: 'Antes: {{price}}',
             changeProduct: 'Trocar',
@@ -4167,7 +4174,8 @@ export const ptBR = {
             threeCqTax: 'Imposto (DDP, sai do saldo)',
             threeCqTaxValue: '{{total}} — II {{importTax}} + ICMS {{icms}}',
             threeCqException: 'Erro na 3CQ',
-            threeCqExceptionHint: 'Corrija o problema (no produto da 3CQ ou no saldo) e use "Tentar despachar de novo". O pedido na 3CQ é o mesmo; nada é criado de novo.',
+            threeCqExceptionHint:
+                'Corrija o problema (no produto da 3CQ ou no saldo) e use "Tentar despachar de novo". O pedido na 3CQ é o mesmo; nada é criado de novo.',
             threeCqAwaitingPayment: 'Pedido "a pagar" na 3CQ',
             threeCqAwaitingPaymentHint:
                 'A 3CQ só gera a etiqueta depois do pagamento. Confira o saldo da conta na 3CQ e clique em Atualizar.',
@@ -4228,7 +4236,8 @@ export const ptBR = {
         },
         create: {
             confirmTitle: 'Criar o envio na transportadora?',
-            confirmDescription: 'O pedido é criado agora na {{carrier}}, pela linha {{line}}. Para desfazer, é preciso cancelar o envio.',
+            confirmDescription:
+                'O pedido é criado agora na {{carrier}}, pela linha {{line}}. Para desfazer, é preciso cancelar o envio.',
             title: 'Gerar envio na transportadora',
             description:
                 'Cria o envio na transportadora da linha escolhida (Westlink ou 3CQ), busca o número de rastreio e guarda a etiqueta. A transportadora cobra por este envio.',
@@ -4480,7 +4489,8 @@ export const ptBR = {
             },
         },
         import: {
-            description: 'Cole ou abra um JSON com a lista de produtos. As fotos vêm por link: o sistema baixa, converte e guarda.',
+            description:
+                'Cole ou abra um JSON com a lista de produtos. As fotos vêm por link: o sistema baixa, converte e guarda.',
             template: 'Baixar modelo',
             json: 'JSON dos produtos',
             hint: 'Campos: title, priceBrl (reais, o valor declarado), category, description, specs ({ "Material": "ABS" }), images (links https, a primeira é a principal), isActive.',
