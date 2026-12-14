@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useTranslation } from '@/i18n/LanguageProvider';
+import { featureOfPath } from '@/components/admin/AdminSidebar/menu';
 import { useAdminStore } from './StoreContext';
 
 /**
@@ -12,9 +13,24 @@ import { useAdminStore } from './StoreContext';
  */
 export function StoreGate({ children }: { children: ReactNode }) {
     const { t } = useTranslation();
-    const { stores, current, slug, failed } = useAdminStore();
+    const { stores, current, slug, logicalPath, failed } = useAdminStore();
 
     if (!stores && !failed) return null;
+    // Tela de recurso desligado aberta pelo endereço (o menu já a esconde).
+    // A API também recusa; aqui é para não abrir tela vazia ou com erro.
+    const feature = featureOfPath(logicalPath);
+    if (current && feature && current.features[feature] !== true)
+        return (
+            <div className="mx-auto max-w-lg p-6">
+                <h1 className="mm-display text-xl">{t('stores.featureOffTitle')}</h1>
+                <p className="text-muted dark:text-night-muted">
+                    {t('stores.featureOffBody', { store: current.name })}
+                </p>
+                <Link className="mt-4 inline-block font-semibold" href={`/admin/${current.slug}`}>
+                    {t('stores.featureOffBack')}
+                </Link>
+            </div>
+        );
     if (current || failed) return <>{children}</>;
 
     return (

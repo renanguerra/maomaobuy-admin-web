@@ -159,6 +159,20 @@ const ITEM_FEATURE: Partial<Record<MenuItemKey, string>> = {
     productRequests: 'productRequests',
 };
 
+/**
+ * Recurso que a tela do caminho exige (caminho sem a loja, `/admin/coin-shop/1`).
+ * Vale o item do menu de caminho mais longo que cobre o endereço; tela fora
+ * do menu ou sem recurso = nulo.
+ */
+export function featureOfPath(logicalPath: string): string | null {
+    let best: MenuItem | null = null;
+    for (const item of ALL_ITEMS) {
+        if (logicalPath !== item.href && !logicalPath.startsWith(`${item.href}/`)) continue;
+        if (!best || item.href.length > best.href.length) best = item;
+    }
+    return best ? (ITEM_FEATURE[best.key] ?? null) : null;
+}
+
 export function itemHasFeature(key: MenuItemKey, features: Record<string, boolean> | null): boolean {
     const feature = ITEM_FEATURE[key];
     return !feature || !features || features[feature] === true;
