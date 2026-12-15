@@ -1,10 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { CopyPlus, Plus, Send, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
 import { SectionCard } from '@/components/admin/SectionCard';
-import { StatusPill } from '@/components/admin/StatusPill';
+import { orderStatusTone, StatusPill } from '@/components/admin/StatusPill';
+import { useAdminStore } from '@/components/admin/StoreContext';
 import { Button } from '@/components/ui/Button';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Input } from '@/components/ui/Input';
@@ -13,7 +15,8 @@ import { Textarea } from '@/components/ui/Textarea';
 import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
-import { cny, formatDate } from '@/types/api';
+import { storeHref } from '@/services/admin/store-paths';
+import { cny, formatDate, orderStatusLabel } from '@/types/api';
 import {
     itemLabel,
     percent,
@@ -24,6 +27,7 @@ import {
     type QuoteKind,
     type QuoteMode,
     type QuoteVersion,
+    type VersionOrder,
 } from '../quote-types';
 
 type Act = (path: string, method: 'POST' | 'PUT', body?: unknown, success?: string) => Promise<boolean>;
@@ -198,7 +202,36 @@ function SentVersion({ version }: { version: QuoteVersion }) {
                     <strong>{t('b2bQuotes.draft.decision')}:</strong> {version.decisionReason}
                 </p>
             )}
+            {version.order && <VersionOrderLine order={version.order} />}
         </details>
+    );
+}
+
+/** Fase 3: o pedido que o aceite criou, com o próximo pagamento. */
+function VersionOrderLine({ order }: { order: VersionOrder }) {
+    const { t } = useTranslation();
+    const { current } = useAdminStore();
+    const next = order.nextPayment;
+    return (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 dark:border-night-line dark:bg-night-surface">
+            <strong className="text-sm">{t('b2bQuotes.desk.order')}</strong>
+            <StatusPill tone={orderStatusTone(order.status)}>{orderStatusLabel(order.status)}</StatusPill>
+            <span className="text-sm text-muted dark:text-night-muted">
+                {next
+                    ? t('b2bQuotes.desk.orderNext', {
+                          what: t(`b2bQuotes.receivables.purpose.${next.purpose}`),
+                          amount: cny(next.amountMinor),
+                          date: formatDate(next.dueAt),
+                      })
+                    : t('b2bQuotes.desk.orderNothingDue')}
+            </span>
+            <Link
+                className="ml-auto text-sm font-semibold text-primary no-underline hover:underline dark:text-night-accent"
+                href={storeHref(current?.slug ?? null, `/admin/pedidos/${order.id}`)}
+            >
+                {t('b2bQuotes.desk.orderOpen')}
+            </Link>
+        </div>
     );
 }
 

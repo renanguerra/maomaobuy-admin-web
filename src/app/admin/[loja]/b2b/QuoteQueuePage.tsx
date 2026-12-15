@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { AlarmClock, Flame, Handshake } from 'lucide-react';
+import { AlarmClock, Flame, Handshake, Wallet } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
 import { DataTable, type DataTableColumn } from '@/components/admin/DataTable';
 import { EmptyState } from '@/components/admin/EmptyState';
@@ -162,27 +162,62 @@ export function QuoteQueuePage() {
 
     return (
         <div className="grid gap-6">
-            <PageHeader description={t('b2bQuotes.description')} title={t('b2bQuotes.title')} />
+            <PageHeader
+                actions={
+                    <Link
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary no-underline hover:underline dark:text-night-accent"
+                        href={storeHref(slug, '/admin/b2b/a-receber')}
+                    >
+                        <Wallet className="h-4 w-4" aria-hidden="true" />
+                        {t('b2bQuotes.receivables.open')}
+                    </Link>
+                }
+                description={t('b2bQuotes.description')}
+                title={t('b2bQuotes.title')}
+            />
 
             {counts && (
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
                     {(
                         [
-                            ['unassigned', counts.unassigned],
-                            ['stale', counts.stale],
-                            ['expiring', counts.expiringWithin24h],
+                            ['unassigned', counts.unassigned, null],
+                            ['stale', counts.stale, null],
+                            ['expiring', counts.expiringWithin24h, null],
+                            // Fase 3: levam à lista de sinais e saldos já filtrada.
+                            ['depositExpiring', counts.depositExpiringWithin24h, 'unpaid'],
+                            ['balanceOverdue', counts.balanceOverdue, 'overdue'],
                         ] as const
-                    ).map(([key, value]) => (
-                        <div
-                            className="rounded-xl border border-line bg-surface px-4 py-3 dark:border-night-line dark:bg-night-surface"
-                            key={key}
-                        >
-                            <p className="m-0 text-xs font-semibold text-muted dark:text-night-muted">
-                                {t(`b2bQuotes.counts.${key}`)}
-                            </p>
-                            <p className="mm-data m-0 text-2xl font-bold">{value}</p>
-                        </div>
-                    ))}
+                    ).map(([key, value, receivables]) => {
+                        const body = (
+                            <>
+                                <p className="m-0 text-xs font-semibold text-muted dark:text-night-muted">
+                                    {t(`b2bQuotes.counts.${key}`)}
+                                </p>
+                                <p
+                                    className={`mm-data m-0 text-2xl font-bold ${
+                                        key === 'balanceOverdue' && value > 0 ? 'text-danger' : ''
+                                    }`}
+                                >
+                                    {value}
+                                </p>
+                            </>
+                        );
+                        const box =
+                            'rounded-xl border border-line bg-surface px-4 py-3 dark:border-night-line dark:bg-night-surface';
+                        return receivables ? (
+                            <Link
+                                className={`${box} text-ink no-underline hover:border-primary dark:text-night-text`}
+                                href={storeHref(slug, `/admin/b2b/a-receber?filtro=${receivables}`)}
+                                key={key}
+                            >
+                                {body}
+                            </Link>
+                        ) : (
+                            <div className={box} key={key}>
+                                {body}
+                            </div>
+                        );
+                    })}
                 </div>
             )}
 
