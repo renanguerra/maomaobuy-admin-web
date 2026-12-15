@@ -69,6 +69,17 @@ export const zhHans: Messages = {
     authGuard: {
         checkingSession: '正在验证管理员登录状态…',
     },
+    stores: {
+        label: '店铺',
+        switchTo: '切换店铺',
+        current: '当前店铺：{{store}}',
+        company: '公司（所有店铺）',
+        noAccessTitle: '无权访问此店铺',
+        featureOffTitle: '此店铺不可用',
+        featureOffBody: '此页面属于店铺「{{store}}」未启用的功能。',
+        featureOffBack: '返回店铺首页',
+        noAccessBody: '店铺“{{store}}”不存在或此账号无权访问。请选择你的店铺：',
+    },
     sidebar: {
         brandName: 'MaoMaoBuy',
         brandTagline: '管理后台',

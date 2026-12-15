@@ -19,6 +19,9 @@ import { clearPendingCounts, usePendingCounts, type MenuBadgeCount } from '@/ser
 import { logoutAdminAccount, useAdminAccountAuth } from '@/services/auth/admin-account-auth';
 import type { MenuArea, MenuAreaKey, MenuItem } from './AdminSidebar.types';
 import { areaOfPath, homeHref, initials, isMenuItemActive, visibleAreas } from './menu';
+import { useAdminStore } from '@/components/admin/StoreContext';
+import { storeHref } from '@/services/admin/store-paths';
+import { StoreSwitcher } from './StoreSwitcher';
 
 export interface AdminSidebarProps {
     /** Chamado ao navegar — fecha a gaveta no celular. */
@@ -40,12 +43,16 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
     const pathname = usePathname();
     const router = useRouter();
     const { t } = useTranslation();
+    // O menu compara com o caminho sem a loja (`/admin/pedidos`) e monta os
+    // links com a loja do endereço (fase 1, A10a).
+    const { current: store, logicalPath } = useAdminStore();
+    const slug = store?.slug ?? null;
     const { admin } = useAdminAccountAuth();
     const { counts } = usePendingCounts();
     const { pins, toggle } = usePinnedItems(admin?.id);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-    const currentArea = areaOfPath(pathname);
+    const currentArea = areaOfPath(logicalPath);
     const inSettings = currentArea === 'settings';
     // Abrir ou fechar uma área à mão vale até a próxima troca de área.
     const [manual, setManual] = useState<{ area: MenuAreaKey; open: Partial<Record<MenuAreaKey, boolean>> }>({
@@ -72,8 +79,8 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
     }
 
     const name = admin?.name ?? t('sidebar.accountFallback');
-    const home = homeHref(admin?.role);
-    const areas = visibleAreas(admin?.role);
+    const home = storeHref(slug, homeHref(admin?.role));
+    const areas = visibleAreas(admin?.role, store?.features ?? null);
     const workAreas = areas.filter((area) => area.key !== 'settings');
     const settingsArea = areas.find((area) => area.key === 'settings');
     const pinnedItems = pins.flatMap((pin) => {
@@ -100,9 +107,9 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
         const pinned = pins.includes(item.key);
         return (
             <MenuLink
-                active={isMenuItemActive(item, pathname)}
+                active={isMenuItemActive(item, logicalPath)}
                 badge={badgeOf(item)}
-                item={item}
+                item={{ ...item, href: storeHref(slug, item.href) }}
                 key={item.key}
                 label={label}
                 pendingLabel={t('sidebar.pendingAria')}
@@ -137,6 +144,8 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
                     <span className="mt-0.5 block truncate text-xs text-white/70">{t('sidebar.brandTagline')}</span>
                 </span>
             </Link>
+
+            <StoreSwitcher onNavigate={onNavigate} />
 
             <div className="px-2.5 pb-2.5">
                 <button
@@ -213,7 +222,7 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
                 <div className="shrink-0 border-t border-white/12 px-2.5 py-1.5">
                     <Link
                         className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold text-white/80 no-underline transition hover:bg-white/8 hover:text-white"
-                        href={settingsArea.items[0].href}
+                        href={storeHref(slug, settingsArea.items[0].href)}
                     >
                         <settingsArea.icon className="h-4.5 w-4.5 shrink-0" aria-hidden={true} />
                         <span className="flex-1">{t('sidebar.areas.settings')}</span>

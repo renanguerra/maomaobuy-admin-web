@@ -147,11 +147,45 @@ export function areaOfPath(pathname: string): MenuAreaKey {
     return MENU_AREAS.find((area) => area.items.some((item) => isMenuItemActive(item, pathname)))?.key ?? 'operations';
 }
 
-/** Áreas com o que o papel alcança; área sem nenhum item some. */
-export function visibleAreas(role: string | undefined): MenuArea[] {
+/**
+ * Item que só existe em loja com o recurso ligado (fase 1, "B2B por loja").
+ * Sem recurso aqui = item de toda loja.
+ */
+const ITEM_FEATURE: Partial<Record<MenuItemKey, string>> = {
+    coinShop: 'coinShop',
+    influencers: 'influencers',
+    wholesale: 'wholesale',
+    topUps: 'wallet',
+    productRequests: 'productRequests',
+};
+
+/**
+ * Recurso que a tela do caminho exige (caminho sem a loja, `/admin/coin-shop/1`).
+ * Vale o item do menu de caminho mais longo que cobre o endereço; tela fora
+ * do menu ou sem recurso = nulo.
+ */
+export function featureOfPath(logicalPath: string): string | null {
+    let best: MenuItem | null = null;
+    for (const item of ALL_ITEMS) {
+        if (logicalPath !== item.href && !logicalPath.startsWith(`${item.href}/`)) continue;
+        if (!best || item.href.length > best.href.length) best = item;
+    }
+    return best ? (ITEM_FEATURE[best.key] ?? null) : null;
+}
+
+export function itemHasFeature(key: MenuItemKey, features: Record<string, boolean> | null): boolean {
+    const feature = ITEM_FEATURE[key];
+    return !feature || !features || features[feature] === true;
+}
+
+/**
+ * Áreas com o que o papel alcança e a loja tem; área sem nenhum item some.
+ * `features` nulo (tela da empresa, lojas ainda carregando) não esconde nada.
+ */
+export function visibleAreas(role: string | undefined, features: Record<string, boolean> | null = null): MenuArea[] {
     return MENU_AREAS.map((area) => ({
         ...area,
-        items: area.items.filter((item) => canSeeMenuItem(role, item.key)),
+        items: area.items.filter((item) => canSeeMenuItem(role, item.key) && itemHasFeature(item.key, features)),
     })).filter((area) => area.items.length > 0);
 }
 

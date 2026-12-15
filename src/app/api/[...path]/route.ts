@@ -27,7 +27,7 @@ async function proxy(request: NextRequest, context: RouteContext<'/api/[...path]
     target.search = request.nextUrl.search;
 
     const headers = new Headers();
-    for (const name of ['accept', 'content-type', 'sec-fetch-site', 'user-agent']) {
+    for (const name of ['accept', 'content-type', 'sec-fetch-site', 'user-agent', 'x-admin-store']) {
         const value = request.headers.get(name);
         if (value) headers.set(name, value);
     }

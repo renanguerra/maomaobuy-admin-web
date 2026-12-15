@@ -71,6 +71,17 @@ export const ptBR = {
     authGuard: {
         checkingSession: 'Verificando sessão administrativa...',
     },
+    stores: {
+        label: 'Loja',
+        switchTo: 'Trocar de loja',
+        current: 'Loja atual: {{store}}',
+        company: 'Empresa (todas as lojas)',
+        noAccessTitle: 'Sem acesso a esta loja',
+        featureOffTitle: 'Não disponível nesta loja',
+        featureOffBody: 'Esta tela é de um recurso que a loja "{{store}}" não usa.',
+        featureOffBack: 'Voltar ao início da loja',
+        noAccessBody: 'A loja "{{store}}" não existe ou esta conta não tem acesso a ela. Escolha uma das suas lojas:',
+    },
     sidebar: {
         brandName: 'MaoMaoBuy',
         brandTagline: 'Painel administrativo',

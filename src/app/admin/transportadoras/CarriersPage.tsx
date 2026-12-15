@@ -22,7 +22,7 @@ import {
     type ShippingCarrier,
     type ShippingRateLine,
 } from '@/types/shipping-table';
-import { useShippingTable } from '../frete/ShippingTablePage';
+import { useShippingTable } from '../[loja]/frete/ShippingTablePage';
 
 /**
  * Transportadoras (30/11/2026): quem contratamos para levar o pacote. É o
