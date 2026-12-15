@@ -11,6 +11,8 @@ import {
     toInt,
     toNonEmptyString,
     toNullableAmountMinor,
+    toNullableMarginBp,
+    toNullableSku,
     toOptionalInt,
     type InvoiceFields,
 } from '../product-bulk-shared';
@@ -30,6 +32,10 @@ export interface BulkImportProductBody extends InvoiceFields {
     sourceAmountMinor: string;
     /** Custo unitário em fen, só no painel. */
     costAmountMinor?: string | null;
+    /** Código do produto; `undefined` = não mexe, `null` apaga. */
+    sku?: string | null;
+    /** Piso de margem do atacado em pontos-base; `null` = padrão. */
+    minMarginBp?: number | null;
     stock: number;
     /** Selo "Exclusivo da China" no card da loja. */
     isChinaExclusive: boolean;
@@ -201,6 +207,8 @@ function parseItem(
             description,
             sourceAmountMinor: toAmountMinor(record.sourceAmountMinor, 'sourceAmountMinor'),
             costAmountMinor: toNullableAmountMinor(record.costAmountMinor, 'costAmountMinor'),
+            sku: toNullableSku(record.sku),
+            minMarginBp: toNullableMarginBp(record.minMarginBp),
             stock: toInt(record.stock, 'stock', 0),
             isChinaExclusive: isChinaExclusive ?? false,
             weightGrams,
