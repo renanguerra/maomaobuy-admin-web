@@ -11,6 +11,7 @@ export type MenuItemKey =
     | 'packages'
     | 'unpacked'
     | 'productRequests'
+    | 'b2bQuotes'
     | 'suppliers'
     | 'products'
     | 'coinShop'

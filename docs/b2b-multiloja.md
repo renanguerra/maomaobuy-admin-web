@@ -50,3 +50,63 @@ Documentação central (decisões, contratos de API, fases): `maomaobuy-backend/
 ### Testar sem o banco de produção
 
 O painel local aponta para o banco de produção. Para ver a navegação, suba uma API falsa que responda `POST /v1/admin-auth/login` (`{ token, admin }`), `GET /v1/admin-auth/me`, `GET /v1/stores/mine` e `GET /v1/dashboard/work-queue` (`{ stages: [] }`), e rode o build com `ADMIN_API_URL` apontando para ela.
+
+## Fase 2: cotações B2B
+
+Contratos da API: `maomaobuy-backend/docs/b2b-multiloja/fase-2.md` (seção 5).
+
+- Menu: "Cotações B2B" na área Operação (`b2bQuotes`, `/admin/<loja>/b2b`), só em loja com o recurso `b2b` (`ITEM_FEATURE`). `b2b` entrou em `STORE_SEGMENTS`.
+- `/admin/<loja>/b2b` (`QuoteQueuePage`): contadores (`GET /b2b/queue/counts`), abas Sem responsável | Minhas | Todas, busca por código/cliente/e-mail, filtros no endereço (`fila`, `busca`, `pagina`). Urgente e "parada 24 h" aparecem por ícone. "Assumir" leva à mesa; se outra pessoa assumiu antes, a API responde 409 e a lista recarrega.
+- `/admin/<loja>/b2b/<id>` (`QuoteDeskPage`, a mesa): cabeçalho com assumir, devolver, transferir (`GET /b2b/team`), urgência e encerrar; itens pedidos e observação; próximo passo; ofertas (`OffersSection`, diálogo de registrar oferta com fornecedor de `GET /suppliers?kind=PRODUCT`); propostas (`ProposalsSection`): uma por modo, rascunho editável (tipo, validade, sinal e prazos, frete estimado, itens com oferta, preço e custo, margem e mínima por linha), "Enviar" salva e envia, e a lista de problemas do 400 aparece no rascunho; versões enviadas só leitura, "Nova versão" copia a última. Linha do tempo com nota interna ou mensagem ao lojista.
+- Sem TOTP: nada aqui move dinheiro (a margem mínima é conferida na API).
+- Textos no namespace `b2bQuotes` dos dois dicionários.
+- Conferido no navegador com API falsa: fila, mesa, envio bloqueado mostrando os problemas, item de menu só na loja com B2B.
+
+## Revisão fases 0–2 (14/12/2026)
+
+Revisão de #96, #97 e #99 contra `maomaobuy-backend/docs/b2b-multiloja/` (branch `feature/b2b-multiloja-f2-fechamento`). Conferido no navegador com API falsa local (nunca o banco de produção): mesa da cotação, rascunho, envio com problemas, cabeçalho `x-admin-store` em toda chamada de loja.
+
+### Corrigido (#99, commit da revisão)
+
+- Rascunho com linha sem preço ou sem quantidade: a API recusa até no rascunho (`unitPriceMinor` ≥ 1) e devolve a mensagem de validação em lista, que o painel mostrava como erro genérico. Agora a tela barra antes e diz qual linha.
+- Margem e mínima de cada linha ficavam as de quando a mesa abriu; agora voltam do servidor ao salvar (o editor renasce quando os itens mudam). Os problemas do envio continuam visíveis junto da margem nova.
+- Estimativa não manda sinal nem prazos; prazo do saldo só vai com sinal.
+- "Nova proposta" só oferece o modo que ainda não tem proposta (uma por modo).
+- Próximo passo: o prazo era lido em UTC e salvo como hora local, andando 3 h a cada salvar.
+- Qualquer 409 na mesa (outra pessoa assumiu, enviou ou encerrou) recarrega a cotação.
+
+### Conferido sem mudança
+
+- Fase 0: código e margem batem com o DTO (mesmo padrão de SKU, 0–9999 pontos-base; ausente não mexe, `null` apaga).
+- Fase 1: telas da empresa não mandam `x-admin-store`; trocar de loja remonta a árvore `[loja]` (nada de estado de uma loja na outra); contadores descartados na troca; link antigo vai para a loja do `Referer`, depois a do cookie, depois `br`.
+- Dicionários pt-br e zh-hans com as mesmas chaves; todos os eventos da linha do tempo traduzidos.
+
+### Aberto
+
+| Gravidade | O quê |
+|---|---|
+| Alta (antes de `ADMIN_STORE_HEADER_REQUIRED=true`) | Embalagens (`/shipping-boxes`) e Transportadoras (`/shipping-table`, `/carrier-shipments/channels`) são telas da empresa, mas as rotas são de loja: sem o cabeçalho, dão 400 quando a exigência ligar. Decidir no backend (`@CompanyScope()`) ou mover as telas para a loja. |
+| Média | Conflito com a `main` (#100 Destaques): `sale/SalePage.tsx` foi renomeado nos dois lados. Ao resolver, `destaques` vai para `app/admin/[loja]/destaques` e entra em `STORE_SEGMENTS`; o redirecionamento `sale → destaques` da `main` passa a montar `/admin/<loja>/destaques`. Sem isso, `/admin/destaques` é lido como loja "destaques" e abre "Sem acesso". |
+| Média (backend) | A API aceita duas propostas no mesmo modo (`createQuote` não confere, sem índice único). O painel já esconde o modo usado. |
+| Baixa | Tela de recurso desligado aberta pelo endereço (ex.: `/admin/<loja>/b2b` em loja sem B2B) abre; só o menu esconde. |
+| Baixa | Fila de cotações: trocar de aba rápido pode deixar a resposta antiga por cima da nova. |
+| Baixa | Diálogo de oferta lista os 100 primeiros fornecedores, ativos ou não. |
+| Baixa | Margem mínima digitada inválida no produto vira "padrão" sem aviso. |
+
+### Fechamento das pendências (14/12/2026)
+
+| Pendência | Como ficou | Branch |
+|---|---|---|
+| Alta: Embalagens e Transportadoras chamavam rotas de loja | Resolvido no backend: `shipping-boxes`, `shipping-table` e `carrier-shipments/channels`/`simulate` viraram rotas da empresa (`@CompanyScope()`, backend #138). Varredura das telas da empresa (admins, embalagens, fornecedores, maoVitrine, transportadoras): todas as outras chamadas já eram de rotas da empresa. Sobra só a busca geral (`CommandPalette`) aberta a partir de tela da empresa, que já estava registrada para a A10b. | backend #138 |
+| Baixa: margem mínima inválida virava "padrão" | Ao salvar (novo e edição), margem fora de 0–99,99 para com a mensagem "Margem mínima inválida…"; vazio continua sendo o padrão (`invalidMinMargin` em `product-form.ts`). | #96 |
+| Baixa: tela de recurso desligado abria pelo endereço | `StoreGate` confere o recurso do item de menu do caminho (`featureOfPath` em `AdminSidebar/menu.ts`) e mostra "Não disponível nesta loja" com link para o início da loja. Vale para Coin Shop, influencers, lojistas, recargas, pedidos de produto e cotações B2B. | #97 |
+| Média (backend): duas propostas no mesmo modo | API responde 409 e tem índice único (migração 25900). O painel já escondia o modo usado; um 409 recarrega a mesa. | backend #140 |
+| Média: conflito com a `main` (Destaques) | Resolvido na branch `feature/b2b-multiloja-sync-main` (ver PR). | sync |
+
+Conferido: lint (só os 4 avisos antigos), `tsc` e build em #96, #97 e #99. Sem conferência no navegador desta vez (o painel sem `.env` exige o login real).
+
+Continuam abertos: fila de cotações com resposta antiga por cima da nova ao trocar de aba rápido; diálogo de oferta com os 100 primeiros fornecedores; quantidade/MOQ acima de 100.000 só recusada pela API (400).
+
+### Ordem de mesclagem
+
+#96 → #97 → #99 em `feature/b2b-multiloja` (empilhados). Depois trazer a `main` para `feature/b2b-multiloja` resolvendo o conflito de Destaques acima, e só então `feature/b2b-multiloja` → `main`, junto do backend.
