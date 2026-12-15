@@ -62,6 +62,18 @@ Contratos da API: `maomaobuy-backend/docs/b2b-multiloja/fase-2.md` (seção 5).
 - Textos no namespace `b2bQuotes` dos dois dicionários.
 - Conferido no navegador com API falsa: fila, mesa, envio bloqueado mostrando os problemas, item de menu só na loja com B2B.
 
+## Fase 3: sinal e saldo (15/12/2026)
+
+Contratos da API: `maomaobuy-backend/docs/b2b-multiloja/fase-3.md` (seções 5b e 5c). Backend: PRs #151 (a receber, retenção) e #153 (pedido no painel).
+
+- Fila (`/admin/<loja>/b2b`): mais dois contadores, "Sinais vencendo em 24 h" e "Saldos vencidos" (vermelho quando > 0); os dois levam à lista já filtrada. Link "Sinais e saldos" no cabeçalho.
+- `/admin/<loja>/b2b/a-receber` (`ReceivablesPage`, `GET /b2b/receivables`): abas Tudo | Saldo vencido | Saldo no prazo | Esperando sinal (`?filtro=`), cotação (link da mesa), lojista, o quê (sinal, saldo, total), valor (com o total), vencimento com selo "Vencido", link do pedido. Paginado.
+- Mesa da cotação: a versão aceita mostra o pedido criado (situação, próximo pagamento e "Abrir o pedido").
+- Pedido B2B (`/admin/<loja>/pedidos/<id>`): subtítulo "Pedido de proposta B2B"; cartão "Sinal e saldo" (cotação com link, sinal e quando foi pago, saldo em aberto e vencimento, sinal retido, próximo pagamento; aviso de que os itens só entram em pacote depois do saldo). Saldo vencido vira aviso no topo; sem a retenção ligada, o aviso diz o que falta (configuração e cláusula nos termos).
+- "Cancelar retendo o sinal" (menu Mais ações): só aparece com saldo vencido, `depositRetentionEnabled` e papel FINANCE/SUPERADMIN. Diálogo com TOTP e motivo; chama `POST /orders/:id/cancel-keeping-deposit`. O cancelamento comum de pedido B2B com saldo em aberto mostra como devolução só o que foi pago (o sinal).
+- Textos: `b2bQuotes.receivables`, `b2bQuotes.counts.*`, `b2bQuotes.desk.order*` e `orders.detail.b2b` nos dois dicionários.
+- Conferido no navegador com API falsa local (nunca o banco de produção): contadores, filtros da lista, pedido na mesa, cartão do pedido e o cancelamento retendo o sinal (corpo `{ totpCode, reason }`, cabeçalho `x-admin-store: br`).
+
 ## Revisão fases 0–2 (14/12/2026)
 
 Revisão de #96, #97 e #99 contra `maomaobuy-backend/docs/b2b-multiloja/` (branch `feature/b2b-multiloja-f2-fechamento`). Conferido no navegador com API falsa local (nunca o banco de produção): mesa da cotação, rascunho, envio com problemas, cabeçalho `x-admin-store` em toda chamada de loja.

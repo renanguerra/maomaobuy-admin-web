@@ -28,6 +28,44 @@ export interface QueueCounts {
     unassigned: number;
     stale: number;
     expiringWithin24h: number;
+    /** Fase 3: saldo vencido e sinal cujo prazo acaba em 24 h. */
+    balanceOverdue: number;
+    depositExpiringWithin24h: number;
+}
+
+export type B2bPaymentPurpose = 'DEPOSIT' | 'BALANCE' | 'FULL';
+
+/** O próximo pagamento do pedido B2B (fase 3). */
+export interface NextPayment {
+    purpose: B2bPaymentPurpose;
+    amountMinor: string;
+    dueAt: string | null;
+    /** No sinal: o total, para pagar tudo de uma vez. */
+    fullAmountMinor: string | null;
+}
+
+/** Pedido que a versão aceita gerou. */
+export interface VersionOrder {
+    id: string;
+    status: string;
+    nextPayment: NextPayment | null;
+}
+
+/** Linha de `GET /b2b/receivables` (fase 3). */
+export interface Receivable {
+    orderId: string;
+    orderStatus: string;
+    quoteRequestId: string;
+    quoteCode: string;
+    customer: { id: string; name: string; email: string };
+    purpose: B2bPaymentPurpose;
+    amountMinor: string;
+    totalAmountMinor: string;
+    depositAmountMinor: string | null;
+    depositPaidAt: string | null;
+    dueAt: string | null;
+    overdue: boolean;
+    canKeepDeposit: boolean;
 }
 
 export interface RequestItem {
@@ -89,6 +127,8 @@ export interface QuoteVersion {
     decidedAt: string | null;
     decisionReason: string | null;
     items: VersionItem[];
+    /** Fase 3: o pedido criado no aceite; `null` nas outras versões. */
+    order?: VersionOrder | null;
 }
 
 export interface Quote {

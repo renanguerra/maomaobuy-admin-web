@@ -50,14 +50,18 @@ import {
     orderStatusLabel,
     totalUnits,
     type AdminOrder,
+    type AdminOrderB2b,
     type AdminOrderItem,
 } from '@/types/api';
+import { useAdminStore } from '@/components/admin/StoreContext';
+import { storeHref } from '@/services/admin/store-paths';
 import { QuantityBadge } from '@/components/admin/QuantityBadge';
 import { OrderMediaManager } from './OrderMediaManager';
 import { OrderOptionalServicesSection } from './OrderOptionalServices';
 import { OrderAmountDialog, type OrderAmountDialogValues } from './OrderAmountDialog';
 
-type ApprovalDialogKind = 'approve' | 'reject' | 'request-customer-approval' | 'confirm-refund' | 'fail-sourcing';
+type ApprovalDialogKind =
+    'approve' | 'reject' | 'request-customer-approval' | 'confirm-refund' | 'fail-sourcing' | 'cancel-keeping-deposit';
 type AmountDialogKind = 'change-price' | 'change-shipping-estimate';
 type DialogKind = ApprovalDialogKind | AmountDialogKind | 'edit-description' | 'override-status' | null;
 
@@ -67,6 +71,7 @@ const APPROVAL_FEEDBACK_KEY: Record<ApprovalDialogKind, MessageKey> = {
     'request-customer-approval': 'orders.detail.feedback.request-customer-approval',
     'confirm-refund': 'orders.detail.feedback.confirm-refund',
     'fail-sourcing': 'orders.detail.feedback.fail-sourcing',
+    'cancel-keeping-deposit': 'orders.detail.feedback.cancel-keeping-deposit',
 };
 
 /**
@@ -110,6 +115,70 @@ function itemRefundShare(order: AdminOrder, item: AdminOrderItem): string {
     if (item.boxContents) return gross.toString();
     const share = gross - (discount * line(item)) / (base - boxes);
     return (share > BigInt(0) ? share : BigInt(0)).toString();
+}
+
+/** Sinal e saldo do pedido de proposta B2B (fase 3). */
+function B2bPaymentCard({ b2b, currency }: { b2b: AdminOrderB2b; currency: string }) {
+    const { t } = useTranslation();
+    const { current } = useAdminStore();
+    const next = b2b.nextPayment;
+    const balanceOpen = BigInt(b2b.balanceDueMinor) > BigInt(0);
+    return (
+        <SectionCard dense title={t('orders.detail.b2b.title')}>
+            <SummaryList
+                rows={[
+                    ...(b2b.quote
+                        ? [
+                              {
+                                  label: t('orders.detail.b2b.quote'),
+                                  value: (
+                                      <Link
+                                          className="mm-data font-semibold text-primary no-underline hover:underline dark:text-night-accent"
+                                          href={storeHref(current?.slug ?? null, `/admin/b2b/${b2b.quote.requestId}`)}
+                                      >
+                                          {b2b.quote.code}
+                                      </Link>
+                                  ),
+                              },
+                          ]
+                        : []),
+                    {
+                        label: t('orders.detail.b2b.deposit'),
+                        value: b2b.depositAmountMinor
+                            ? money(b2b.depositAmountMinor, currency)
+                            : t('orders.detail.b2b.single'),
+                    },
+                    ...(b2b.depositPaidAt
+                        ? [{ label: t('orders.detail.b2b.depositPaidAt'), value: formatDate(b2b.depositPaidAt) }]
+                        : []),
+                    ...(balanceOpen
+                        ? [
+                              { label: t('orders.detail.b2b.balanceDue'), value: money(b2b.balanceDueMinor, currency) },
+                              { label: t('orders.detail.b2b.balanceDueAt'), value: formatDate(b2b.balanceDueAt) },
+                          ]
+                        : []),
+                    ...(BigInt(b2b.retainedDepositMinor) > BigInt(0)
+                        ? [{ label: t('orders.detail.b2b.retained'), value: money(b2b.retainedDepositMinor, currency) }]
+                        : []),
+                    {
+                        label: t('orders.detail.b2b.next'),
+                        value: next
+                            ? `${t(`orders.detail.b2b.purpose.${next.purpose}`)} · ${t('orders.detail.b2b.dueBy', {
+                                  amount: money(next.amountMinor, currency),
+                                  date: formatDate(next.dueAt),
+                              })}`
+                            : t('orders.detail.b2b.nothingDue'),
+                        emphasis: true,
+                    },
+                ]}
+            />
+            {balanceOpen && (
+                <p className="m-0 mt-2 text-xs text-muted dark:text-night-muted">
+                    {t('orders.detail.b2b.packingBlocked')}
+                </p>
+            )}
+        </SectionCard>
+    );
 }
 
 export function OrderDetailPage() {
@@ -308,12 +377,17 @@ export function OrderDetailPage() {
     const canCancelItem = canCancelPaid && activeItemCount > 1;
     const itemToCancel = order.items.find((item) => item.id === cancelItemId);
     // Cancelar o pedido inteiro devolve só o que ainda não voltou por item.
+    // Pedido B2B com saldo em aberto só pagou o sinal (fase 3).
     const remainingRefundMinor = order.items
         .reduce(
             (total, item) => total - BigInt(item.refundedAmountMinor ?? '0'),
-            BigInt(order.chargeableTotalAmountMinor),
+            BigInt(order.chargeableTotalAmountMinor) - BigInt(order.b2b?.balanceDueMinor ?? '0'),
         )
         .toString();
+    // Fase 3: saldo vencido, retenção ligada e papel de quem mexe em dinheiro.
+    const canKeepDeposit =
+        Boolean(order.b2b?.balanceOverdue && order.b2b.depositRetentionEnabled) &&
+        (admin?.role === 'FINANCE' || admin?.role === 'SUPERADMIN');
     const canOverrideStatus = order.fulfillmentMode === 'SOURCED' && OVERRIDABLE_FROM_STATUSES.includes(order.status);
     // Pedido montado pela equipe troca os itens até o cliente aceitar.
     const canEditItems = order.createdByAdminId !== null && order.status === 'AWAITING_CUSTOMER_APPROVAL';
@@ -337,7 +411,9 @@ export function OrderDetailPage() {
                 kicker={
                     order.origin === 'EXTERNAL_LINK'
                         ? t('orders.detail.kickerExternalLink')
-                        : t('orders.detail.kickerCatalog')
+                        : order.b2b
+                          ? t('orders.detail.kickerB2b')
+                          : t('orders.detail.kickerCatalog')
                 }
                 meta={
                     <>
@@ -450,6 +526,13 @@ export function OrderDetailPage() {
                                 tone: 'danger',
                                 onClick: () => setDialog('fail-sourcing'),
                             },
+                            canKeepDeposit && {
+                                key: 'cancel-keeping-deposit',
+                                label: t('orders.detail.b2b.keepDeposit'),
+                                icon: XCircle,
+                                tone: 'danger',
+                                onClick: () => setDialog('cancel-keeping-deposit'),
+                            },
                             cancelLabel !== undefined && {
                                 key: 'cancel',
                                 label: cancelLabel,
@@ -477,6 +560,14 @@ export function OrderDetailPage() {
                             tone: 'info',
                             title: t('orders.detail.actions.confirmRefundSuperadminOnly'),
                         },
+                    Boolean(order.b2b?.balanceOverdue) && {
+                        key: 'b2b-overdue',
+                        tone: 'warning',
+                        title: t('orders.detail.b2b.overdueNotice'),
+                        body: order.b2b?.depositRetentionEnabled
+                            ? undefined
+                            : t('orders.detail.b2b.overdueRetentionOff'),
+                    },
                 ]}
             />
 
@@ -652,6 +743,7 @@ export function OrderDetailPage() {
                         name={order.userName}
                         userId={order.userId}
                     />
+                    {order.b2b && <B2bPaymentCard b2b={order.b2b} currency={order.currency} />}
                     <SectionCard dense title={t('orders.detail.summarySection')}>
                         <SummaryList
                             rows={[
@@ -731,6 +823,20 @@ export function OrderDetailPage() {
                 }
                 variant="danger"
             />
+            {order.b2b && (
+                <ActionDialog
+                    confirmLabel={t('orders.detail.b2b.keepDepositConfirm')}
+                    description={t('orders.detail.b2b.keepDepositDescription', {
+                        deposit: money(order.b2b.depositAmountMinor ?? '0', order.currency),
+                    })}
+                    onCancel={() => setDialog(null)}
+                    onConfirm={handleApprovalConfirm}
+                    open={dialog === 'cancel-keeping-deposit'}
+                    requireReason
+                    title={t('orders.detail.b2b.keepDepositTitle')}
+                    variant="danger"
+                />
+            )}
             <ActionDialog
                 confirmLabel={t('orders.detail.dialogs.requestCustomerApproval.confirmLabel')}
                 description={t('orders.detail.dialogs.requestCustomerApproval.description')}
