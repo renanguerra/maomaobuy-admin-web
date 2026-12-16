@@ -54,6 +54,9 @@ function withSecurityHeaders(response: NextResponse): NextResponse {
     // `Origin`), e sem ele recusava até o `/admin-auth/me` do login.
     response.headers.set('Referrer-Policy', 'same-origin');
     response.headers.set('Permissions-Policy', PERMISSIONS_POLICY);
+    // Painel interno: nada de busca, nem com o domínio público. A meta
+    // `robots` do layout só vale para HTML; o cabeçalho cobre o resto.
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 
     return response;
 }
