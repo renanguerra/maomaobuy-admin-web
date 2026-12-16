@@ -15,7 +15,7 @@ import {
     Users,
     type LucideIcon,
 } from 'lucide-react';
-import { describeSetting, KNOWN_SETTING_KEYS } from '@/app/admin/configuracoes/settings-catalog';
+import { describeSetting, KNOWN_SETTING_KEYS } from '@/app/admin/[loja]/configuracoes/settings-catalog';
 import { visibleItems } from '@/components/admin/AdminSidebar/menu';
 import { canSeeMenuItem } from '@/components/admin/AdminSidebar/roles';
 import { useTranslation } from '@/i18n/LanguageProvider';

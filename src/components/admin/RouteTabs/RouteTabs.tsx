@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useAdminStore } from '@/components/admin/StoreContext';
+import { storeHref } from '@/services/admin/store-paths';
 
 export interface RouteTab {
     href: string;
@@ -13,7 +14,8 @@ export interface RouteTab {
  * no endereço que já tinha (link antigo abre a aba certa). Frete e Pacotes.
  */
 export function RouteTabs({ label, tabs }: { label: string; tabs: readonly RouteTab[] }) {
-    const pathname = usePathname();
+    // Abas comparam com o caminho sem a loja e levam a loja nos links.
+    const { current, logicalPath: pathname } = useAdminStore();
 
     return (
         <nav aria-label={label} className="mm-scroll-x flex gap-6 border-b border-line dark:border-night-line">
@@ -27,7 +29,7 @@ export function RouteTabs({ label, tabs }: { label: string; tabs: readonly Route
                                 ? 'border-brand-700 text-ink dark:border-night-accent dark:text-night-text'
                                 : 'border-transparent text-muted hover:text-ink dark:text-night-muted dark:hover:text-night-text'
                         }`}
-                        href={tab.href}
+                        href={storeHref(current?.slug ?? null, tab.href)}
                         key={tab.href}
                     >
                         {tab.label}

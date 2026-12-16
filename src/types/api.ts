@@ -270,6 +270,10 @@ export interface AdminProduct {
     featuredAt?: string | null;
     /** Custo unitário em fen — só o painel recebe. Nulo = não cadastrado. */
     costAmountMinor: string | null;
+    /** Código do produto (pedido rápido do B2B). Nulo = sem código. */
+    sku?: string | null;
+    /** Piso de margem do atacado em pontos-base; nulo = padrão da configuração. */
+    minMarginBp?: number | null;
     stock: number;
     /** Peso e medidas do item embalado — só a importação em lote os edita hoje. */
     weightGrams: number | null;
@@ -628,6 +632,30 @@ export interface AdminOrder {
     optionalServices: OrderOptionalService[];
     media: AdminOrderMedia[];
     changeLogs: AdminOrderChangeLog[];
+    /** Sinal e saldo, só em pedido de proposta B2B (fase 3). */
+    b2b?: AdminOrderB2b;
+}
+
+/** Bloco B2B do pedido no painel (fase 3). */
+export interface AdminOrderB2b {
+    /** Sinal combinado; `null` = pagamento único. */
+    depositAmountMinor: string | null;
+    depositPaidAt: string | null;
+    /** Saldo em aberto depois do sinal; `'0'` antes do sinal e quitado. */
+    balanceDueMinor: string;
+    balanceDueAt: string | null;
+    /** Sinal retido no cancelamento por saldo vencido. */
+    retainedDepositMinor: string;
+    nextPayment: {
+        purpose: 'DEPOSIT' | 'BALANCE' | 'FULL';
+        amountMinor: string;
+        dueAt: string | null;
+        fullAmountMinor: string | null;
+    } | null;
+    quote: { requestId: string; code: string } | null;
+    balanceOverdue: boolean;
+    /** A retenção do sinal está ligada na configuração. */
+    depositRetentionEnabled: boolean;
 }
 
 /** Linha da prévia do pedido montado pela equipe. */

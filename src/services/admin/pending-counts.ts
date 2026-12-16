@@ -1,6 +1,8 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
+import { currentStoreSlug } from './store-paths';
 import { api } from '@/services/api';
 import type { WorkQueue, WorkQueueStage, WorkQueueStageKey } from '@/types/api';
 
@@ -89,8 +91,21 @@ function fetchQueue(): Promise<WorkQueue> {
     return api<WorkQueue>('/dashboard/work-queue', { signal: AbortSignal.timeout(15_000) });
 }
 
+/**
+ * Loja das filas em cache (fase 1, A10a). As filas são da loja: trocar de
+ * loja descarta as da anterior. Tela da empresa não busca filas (a rota é de
+ * loja) e mantém as da última loja.
+ */
+let cachedStore: string | null = null;
+
 /** Recarrega as filas e avisa todo mundo que as exibe (sidebar, painel, abas). */
 export async function refreshPendingCounts(): Promise<WorkQueue | undefined> {
+    const store = currentStoreSlug();
+    if (!store) return cache;
+    if (store !== cachedStore) {
+        clearPendingCounts();
+        cachedStore = store;
+    }
     if (inFlight) return inFlight.catch(() => undefined);
     const currentGeneration = generation;
     publish(cache, 'loading');
@@ -121,7 +136,8 @@ export function clearPendingCounts() {
 }
 
 function refreshIfStale() {
-    if (Date.now() - fetchedAt > STALE_AFTER_MS) void refreshPendingCounts();
+    const store = currentStoreSlug();
+    if ((store && store !== cachedStore) || Date.now() - fetchedAt > STALE_AFTER_MS) void refreshPendingCounts();
 }
 
 /**
@@ -132,9 +148,14 @@ function refreshIfStale() {
 export function usePendingCounts() {
     const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
     const { queue, status } = snapshot;
+    // Trocar de loja muda o endereço: as filas da loja nova entram na hora.
+    const pathname = usePathname();
 
     useEffect(() => {
         refreshIfStale();
+    }, [pathname]);
+
+    useEffect(() => {
         const onVisible = () => {
             if (document.visibilityState === 'visible') refreshIfStale();
         };
