@@ -656,6 +656,8 @@ export interface AdminOrderB2b {
     balanceOverdue: boolean;
     /** A retenção do sinal está ligada na configuração. */
     depositRetentionEnabled: boolean;
+    /** Com saldo em aberto: por que ainda não dá para reter (`null` = dá). */
+    depositRetention?: { allowedAt: string | null; blockedReason: string | null } | null;
 }
 
 /** Linha da prévia do pedido montado pela equipe. */
