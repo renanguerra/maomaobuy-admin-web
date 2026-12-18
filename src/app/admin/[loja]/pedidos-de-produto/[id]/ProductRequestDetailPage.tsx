@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsBrStore } from '@/components/admin/StoreContext';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -27,6 +28,7 @@ import { FulfilledProductSection } from './FulfilledProductSection';
  */
 export function ProductRequestDetailPage() {
     const { t } = useTranslation();
+    const isBr = useIsBrStore();
     const { notify } = useToast();
     const params = useParams<{ id: string }>();
     const [request, setRequest] = useState<AdminProductRequest>();
@@ -80,7 +82,7 @@ export function ProductRequestDetailPage() {
                         actions={[
                             // Com o produto na loja, a equipe pode montar o pedido
                             // para o cliente só aceitar e pagar.
-                            {
+                            isBr && {
                                 key: 'create-order',
                                 label: t('productRequests.detail.createOrder'),
                                 icon: ShoppingBag,

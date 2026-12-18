@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsBrStore } from '@/components/admin/StoreContext';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import {
@@ -65,6 +66,7 @@ function userTabOf(value: string | null): UserTab {
 
 export function UserDetailPage() {
     const { t } = useTranslation();
+    const isBr = useIsBrStore();
     const { notify } = useToast();
     const params = useParams<{ id: string }>();
     const [user, setUser] = useState<AdminUser>();
@@ -227,7 +229,8 @@ export function UserDetailPage() {
                 actions={
                     <PageActions
                         actions={[
-                            isActive && {
+                            isActive &&
+                                isBr && {
                                 key: 'create-order',
                                 label: t('orders.create.fromUserButton'),
                                 icon: ClipboardPlus,

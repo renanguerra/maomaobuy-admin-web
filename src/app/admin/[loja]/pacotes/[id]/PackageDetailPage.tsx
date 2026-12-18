@@ -1,5 +1,6 @@
 'use client';
 
+import { NotFoundInStore } from '@/components/admin/StoreContext';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -73,6 +74,7 @@ import { AddPackageItemsDialog } from './AddPackageItemsDialog';
 import { ChangePaidLineDialog } from './ChangePaidLineDialog';
 import { DispatchDialog } from './DispatchDialog';
 import { FreightQuoteDialog } from './FreightQuoteDialog';
+import { StoreFreightChargeCard, storeFreightOf } from './StoreFreightChargeCard';
 import { PackageHistory } from './PackageHistory';
 import { RemovePackageItemDialog } from './RemovePackageItemDialog';
 import { kilograms } from '@/types/carrier';
@@ -236,6 +238,7 @@ export function PackageDetailPage() {
     const router = useRouter();
     const [pkg, setPkg] = useState<AdminPackage>();
     const [error, setError] = useState<string>();
+    const [notFound, setNotFound] = useState(false);
     const [dialog, setDialog] = useState<DialogKind>(null);
     const [costSheetOpen, setCostSheetOpen] = useState(false);
     const [sheetVersion, setSheetVersion] = useState(0);
@@ -266,8 +269,13 @@ export function PackageDetailPage() {
             .then((loaded) => {
                 setPkg(loaded);
                 setError(undefined);
+                setNotFound(false);
             })
-            .catch(() => setError(t('packages.detail.error')));
+            .catch((err: unknown) => {
+                // 404 = de outra loja ou inexistente (a API não diz qual).
+                if (err instanceof ApiError && err.status === 404) setNotFound(true);
+                else setError(t('packages.detail.error'));
+            });
     }, [params.id, t]);
 
     useEffect(() => {
@@ -572,6 +580,8 @@ export function PackageDetailPage() {
             setBusy(undefined);
         }
     }
+
+    if (notFound) return <NotFoundInStore listLabel={t('stores.backToPackages')} listPath="/admin/pacotes" />;
 
     if (error) {
         return (
@@ -1201,6 +1211,7 @@ export function PackageDetailPage() {
                 </div>
 
                 <div className="grid min-w-0 gap-5">
+                    <StoreFreightChargeCard pkg={pkg} />
                     <SectionCard
                         action={<CopyButton label={t('common.actions.copy')} text={destinationLines(pkg).join('\n')} />}
                         dense
@@ -1363,6 +1374,7 @@ export function PackageDetailPage() {
                         : t('packages.detail.dialogs.shipment.description')
                 }
                 destinationCountry={pkg.destination.countryCode || 'BR'}
+                storeFreight={storeFreightOf(pkg)}
                 lineField={lineField(pkg, { preferredLineId: westlinkLineId(carrierSelection?.channelCode) })}
                 lines={dispatchLines}
                 onCancel={() => setDialog(null)}
@@ -1381,6 +1393,7 @@ export function PackageDetailPage() {
                 }}
                 description={t('packages.detail.dialogs.approveQuote.description')}
                 destinationCountry={pkg.destination.countryCode || 'BR'}
+                storeFreight={storeFreightOf(pkg)}
                 lineField={lineField(pkg, { preferredLineId: westlinkLineId(carrierSelection?.channelCode) })}
                 lines={dispatchLines}
                 onCancel={() => setDialog(null)}
@@ -1393,7 +1406,8 @@ export function PackageDetailPage() {
                     lines={dispatchLines}
                     onClose={() => setDialog(null)}
                     onDone={(updated) => {
-                        const difference = BigInt(updated.freightPaidAmountMinor ?? '0') - BigInt(pkg.freightPaidAmountMinor ?? '0');
+                        const difference =
+                            BigInt(updated.freightPaidAmountMinor ?? '0') - BigInt(pkg.freightPaidAmountMinor ?? '0');
                         applyUpdate(
                             updated,
                             updated.freightDifferenceDueMinor

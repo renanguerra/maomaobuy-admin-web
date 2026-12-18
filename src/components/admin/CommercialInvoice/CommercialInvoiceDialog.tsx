@@ -47,7 +47,7 @@ interface ItemForm {
     unitValueUsd: string;
 }
 
-type ShipperMode = 'DEFAULT' | 'HIMAO' | 'NONE' | 'CUSTOM';
+type ShipperMode = 'SELLER' | 'DEFAULT' | 'HIMAO' | 'NONE' | 'CUSTOM';
 
 /** De onde vêm os itens: o que foi declarado à Westlink ou o cadastro atual dos produtos. */
 type ItemsSource = 'WESTLINK' | 'PRODUCTS';
@@ -66,6 +66,26 @@ interface InvoiceRow {
 type RememberedProduct = Omit<ItemForm, 'unitValueUsd'>;
 
 const EMPTY_SHIPPER: InvoiceParty = { company: '', address: '', postalCode: '', attention: '', phone: '' };
+
+/**
+ * Pacote de loja fora da BR (fase 5, A10b): o exportador é a empresa
+ * vendedora que a API manda em `seller`. Sem ela (BR), o de hoje.
+ */
+function sellerShipper(seller: NonNullable<AdminPackage['seller']>): InvoiceParty {
+    const name =
+        seller.tradeName && seller.tradeName !== seller.legalName
+            ? `${seller.legalName} (${seller.tradeName})`
+            : seller.legalName;
+    return {
+        company: name,
+        address:
+            [seller.address, seller.registration ? `Reg. ${seller.registration}` : null].filter(Boolean).join(' · ') ||
+            seller.countryCode,
+        postalCode: '',
+        attention: seller.email,
+        phone: '',
+    };
+}
 
 function readStored<T>(key: string, fallback: T): T {
     try {
@@ -187,7 +207,8 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
     const [rows, setRows] = useState<InvoiceRow[]>([]);
     const [loadError, setLoadError] = useState<string>();
     const [model, setModel] = useState<InvoiceModel>('DETAILED');
-    const [shipperMode, setShipperMode] = useState<ShipperMode>('DEFAULT');
+    const sellerParty = pkg.seller ? sellerShipper(pkg.seller) : null;
+    const [shipperMode, setShipperMode] = useState<ShipperMode>(pkg.seller ? 'SELLER' : 'DEFAULT');
     const [customShipper, setCustomShipper] = useState<InvoiceParty>(EMPTY_SHIPPER);
     const [items, setItems] = useState<ItemForm[]>([]);
     const [stateRegistration, setStateRegistration] = useState('');
@@ -251,6 +272,7 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
     );
 
     function selectedShipper(): InvoiceParty {
+        if (shipperMode === 'SELLER' && sellerParty) return sellerParty;
         if (shipperMode === 'DEFAULT') return DEFAULT_SHIPPER;
         if (shipperMode === 'HIMAO') return HIMAO_SHIPPER;
         return shipperMode === 'CUSTOM' ? customShipper : EMPTY_SHIPPER;
@@ -423,7 +445,8 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                             const next = event.target.value as InvoiceModel;
                             setModel(next);
                             // A Miyu Express tem a HiMao cadastrada como cliente.
-                            if (next === 'MIYU') setShipperMode('HIMAO');
+                            // Pacote com vendedora (fora da BR) continua com ela.
+                            if (next === 'MIYU' && !sellerParty) setShipperMode('HIMAO');
                         }}
                         options={[
                             { value: 'DETAILED', label: t('packages.detail.invoice.modelDETAILED') },
@@ -445,6 +468,16 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                             name="shipperMode"
                             onChange={(event) => setShipperMode(event.target.value as ShipperMode)}
                             options={[
+                                ...(sellerParty
+                                    ? [
+                                          {
+                                              value: 'SELLER',
+                                              label: t('packages.detail.invoice.shipperSeller', {
+                                                  name: sellerParty.company,
+                                              }),
+                                          },
+                                      ]
+                                    : []),
                                 { value: 'DEFAULT', label: DEFAULT_SHIPPER.company },
                                 { value: 'HIMAO', label: HIMAO_SHIPPER.company },
                                 { value: 'NONE', label: t('packages.detail.invoice.shipperNone') },
@@ -452,6 +485,11 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                             ]}
                             value={shipperMode}
                         />
+                        {shipperMode === 'SELLER' && sellerParty && (
+                            <p className="m-0 text-xs leading-relaxed text-muted sm:col-span-6 dark:text-night-muted">
+                                {sellerParty.address} · {sellerParty.attention}
+                            </p>
+                        )}
                         {shipperMode === 'DEFAULT' && (
                             <p className="m-0 text-xs leading-relaxed text-muted sm:col-span-6 dark:text-night-muted">
                                 {DEFAULT_SHIPPER.address}

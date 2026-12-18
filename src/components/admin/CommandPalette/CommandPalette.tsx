@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsBrStore } from '@/components/admin/StoreContext';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -16,7 +17,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { describeSetting, KNOWN_SETTING_KEYS } from '@/app/admin/[loja]/configuracoes/settings-catalog';
-import { visibleItems } from '@/components/admin/AdminSidebar/menu';
+import { isBrOnlyPath, visibleItems } from '@/components/admin/AdminSidebar/menu';
 import { canSeeMenuItem } from '@/components/admin/AdminSidebar/roles';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { normalize } from '@/services/admin/normalize';
@@ -61,6 +62,7 @@ const MIN_SETTINGS_LENGTH = 3;
  */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
     const { t } = useTranslation();
+    const isBr = useIsBrStore();
     const router = useRouter();
     const { admin } = useAdminAccountAuth();
     const role = admin?.role;
@@ -158,7 +160,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }, [role, searchesRemote, term]);
 
     const localGroups = useMemo<PaletteGroup[]>(() => {
-        const items = visibleItems(role);
+        const items = visibleItems(role).filter((item) => isBr || !isBrOnlyPath(item.href));
         const screens: PaletteEntry[] = items.map((item) => ({
             href: item.href,
             icon: item.icon,
@@ -170,9 +172,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 { href: '/admin/embalagens', icon: Boxes, title: t('freightTabs.shippingBoxes') },
                 { href: '/admin/transportadoras', icon: Boxes, title: t('freightTabs.carriers') },
             );
-        const actions: PaletteEntry[] = [
-            { href: '/admin/pedidos/novo', icon: Plus, title: t('palette.actions.newOrder') },
-        ];
+        // Pedido montado pela equipe só existe na BR (fase 5).
+        const actions: PaletteEntry[] = isBr
+            ? [{ href: '/admin/pedidos/novo', icon: Plus, title: t('palette.actions.newOrder') }]
+            : [];
         if (canSeeMenuItem(role, 'products'))
             actions.push(
                 { href: '/admin/produtos/novo', icon: Plus, title: t('palette.actions.newProduct') },
@@ -206,7 +209,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             { key: 'actions', entries: matching(actions) },
             { key: 'settings', entries: needle.length >= MIN_SETTINGS_LENGTH ? matching(settings) : [] },
         ];
-    }, [recents, role, t, term]);
+    }, [isBr, recents, role, t, term]);
 
     const remoteReady = searchesRemote && remote?.term === term;
     const loading = searchesRemote && !remoteReady;

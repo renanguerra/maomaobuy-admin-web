@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsBrStore } from '@/components/admin/StoreContext';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -58,6 +59,7 @@ interface Failure {
 
 export function OrdersListPage() {
     const { t } = useTranslation();
+    const isBr = useIsBrStore();
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -243,12 +245,15 @@ export function OrdersListPage() {
         <div className="grid gap-6">
             <PageHeader
                 actions={
-                    <ButtonLink
-                        href="/admin/pedidos/novo"
-                        leadingIcon={<ClipboardPlus className="h-4 w-4" aria-hidden="true" />}
-                    >
-                        {t('orders.create.newButton')}
-                    </ButtonLink>
+                    // Pedido montado pela equipe só existe na BR (fase 5).
+                    isBr ? (
+                        <ButtonLink
+                            href="/admin/pedidos/novo"
+                            leadingIcon={<ClipboardPlus className="h-4 w-4" aria-hidden="true" />}
+                        >
+                            {t('orders.create.newButton')}
+                        </ButtonLink>
+                    ) : undefined
                 }
                 description={t('orders.list.description')}
                 title={t('orders.list.title')}

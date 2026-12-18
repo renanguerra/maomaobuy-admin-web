@@ -60,6 +60,19 @@ export function useAdminStore() {
     return useContext(StoreContext);
 }
 
+/** Loja brasileira (`stores.id` 10 no backend, `STORE_BR_ID`). */
+export const BR_STORE_ID = 10;
+
+/**
+ * A loja do endereço é a BR? Fora de loja (telas da empresa) vale como BR.
+ * Saldo, crédito manual, cupom e pedido montado pela equipe só existem na BR
+ * (fase 5): a API recusa nas outras lojas, o painel só não oferece.
+ */
+export function useIsBrStore(): boolean {
+    const { current } = useAdminStore();
+    return current ? current.id === BR_STORE_ID : true;
+}
+
 /** Recurso da loja atual; fora de loja (telas da empresa) tudo vale. */
 export function useStoreFeature(feature: string): boolean {
     const { current } = useAdminStore();

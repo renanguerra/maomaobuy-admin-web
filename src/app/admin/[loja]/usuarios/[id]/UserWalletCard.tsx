@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsBrStore } from '@/components/admin/StoreContext';
 import { useCallback, useEffect, useState } from 'react';
 import { LockOpen, Plus, Wallet } from 'lucide-react';
 import { ActionDialog } from '@/components/admin/ActionDialog';
@@ -35,7 +36,9 @@ export function UserWalletCard({ userId }: { userId: string }) {
     // depois de um TOTP errado reusam a mesma, e o backend não credita duas vezes.
     const [creditKey, setCreditKey] = useState<string>();
     const { admin } = useAdminAccountAuth();
-    const canCredit = admin?.role === 'FINANCE' || admin?.role === 'SUPERADMIN';
+    // Crédito manual é da carteira da BR (fase 5): outra loja não oferece.
+    const isBr = useIsBrStore();
+    const canCredit = isBr && (admin?.role === 'FINANCE' || admin?.role === 'SUPERADMIN');
 
     const load = useCallback(() => {
         api<AdminWallet>(`/finance/users/${userId}/wallet`)
