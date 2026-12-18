@@ -34,10 +34,12 @@ export type MenuItemKey =
     | 'freight'
     | 'optionalServices'
     | 'paymentMethods'
-    | 'admins';
+    | 'admins'
+    | 'sellers'
+    | 'storeSettings';
 
 /** Sufixos válidos em `sidebar.areas.*`. */
-export type MenuAreaKey = 'operations' | 'store' | 'customers' | 'finance' | 'settings';
+export type MenuAreaKey = 'operations' | 'store' | 'customers' | 'finance' | 'company' | 'settings';
 
 export interface MenuItem {
     key: MenuItemKey;

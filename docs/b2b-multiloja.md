@@ -155,3 +155,12 @@ Contrato: `maomaobuy-backend/docs/b2b-multiloja/fase-5.md` §2 (backend #173). L
 - Pedido ou pacote que dá 404 (de outra loja, link antigo, troca de loja no detalhe): "Não encontrado nesta loja" com link para a lista da loja (`NotFoundInStore`). A tela não diz se o registro existe em outra loja.
 - Conferido no navegador com API falsa local (nunca a produção): pedido da BR sem os cartões novos, pedido da MaoBloom com Cobrança e Vendedora, 404 ao abrir o pedido da MaoBloom na BR, cupons e "novo pedido" fora da MaoBloom e presentes na BR.
 - Aberto: no pedido de outra loja o cancelamento ainda se chama "Cancelar pedido (devolve saldo)", mas o estorno vai pelo meio original (A7). Ajustar o texto quando a API expuser como o pedido devolve.
+
+## Fase 5: cadastros da empresa e das lojas, A10b (19/12/2026)
+
+- Área nova **Empresa** no menu (só SUPERADMIN): **Lojas** (`/admin/empresa/lojas`) e **Empresas vendedoras** (`/admin/empresa/vendedoras`). `empresa` entrou em `COMPANY_SEGMENTS`, então essas telas não mandam `x-admin-store`; a loja editada vai no caminho da API (`/stores/:slug`).
+- **Cadastro da loja** (`/admin/empresa/lojas/<slug>`): idiomas, moedas, margem, países, vendedora, remetente e recursos. Grava com TOTP e só manda o que mudou. A tela espelha as recusas do backend (vendedora para ativar, tema para ligar fora da BR) e mostra os `warnings` (país com endereço ativo). Na BR só nome, cor e remetente; o resto fica "Só leitura". Mudança vale em até 5 minutos.
+- **Identidade dos e-mails** (`/admin/empresa/lojas/<slug>/emails`): tema (logo PNG por URL presignada, cores com o contraste AA calculado igual ao backend, fonte da lista fechada, cantos, rodapé e assinatura por idioma, redes, link de ajuda) e prévia pela API com o rascunho (PT/EN, celular/computador). O teste usa o tema salvo. Na BR, publicar ainda exige `emails:build` + `emails:push`.
+- **Meios de pagamento** de loja fora da BR: só ativo/desativado, "Onde vale" (países, moedas, parcelas) e taxa por parcela do provedor, os dois com TOTP. A BR não mudou.
+- **Invoice comercial:** com `seller` no pacote, o exportador padrão é a empresa vendedora; sem ele (BR), o de sempre.
+- Criar a linha de meio de pagamento de uma loja nova ainda é pelo backend (sem tela).

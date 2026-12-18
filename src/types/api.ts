@@ -876,8 +876,24 @@ export interface AdminPackageDeclaration {
     riskAcceptedAt: string | null;
 }
 
+/**
+ * Empresa vendedora do pacote (fase 5, A10b), só no detalhe e só fora da BR:
+ * a gravada nas compras ou, sem ela, a da loja. É o exportador do invoice.
+ */
+export interface AdminPackageSeller {
+    id: string;
+    legalName: string;
+    tradeName: string | null;
+    countryCode: string;
+    registration: string | null;
+    address: string | null;
+    email: string;
+}
+
 export interface AdminPackage {
     id: string;
+    /** Só no detalhe (`GET /packages/:id`): nulo na BR; ausente em API antiga. */
+    seller?: AdminPackageSeller | null;
     packageCode: string;
     status: string;
     trackingCode: string | null;
@@ -1279,6 +1295,16 @@ export type PaymentFxMode = 'BRL' | 'LOCKED';
 /** `GET /payment-methods`: a chave de um meio de pagamento da recarga. */
 export interface AdminPaymentMethod {
     method: PaymentMethod;
+    /** Loja do contexto (`x-admin-store`, fase 5). Backend anterior não manda. */
+    storeId?: number;
+    /**
+     * Fora da BR (fase 5, A10b): onde o meio vale. Nulo = todos os países /
+     * moedas da loja. Na BR, nulos (país e moeda seguem as regras de hoje).
+     */
+    countries?: string[] | null;
+    currencies?: string[] | null;
+    /** Teto de parcelas do cartão fora da BR; na BR, 1 (vale `topup_card_max_installments`). */
+    maxInstallments?: number;
     accessMode: PaymentMethodAccessMode;
     updatedAt: string;
     /** O sentido da lista depende do modo: liberados em ONLY_LISTED, bloqueados em EXCEPT_LISTED. */

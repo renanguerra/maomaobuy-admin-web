@@ -39,6 +39,9 @@ const WRITE_ROLES: Partial<Record<MenuItemKey, readonly string[]>> = {
     paymentMethods: ['FINANCE'],
     admins: [],
     settings: [],
+    // Cadastros da empresa (fase 5): o backend é só SUPERADMIN.
+    sellers: [],
+    storeSettings: [],
 };
 
 export function canSeeMenuItem(role: string | undefined, key: MenuItemKey): boolean {

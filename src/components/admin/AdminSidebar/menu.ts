@@ -1,5 +1,6 @@
 import {
     BadgePercent,
+    Building2,
     Boxes,
     ChartColumn,
     ClipboardList,
@@ -9,6 +10,7 @@ import {
     EyeOff,
     Contact,
     CreditCard,
+    Landmark,
     LayoutDashboard,
     Mail,
     Megaphone,
@@ -99,6 +101,16 @@ export const MENU_AREAS: readonly MenuArea[] = [
             { key: 'profit', href: '/admin/lucro', icon: ChartColumn },
             { key: 'topUps', href: '/admin/recargas', icon: ArrowDownToLine },
             { key: 'finance', href: '/admin/financeiro', icon: Undo2, badge: 'finance' },
+        ],
+    },
+    {
+        // Cadastros da empresa (fase 5, A10b): telas em `/admin/empresa/…`,
+        // sem loja no endereço. Só SUPERADMIN (`roles.ts`).
+        key: 'company',
+        icon: Building2,
+        items: [
+            { key: 'storeSettings', href: '/admin/empresa/lojas', icon: Store },
+            { key: 'sellers', href: '/admin/empresa/vendedoras', icon: Landmark },
         ],
     },
     {
