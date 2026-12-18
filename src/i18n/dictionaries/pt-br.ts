@@ -80,6 +80,10 @@ export const ptBR = {
         featureOffTitle: 'Não disponível nesta loja',
         featureOffBody: 'Esta tela é de um recurso que a loja "{{store}}" não usa.',
         featureOffBack: 'Voltar ao início da loja',
+        notFoundTitle: 'Não encontrado nesta loja',
+        notFoundBody: 'Este registro não existe na loja "{{store}}". Pode ser de outra loja ou de um link antigo.',
+        backToOrders: 'Ver pedidos da loja',
+        backToPackages: 'Ver pacotes da loja',
         noAccessBody: 'A loja "{{store}}" não existe ou esta conta não tem acesso a ela. Escolha uma das suas lojas:',
     },
     b2bQuotes: {
@@ -1442,6 +1446,20 @@ export const ptBR = {
             kickerExternalLink: 'Pedido por link',
             kickerCatalog: 'Pedido de catálogo',
             kickerB2b: 'Pedido de proposta B2B',
+            charge: {
+                title: 'Cobrança',
+                currency: 'Moeda',
+                amount: 'Valor cobrado',
+                rate: 'Cotação congelada',
+                rateValue: '1 CNY = {{rate}} {{currency}}',
+                note: 'Os valores do pedido continuam em yuan (base interna).',
+            },
+            seller: {
+                title: 'Empresa vendedora',
+                legalName: 'Razão social',
+                country: 'País',
+                email: 'E-mail',
+            },
             b2b: {
                 title: 'Sinal e saldo',
                 quote: 'Cotação',
