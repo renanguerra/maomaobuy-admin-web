@@ -122,3 +122,16 @@ Continuam abertos: fila de cotações com resposta antiga por cima da nova ao tr
 ### Ordem de mesclagem
 
 #96 → #97 → #99 em `feature/b2b-multiloja` (empilhados). Depois trazer a `main` para `feature/b2b-multiloja` resolvendo o conflito de Destaques acima, e só então `feature/b2b-multiloja` → `main`, junto do backend.
+
+## Fase 4: variação na proposta B2B (18/12/2026)
+
+Contrato: `maomaobuy-backend/docs/b2b-multiloja/fase-4.md` §6b (backend #167, migração `26500`). Base do painel na fase 4: `feature/b2b-multiloja-f4` (criada da `main` em 18/12/2026).
+
+- Mesa (`ProposalsSection`): linha de produto com variação mostra o seletor **Variação** (`VariantSelect`), com as opções de `productVariants` do detalhe (vem junto da mesa, sem chamada por linha).
+  - Estoque por variação (`VARIANT`): "Escolha a variação", com o saldo de cada uma. Sem escolher, o envio lista o problema da API.
+  - Saldo no produto: "Sem variação" é válido.
+  - Variação indisponível aparece marcada; a API recusa no envio.
+- O rascunho manda `variantId` por item (`null` sem variação). A versão nova e as versões enviadas mostram `SKU · Produto — Variação` (`itemLabel`).
+- Variação que saiu do catálogo depois de salva continua visível no seletor ("Variação fora do catálogo") até trocar; salvar com ela dá 400.
+- API antiga (sem `productVariants`/`variant`): a mesa fica como antes.
+- Conferido no navegador com API falsa (`localhost`, sem banco): seletor, opções com saldo/indisponível e o `PUT` com `variantId`.
