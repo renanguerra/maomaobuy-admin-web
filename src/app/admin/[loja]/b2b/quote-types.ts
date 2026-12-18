@@ -24,6 +24,14 @@ export interface QueueRow {
     stale: boolean;
 }
 
+/** Teto de quantidade e MOQ do DTO (oferta e linha da proposta): quantidade × preço cabe no bigint. */
+export const B2B_QUANTITY_MAX = 100_000;
+
+/** Inteiro de 1 a `B2B_QUANTITY_MAX`, como a API aceita. */
+export function validQuantity(value: string): boolean {
+    return /^[1-9]\d*$/.test(value) && Number(value) <= B2B_QUANTITY_MAX;
+}
+
 export interface QueueCounts {
     unassigned: number;
     stale: number;

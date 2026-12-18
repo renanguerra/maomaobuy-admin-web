@@ -18,9 +18,11 @@ import { api, ApiError } from '@/services/api';
 import { storeHref } from '@/services/admin/store-paths';
 import { cny, formatDate, orderStatusLabel } from '@/types/api';
 import {
+    B2B_QUANTITY_MAX,
     itemLabel,
     percent,
     toLocalInput,
+    validQuantity,
     VERSION_TONE,
     type ProductVariants,
     type Quote,
@@ -312,6 +314,8 @@ function DraftEditor({
     /** Linhas que a API recusaria: barram salvar e enviar. */
     const [lineErrors, setLineErrors] = useState<string[]>([]);
 
+    /** Quantidade acima do teto do DTO desliga salvar e enviar. */
+    const overLimit = lines.some((line) => Number(line.quantity) > B2B_QUANTITY_MAX);
     const total = lines.reduce(
         (sum, line) => sum + BigInt(line.unitPriceMinor || '0') * BigInt(line.quantity || '0'),
         BigInt(0),
@@ -373,7 +377,7 @@ function DraftEditor({
     function lineProblems(): string[] {
         return lines.flatMap((line) => [
             ...(POSITIVE_MINOR.test(line.unitPriceMinor) ? [] : [t('b2bQuotes.draft.linePrice', { line: line.label })]),
-            ...(/^[1-9]\d*$/.test(line.quantity) ? [] : [t('b2bQuotes.draft.lineQuantity', { line: line.label })]),
+            ...(validQuantity(line.quantity) ? [] : [t('b2bQuotes.draft.lineQuantity', { line: line.label })]),
         ]);
     }
 
@@ -535,7 +539,13 @@ function DraftEditor({
                                     </span>
                                 </div>
                                 <Input
+                                    error={
+                                        Number(line.quantity) > B2B_QUANTITY_MAX
+                                            ? t('b2bQuotes.offer.quantityMax')
+                                            : undefined
+                                    }
                                     label={t('b2bQuotes.desk.quantity')}
+                                    max={B2B_QUANTITY_MAX}
                                     min={1}
                                     onChange={(event) => update(index, { quantity: event.target.value })}
                                     type="number"
@@ -604,11 +614,11 @@ function DraftEditor({
             )}
 
             <div className="flex flex-wrap justify-end gap-2">
-                <Button disabled={busy || sending} onClick={() => void save()} variant="secondary">
+                <Button disabled={busy || sending || overLimit} onClick={() => void save()} variant="secondary">
                     {t('b2bQuotes.draft.save')}
                 </Button>
                 <Button
-                    disabled={busy || sending || lines.length === 0}
+                    disabled={busy || sending || overLimit || lines.length === 0}
                     leadingIcon={<Send className="h-4 w-4" aria-hidden="true" />}
                     onClick={() => void send()}
                 >

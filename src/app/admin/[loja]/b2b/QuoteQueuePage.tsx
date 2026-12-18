@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlarmClock, Flame, Handshake, Wallet } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
 import { DataTable, type DataTableColumn } from '@/components/admin/DataTable';
@@ -20,7 +20,8 @@ import { useTranslation } from '@/i18n/LanguageProvider';
 import { storeHref } from '@/services/admin/store-paths';
 import { api, ApiError } from '@/services/api';
 import { formatDate, type Page } from '@/types/api';
-import { REQUEST_TONE, type QueueCounts, type QueueRow } from './quote-types';
+import { REQUEST_TONE, type QueueRow } from './quote-types';
+import { refreshB2bQueueCounts, useB2bQueueCounts } from './queue-counts';
 
 type Scope = 'unassigned' | 'mine' | 'all';
 const SCOPES: Scope[] = ['unassigned', 'mine', 'all'];
@@ -44,9 +45,12 @@ export function QuoteQueuePage() {
     const search = params.get('busca') ?? '';
     const page = Math.max(1, Number(params.get('pagina')) || 1);
 
-    const [result, setResult] = useState<Page<QueueRow>>();
-    const [counts, setCounts] = useState<QueueCounts>();
-    const [error, setError] = useState<string>();
+    // A lista vale só para a aba/busca/página que a pediu: trocou, some até chegar a nova.
+    const key = `${scope}|${page}|${search}`;
+    const [loaded, setLoaded] = useState<{ key: string; rows?: Page<QueueRow>; error?: string }>();
+    const result = loaded?.key === key ? loaded.rows : undefined;
+    const error = loaded?.key === key ? loaded.error : undefined;
+    const { counts } = useB2bQueueCounts(slug);
     const [claiming, setClaiming] = useState<string>();
 
     const setParams = useCallback(
@@ -62,20 +66,32 @@ export function QuoteQueuePage() {
         [params, pathname, router],
     );
 
+    /**
+     * Só a última consulta vale: trocar de aba rápido cancela a anterior, e a
+     * resposta que chegar fora de ordem é descartada pelo número.
+     */
+    const requestId = useRef(0);
+    const controller = useRef<AbortController | undefined>(undefined);
     const load = useCallback(() => {
+        controller.current?.abort();
+        const current = new AbortController();
+        controller.current = current;
+        const id = ++requestId.current;
         const query = new URLSearchParams({ scope, page: String(page), limit: String(LIMIT) });
         if (search) query.set('search', search);
-        Promise.all([api<Page<QueueRow>>(`/b2b/queue?${query}`), api<QueueCounts>('/b2b/queue/counts')])
-            .then(([rows, totals]) => {
-                setResult(rows);
-                setCounts(totals);
-                setError(undefined);
+        api<Page<QueueRow>>(`/b2b/queue?${query}`, { signal: current.signal })
+            .then((rows) => {
+                if (id === requestId.current) setLoaded({ key, rows });
             })
-            .catch(() => setError(t('b2bQuotes.loadError')));
-    }, [scope, page, search, t]);
+            .catch(() => {
+                if (id === requestId.current && !current.signal.aborted)
+                    setLoaded({ key, error: t('b2bQuotes.loadError') });
+            });
+    }, [key, scope, page, search, t]);
 
     useEffect(() => {
         load();
+        return () => controller.current?.abort();
     }, [load]);
 
     async function claim(row: QueueRow) {
@@ -87,6 +103,7 @@ export function QuoteQueuePage() {
         } catch (caught) {
             notify({ tone: 'danger', title: caught instanceof ApiError ? caught.message : t('b2bQuotes.loadError') });
             load();
+            if (slug) void refreshB2bQueueCounts(slug);
         } finally {
             setClaiming(undefined);
         }
