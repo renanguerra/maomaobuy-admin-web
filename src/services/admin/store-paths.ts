@@ -39,7 +39,15 @@ export const STORE_SEGMENTS = [
 ] as const;
 
 /** Telas da empresa: sem loja no endereço nem no cabeçalho. */
-export const COMPANY_SEGMENTS = ['admins', 'embalagens', 'fornecedores', 'maovitrine', 'transportadoras'] as const;
+export const COMPANY_SEGMENTS = [
+    'admins',
+    'embalagens',
+    // Cadastros da empresa (fase 5, A10b): vendedoras e lojas.
+    'empresa',
+    'fornecedores',
+    'maovitrine',
+    'transportadoras',
+] as const;
 
 const STORE_SET = new Set<string>(STORE_SEGMENTS);
 const COMPANY_SET = new Set<string>(COMPANY_SEGMENTS);

@@ -145,3 +145,12 @@ O painel não muda nesta etapa:
 - Pedidos e pacotes ganharam loja (`orders.store_id`, `packages.store_id`). Pedido de outra loja traz `charge` (moeda, valor cobrado e cotação congelada); na BR o campo não aparece.
 - As rotas B2B respondem igual: a loja vem do próprio pedido e a cotação fica como conferência.
 - Empresa vendedora (`sellers`): o cadastro é da A10b. O invoice comercial passa a ler o exportador dela quando a API expuser o vendedor no pacote (A10b).
+
+## Fase 5: cadastros da empresa e das lojas, A10b (19/12/2026)
+
+- Área nova **Empresa** no menu (só SUPERADMIN): **Lojas** (`/admin/empresa/lojas`) e **Empresas vendedoras** (`/admin/empresa/vendedoras`). `empresa` entrou em `COMPANY_SEGMENTS`, então essas telas não mandam `x-admin-store`; a loja editada vai no caminho da API (`/stores/:slug`).
+- **Cadastro da loja** (`/admin/empresa/lojas/<slug>`): idiomas, moedas, margem, países, vendedora, remetente e recursos. Grava com TOTP e só manda o que mudou. A tela espelha as recusas do backend (vendedora para ativar, tema para ligar fora da BR) e mostra os `warnings` (país com endereço ativo). Na BR só nome, cor e remetente; o resto fica "Só leitura". Mudança vale em até 5 minutos.
+- **Identidade dos e-mails** (`/admin/empresa/lojas/<slug>/emails`): tema (logo PNG por URL presignada, cores com o contraste AA calculado igual ao backend, fonte da lista fechada, cantos, rodapé e assinatura por idioma, redes, link de ajuda) e prévia pela API com o rascunho (PT/EN, celular/computador). O teste usa o tema salvo. Na BR, publicar ainda exige `emails:build` + `emails:push`.
+- **Meios de pagamento** de loja fora da BR: só ativo/desativado, "Onde vale" (países, moedas, parcelas) e taxa por parcela do provedor, os dois com TOTP. A BR não mudou.
+- **Invoice comercial:** com `seller` no pacote, o exportador padrão é a empresa vendedora; sem ele (BR), o de sempre.
+- Criar a linha de meio de pagamento de uma loja nova ainda é pelo backend (sem tela).
