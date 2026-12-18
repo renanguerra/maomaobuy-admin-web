@@ -1,5 +1,6 @@
 'use client';
 
+import { NotFoundInStore } from '@/components/admin/StoreContext';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -236,6 +237,7 @@ export function PackageDetailPage() {
     const router = useRouter();
     const [pkg, setPkg] = useState<AdminPackage>();
     const [error, setError] = useState<string>();
+    const [notFound, setNotFound] = useState(false);
     const [dialog, setDialog] = useState<DialogKind>(null);
     const [costSheetOpen, setCostSheetOpen] = useState(false);
     const [sheetVersion, setSheetVersion] = useState(0);
@@ -266,8 +268,13 @@ export function PackageDetailPage() {
             .then((loaded) => {
                 setPkg(loaded);
                 setError(undefined);
+                setNotFound(false);
             })
-            .catch(() => setError(t('packages.detail.error')));
+            .catch((err: unknown) => {
+                // 404 = de outra loja ou inexistente (a API não diz qual).
+                if (err instanceof ApiError && err.status === 404) setNotFound(true);
+                else setError(t('packages.detail.error'));
+            });
     }, [params.id, t]);
 
     useEffect(() => {
@@ -572,6 +579,8 @@ export function PackageDetailPage() {
             setBusy(undefined);
         }
     }
+
+    if (notFound) return <NotFoundInStore listLabel={t('stores.backToPackages')} listPath="/admin/pacotes" />;
 
     if (error) {
         return (

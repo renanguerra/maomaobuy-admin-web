@@ -634,6 +634,13 @@ export interface AdminOrder {
     changeLogs: AdminOrderChangeLog[];
     /** Sinal e saldo, só em pedido de proposta B2B (fase 3). */
     b2b?: AdminOrderB2b;
+    /**
+     * Só em pedido de outra loja (fase 5): total na moeda da loja e a cotação
+     * CNY → moeda congelada no fechamento. Ausente na BR e em API antiga.
+     */
+    charge?: { currency: string; amountMinor: string; cnyRate: string };
+    /** Só fora da BR: empresa vendedora da loja; `null` sem vendedora cadastrada. */
+    seller?: { legalName: string; countryCode: string; email: string } | null;
 }
 
 /** Bloco B2B do pedido no painel (fase 3). */
@@ -1340,6 +1347,16 @@ export function lineTotalMinor(unitAmountMinor: string, quantity: number) {
 export function money(minor: string | number, currency = 'BRL') {
     const locale = currency === 'CNY' ? 'zh-CN' : 'pt-BR';
     return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(Number(minor) / 100);
+}
+
+/**
+ * Valor na menor unidade de qualquer moeda, com as casas dela (JPY sem
+ * centavos, USD com dois). `money` supõe sempre duas casas.
+ */
+export function moneyInCurrency(minor: string | number, currency: string) {
+    const format = new Intl.NumberFormat('pt-BR', { style: 'currency', currency });
+    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
+    return format.format(Number(minor) / 10 ** digits);
 }
 
 export function brl(minor: string | number) {

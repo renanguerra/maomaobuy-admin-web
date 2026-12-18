@@ -19,7 +19,7 @@ import { clearPendingCounts, usePendingCounts, type MenuBadgeCount } from '@/ser
 import { logoutAdminAccount, useAdminAccountAuth } from '@/services/auth/admin-account-auth';
 import type { MenuArea, MenuAreaKey, MenuItem } from './AdminSidebar.types';
 import { areaOfPath, homeHref, initials, isMenuItemActive, visibleAreas } from './menu';
-import { useAdminStore } from '@/components/admin/StoreContext';
+import { useAdminStore, useIsBrStore } from '@/components/admin/StoreContext';
 import { storeHref } from '@/services/admin/store-paths';
 import { StoreSwitcher } from './StoreSwitcher';
 
@@ -47,6 +47,7 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
     // links com a loja do endereço (fase 1, A10a).
     const { current: store, logicalPath } = useAdminStore();
     const slug = store?.slug ?? null;
+    const isBr = useIsBrStore();
     const { admin } = useAdminAccountAuth();
     const { counts } = usePendingCounts();
     const { pins, toggle } = usePinnedItems(admin?.id);
@@ -80,7 +81,7 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
 
     const name = admin?.name ?? t('sidebar.accountFallback');
     const home = storeHref(slug, homeHref(admin?.role));
-    const areas = visibleAreas(admin?.role, store?.features ?? null);
+    const areas = visibleAreas(admin?.role, store?.features ?? null, isBr);
     const workAreas = areas.filter((area) => area.key !== 'settings');
     const settingsArea = areas.find((area) => area.key === 'settings');
     const pinnedItems = pins.flatMap((pin) => {

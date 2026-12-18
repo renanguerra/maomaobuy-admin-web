@@ -46,6 +46,7 @@ import {
     formatDate,
     lineTotalMinor,
     money,
+    moneyInCurrency,
     orderChangeLogTypeLabel,
     orderStatusLabel,
     totalUnits,
@@ -53,7 +54,7 @@ import {
     type AdminOrderB2b,
     type AdminOrderItem,
 } from '@/types/api';
-import { useAdminStore } from '@/components/admin/StoreContext';
+import { NotFoundInStore, useAdminStore } from '@/components/admin/StoreContext';
 import { storeHref } from '@/services/admin/store-paths';
 import { QuantityBadge } from '@/components/admin/QuantityBadge';
 import { OrderMediaManager } from './OrderMediaManager';
@@ -181,6 +182,57 @@ function B2bPaymentCard({ b2b, currency }: { b2b: AdminOrderB2b; currency: strin
     );
 }
 
+/** Cotação sem os zeros à direita das 8 casas (`0.14500000` → `0,145`). */
+function formatRate(rate: string): string {
+    return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 8 }).format(Number(rate));
+}
+
+/**
+ * Pedido de outra loja (fase 5): o que o provedor cobrou na moeda da loja e a
+ * cotação congelada. Os valores do resumo seguem em yuan.
+ */
+function StoreChargeCard({ charge }: { charge: NonNullable<AdminOrder['charge']> }) {
+    const { t } = useTranslation();
+    return (
+        <SectionCard dense title={t('orders.detail.charge.title')}>
+            <SummaryList
+                rows={[
+                    { label: t('orders.detail.charge.currency'), value: charge.currency },
+                    {
+                        label: t('orders.detail.charge.amount'),
+                        value: moneyInCurrency(charge.amountMinor, charge.currency),
+                        emphasis: true,
+                    },
+                    {
+                        label: t('orders.detail.charge.rate'),
+                        value: t('orders.detail.charge.rateValue', {
+                            rate: formatRate(charge.cnyRate),
+                            currency: charge.currency,
+                        }),
+                    },
+                ]}
+            />
+            <p className="m-0 mt-2 text-xs text-muted dark:text-night-muted">{t('orders.detail.charge.note')}</p>
+        </SectionCard>
+    );
+}
+
+/** Empresa vendedora da loja (fase 5), como o cliente a vê. */
+function SellerCard({ seller }: { seller: NonNullable<AdminOrder['seller']> }) {
+    const { t } = useTranslation();
+    return (
+        <SectionCard dense title={t('orders.detail.seller.title')}>
+            <SummaryList
+                rows={[
+                    { label: t('orders.detail.seller.legalName'), value: seller.legalName },
+                    { label: t('orders.detail.seller.country'), value: seller.countryCode },
+                    { label: t('orders.detail.seller.email'), value: seller.email },
+                ]}
+            />
+        </SectionCard>
+    );
+}
+
 export function OrderDetailPage() {
     const { t } = useTranslation();
     const { admin } = useAdminAccountAuth();
@@ -188,6 +240,7 @@ export function OrderDetailPage() {
     const params = useParams<{ id: string }>();
     const [order, setOrder] = useState<AdminOrder>();
     const [error, setError] = useState<string>();
+    const [notFound, setNotFound] = useState(false);
     const [dialog, setDialog] = useState<DialogKind>(null);
     const [busy, setBusy] = useState<string>();
     const [costSheetOpen, setCostSheetOpen] = useState(false);
@@ -198,8 +251,13 @@ export function OrderDetailPage() {
             .then((loaded) => {
                 setOrder(loaded);
                 setError(undefined);
+                setNotFound(false);
             })
-            .catch(() => setError(t('orders.detail.error')));
+            .catch((err: unknown) => {
+                // 404 = de outra loja ou inexistente (a API não diz qual).
+                if (err instanceof ApiError && err.status === 404) setNotFound(true);
+                else setError(t('orders.detail.error'));
+            });
     }, [params.id, t]);
 
     useEffect(() => {
@@ -323,6 +381,8 @@ export function OrderDetailPage() {
             setBusy(undefined);
         }
     }
+
+    if (notFound) return <NotFoundInStore listLabel={t('stores.backToOrders')} listPath="/admin/pedidos" />;
 
     if (error) {
         return (
@@ -744,6 +804,8 @@ export function OrderDetailPage() {
                         userId={order.userId}
                     />
                     {order.b2b && <B2bPaymentCard b2b={order.b2b} currency={order.currency} />}
+                    {order.charge && <StoreChargeCard charge={order.charge} />}
+                    {order.seller && <SellerCard seller={order.seller} />}
                     <SectionCard dense title={t('orders.detail.summarySection')}>
                         <SummaryList
                             rows={[

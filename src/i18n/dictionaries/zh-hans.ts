@@ -78,6 +78,10 @@ export const zhHans: Messages = {
         featureOffTitle: '此店铺不可用',
         featureOffBody: '此页面属于店铺「{{store}}」未启用的功能。',
         featureOffBack: '返回店铺首页',
+        notFoundTitle: '此店铺中未找到',
+        notFoundBody: '店铺「{{store}}」中没有此记录，可能属于其他店铺或来自旧链接。',
+        backToOrders: '查看本店铺订单',
+        backToPackages: '查看本店铺包裹',
         noAccessBody: '店铺“{{store}}”不存在或此账号无权访问。请选择你的店铺：',
     },
     b2bQuotes: {
@@ -1397,6 +1401,20 @@ export const zhHans: Messages = {
             kickerExternalLink: '链接购买订单',
             kickerCatalog: '目录购买订单',
             kickerB2b: 'B2B 报价订单',
+            charge: {
+                title: '收款',
+                currency: '币种',
+                amount: '收款金额',
+                rate: '锁定汇率',
+                rateValue: '1 CNY = {{rate}} {{currency}}',
+                note: '订单金额仍以人民币为内部基准。',
+            },
+            seller: {
+                title: '销售公司',
+                legalName: '公司名称',
+                country: '国家/地区',
+                email: '邮箱',
+            },
             b2b: {
                 title: '定金与尾款',
                 quote: '询价',
