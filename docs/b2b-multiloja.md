@@ -135,3 +135,13 @@ Contrato: `maomaobuy-backend/docs/b2b-multiloja/fase-4.md` §6b (backend #167, m
 - Variação que saiu do catálogo depois de salva continua visível no seletor ("Variação fora do catálogo") até trocar; salvar com ela dá 400.
 - API antiga (sem `productVariants`/`variant`): a mesa fica como antes.
 - Conferido no navegador com API falsa (`localhost`, sem banco): seletor, opções com saldo/indisponível e o `PUT` com `variantId`.
+
+## Fase 4: A6, checkout por loja (18/12/2026)
+
+Contrato: `maomaobuy-backend/docs/b2b-multiloja/fase-4.md` §4 (backend #168, migrações `24400`–`24600`).
+
+O painel não muda nesta etapa:
+
+- Pedidos e pacotes ganharam loja (`orders.store_id`, `packages.store_id`). Pedido de outra loja traz `charge` (moeda, valor cobrado e cotação congelada); na BR o campo não aparece.
+- As rotas B2B respondem igual: a loja vem do próprio pedido e a cotação fica como conferência.
+- Empresa vendedora (`sellers`): o cadastro é da A10b. O invoice comercial passa a ler o exportador dela quando a API expuser o vendedor no pacote (A10b).
