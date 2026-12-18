@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { StoreBadge } from '@/components/admin/StoreContext/StoreBadge';
 
 export type ModalSize = 'small' | 'medium' | 'large';
 
@@ -100,7 +101,7 @@ export function Modal({ open, title, description, footer, size = 'small', closeL
             }}
         >
             <div
-                className={`mm-card my-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col ${SIZES[size]}`}
+                className={`group/modal mm-card my-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col ${SIZES[size]}`}
                 ref={panelRef}
                 role="dialog"
                 aria-modal="true"
@@ -110,6 +111,10 @@ export function Modal({ open, title, description, footer, size = 'small', closeL
             >
                 <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4 dark:border-night-line">
                     <div className="min-w-0">
+                        {/* Diálogo com TOTP (dinheiro, preço, permissão) diz em que loja age. */}
+                        <div className="mb-1.5 hidden group-has-[[autocomplete=one-time-code]]/modal:block">
+                            <StoreBadge storeOnly />
+                        </div>
                         <h2 className="mm-display m-0 text-base" id={titleId}>
                             {title}
                         </h2>

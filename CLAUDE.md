@@ -9,7 +9,7 @@
 
 ## Áreas do painel (24/11/2026)
 
-- O menu (`components/admin/AdminSidebar/menu.ts`) é por área de trabalho: Operação, Loja, Clientes, Finanças e Ajustes. Só o agrupamento mora ali, e a área sai do caminho sem a loja (`areaOfPath(logicalPath)`). Dois níveis e nada mais; assunto dentro de uma tela vira aba (`PageTabs`, `FreightTabs`).
+- O menu (`components/admin/AdminSidebar/menu.ts`) é por área de trabalho: Operação, Catálogo (era "Loja"; o nome ficou para o seletor), Clientes, Finanças, Empresa e Ajustes. Só o agrupamento mora ali, e a área sai do caminho sem a loja (`areaOfPath(logicalPath)`). Dois níveis e nada mais; assunto dentro de uma tela vira aba (`PageTabs`, `FreightTabs`).
 - **Loja no endereço (fase 1, 10/12/2026):** telas de loja em `/admin/<slug>/…` (`app/admin/[loja]`), telas da empresa em `/admin/<tela>`. Link antigo sem loja é redirecionado pelo `proxy.ts`. Código novo usa `storeHref` e `useAdminStore`. Detalhe em `docs/b2b-multiloja.md`.
 - Ajustes troca a barra inteira e volta para a última tela de trabalho. Frete é um item só (`also` + prefixo): Modalidades e linhas (`/admin/frete`), Transportadoras (`/admin/transportadoras`), Simular (`/admin/frete/simular`), Embalagens e Desempenho (`/admin/frete/desempenho`).
 - Abas por endereço usam `RouteTabs` (`FreightTabs`, `PackagesTabs`). Pacotes tem a aba "Sem pacote" (`also`); quem não vê Pacotes no menu (só WAREHOUSE escreve) continua vendo "Sem pacote" como item próprio (`canSeeMenuItem`). Serviços adicionais saiu do menu (lista vazia desde 14/11) e abre por um link em Configurações, só SUPERADMIN.
@@ -23,7 +23,7 @@
 
 ## Vitrine da home (14/11/2026)
 
-- Área "Loja", uma página por assunto:
+- Área "Catálogo" (era "Loja"), uma página por assunto:
   - **Categorias** (`/admin/categorias`): o cadastro de categorias e, embaixo, foto e ordem dos atalhos da home (`CategoriesTab`).
   - **Feedbacks** (`/admin/vitrine/feedbacks`): posts de unboxing do Instagram.
   - **Avisos** (`/admin/avisos`).

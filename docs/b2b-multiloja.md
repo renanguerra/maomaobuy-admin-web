@@ -164,3 +164,14 @@ Contrato: `maomaobuy-backend/docs/b2b-multiloja/fase-5.md` §2 (backend #173). L
 - **Meios de pagamento** de loja fora da BR: só ativo/desativado, "Onde vale" (países, moedas, parcelas) e taxa por parcela do provedor, os dois com TOTP. A BR não mudou.
 - **Invoice comercial:** com `seller` no pacote, o exportador padrão é a empresa vendedora; sem ele (BR), o de sempre.
 - Criar a linha de meio de pagamento de uma loja nova ainda é pelo backend (sem tela).
+
+## Ganhos rápidos de navegação (19/12/2026)
+
+Do estudo de organização do painel multiloja (R1–R7). Só painel.
+
+- **Busca geral (Ctrl+K):** as telas seguem o menu (papel, recursos da loja e "só BR", via `visibleAreas`). O último acesso guarda o endereço com a loja e mostra o nome dela quando é de outra loja; antes, abria na loja de onde se clicava. Grupo "Lojas" com "Ir para a loja X" (mesma tela na outra loja).
+- **Só BR:** Boxes e Leve junto entraram em `BR_ONLY_ITEMS`/`BR_ONLY_PATHS` (fase 4, A3). O filtro de canal da lista de pedidos só aparece com o recurso `wholesale` ou `b2b`.
+- **Seletor:** "Empresa" (não mais "Empresa (todas as lojas)"); para o SUPERADMIN, é a primeira opção e leva a `/admin/empresa/lojas`. Com uma loja só e sem acesso à empresa, mostra só o nome.
+- **Onde se está:** `StoreBadge` (nome e cor da loja, ou "Empresa" em cinza) no topo de toda tela do desktop e no cabeçalho de todo diálogo com campo TOTP (`Modal` detecta `autocomplete="one-time-code"`).
+- **Área "Loja" virou "Catálogo"** nos dois dicionários.
+- **Pendências:** etapas do papel primeiro (`ROLE_STAGES`), etapas zeradas recolhidas em "n etapas sem nada pendente", e faixa B2B (loja com `b2b`) com os números de `/b2b/queue/counts`, levando à fila ou a Sinais e saldos já filtrada.

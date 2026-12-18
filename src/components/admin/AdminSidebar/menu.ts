@@ -177,10 +177,11 @@ const ITEM_FEATURE: Partial<Record<MenuItemKey, string>> = {
 
 /**
  * Telas que só existem na loja BR (fase 5): cupom e pedido montado pela equipe
- * (`POST /orders/for-user` responde 404 nas outras lojas).
+ * (`POST /orders/for-user` responde 404 nas outras lojas). Box e "Leve junto"
+ * também são da BR (fase 4, A3: fora da BR só produto de loja entra em listing).
  */
-const BR_ONLY_ITEMS: ReadonlySet<MenuItemKey> = new Set<MenuItemKey>(['coupons']);
-const BR_ONLY_PATHS = ['/admin/cupons', '/admin/pedidos/novo'];
+const BR_ONLY_ITEMS: ReadonlySet<MenuItemKey> = new Set<MenuItemKey>(['coupons', 'boxes', 'checkoutAddons']);
+const BR_ONLY_PATHS = ['/admin/cupons', '/admin/pedidos/novo', '/admin/boxes', '/admin/leve-junto'];
 
 /** Caminho (sem a loja) de tela só da BR. */
 export function isBrOnlyPath(logicalPath: string): boolean {

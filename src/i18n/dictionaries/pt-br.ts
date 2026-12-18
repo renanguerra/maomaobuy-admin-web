@@ -75,7 +75,7 @@ export const ptBR = {
         label: 'Loja',
         switchTo: 'Trocar de loja',
         current: 'Loja atual: {{store}}',
-        company: 'Empresa (todas as lojas)',
+        company: 'Empresa',
         noAccessTitle: 'Sem acesso a esta loja',
         featureOffTitle: 'Não disponível nesta loja',
         featureOffBody: 'Esta tela é de um recurso que a loja "{{store}}" não usa.',
@@ -284,7 +284,7 @@ export const ptBR = {
         areasLabel: 'Áreas administrativas',
         areas: {
             operations: 'Operação',
-            store: 'Loja',
+            store: 'Catálogo',
             customers: 'Clientes',
             finance: 'Finanças',
             company: 'Empresa',
@@ -354,6 +354,7 @@ export const ptBR = {
         partialError: 'Parte da busca não respondeu. Tente de novo.',
         groups: {
             recent: 'Últimos acessos',
+            stores: 'Lojas',
             actions: 'Ações',
             screens: 'Telas',
             settings: 'Configurações',
@@ -367,6 +368,7 @@ export const ptBR = {
             newProduct: 'Novo produto da loja',
             importProducts: 'Importar produtos',
             newSupplier: 'Novo fornecedor',
+            goToStore: 'Ir para a loja {{store}}',
         },
     },
     dashboard: {
@@ -381,11 +383,15 @@ export const ptBR = {
         errorTitle: 'Não foi possível carregar o painel',
         overdueSummary: '{{count}} passaram do prazo',
         allOnTime: 'Tudo dentro do prazo',
+        idleStages: '{{count}} etapas sem nada pendente',
+        b2bEmpty: 'Nada pendente no B2B. Abrir a fila de cotações',
         lanes: {
             team: 'Precisa de você',
             teamHint: 'Em vermelho, o que passou do prazo da etapa.',
             waiting: 'Esperando o cliente',
             waitingHint: 'A vez é do cliente. Fica aqui para você acompanhar.',
+            b2b: 'B2B',
+            b2bHint: 'Cotações sem responsável ou paradas, e sinais e saldos vencendo.',
         },
         stages: {
             ordersToReview: 'Analisar pedido',
