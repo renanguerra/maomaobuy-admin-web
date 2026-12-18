@@ -15,6 +15,7 @@ import { cny } from '@/types/api';
 import { lineSummary } from '@/services/admin/shipping-modalities';
 import type { DispatchLine, ShippingSimulation } from '@/types/shipping-table';
 import { FreightCarrierPanel } from './FreightCarrierPanel';
+import { StoreFreightQuoteNote, type StoreFreightQuoteInfo } from './StoreFreightChargeCard';
 
 const FORM_ID = 'freight-quote-form';
 const SIDES = ['lengthMillimeters', 'widthMillimeters', 'heightMillimeters'] as const;
@@ -30,6 +31,8 @@ interface FreightQuoteDialogProps {
     description?: string;
     confirmLabel: string;
     destinationCountry: string;
+    /** Outra loja (fase 5): o cliente paga na moeda do destino, congelada ao cotar. */
+    storeFreight?: StoreFreightQuoteInfo;
     defaults: {
         weightGrams: number | null;
         lengthMillimeters: number | null;
@@ -74,6 +77,7 @@ function FreightQuoteForm({
     description,
     confirmLabel,
     destinationCountry,
+    storeFreight,
     defaults,
     lineField,
     lines,
@@ -339,6 +343,7 @@ function FreightQuoteForm({
                     }}
                     required
                 />
+                {storeFreight && <StoreFreightQuoteNote info={storeFreight} />}
                 <Input
                     autoComplete="one-time-code"
                     className="font-mono tracking-[0.3em]"
