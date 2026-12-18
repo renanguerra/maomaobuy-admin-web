@@ -146,6 +146,16 @@ O painel não muda nesta etapa:
 - As rotas B2B respondem igual: a loja vem do próprio pedido e a cotação fica como conferência.
 - Empresa vendedora (`sellers`): o cadastro é da A10b. O invoice comercial passa a ler o exportador dela quando a API expuser o vendedor no pacote (A10b).
 
+## Fase 5: painel por loja (18/12/2026)
+
+Contrato: `maomaobuy-backend/docs/b2b-multiloja/fase-5.md` §2 (backend #173). Listas, detalhe, ações, filas e busca de cliente já vêm só da loja do `x-admin-store`.
+
+- Detalhe do pedido de outra loja: cartões **Cobrança** (moeda, valor cobrado na moeda com as casas dela via `moneyInCurrency`, cotação congelada `1 CNY = x MOEDA`) e **Empresa vendedora** (razão social, país, e-mail), lidos de `charge` e `seller`. Resumo e itens seguem em yuan (base interna). API sem os campos (BR ou versão antiga): a tela fica como antes.
+- Só na BR (`useIsBrStore()`, `BR_STORE_ID = 10` em `StoreContext`): pedido montado pela equipe (`/admin/<loja>/pedidos/novo`, botões na lista, na ficha do cliente, na encomenda e no Ctrl+K), cupons (item de menu) e crédito manual na carteira do cliente. Aberto pelo endereço em outra loja, `StoreGate` mostra "Não disponível nesta loja" (`isBrOnlyPath` em `AdminSidebar/menu.ts`). Nenhuma regra nova: a API já recusa fora da BR.
+- Pedido ou pacote que dá 404 (de outra loja, link antigo, troca de loja no detalhe): "Não encontrado nesta loja" com link para a lista da loja (`NotFoundInStore`). A tela não diz se o registro existe em outra loja.
+- Conferido no navegador com API falsa local (nunca a produção): pedido da BR sem os cartões novos, pedido da MaoBloom com Cobrança e Vendedora, 404 ao abrir o pedido da MaoBloom na BR, cupons e "novo pedido" fora da MaoBloom e presentes na BR.
+- Aberto: no pedido de outra loja o cancelamento ainda se chama "Cancelar pedido (devolve saldo)", mas o estorno vai pelo meio original (A7). Ajustar o texto quando a API expuser como o pedido devolve.
+
 ## Fase 5: cadastros da empresa e das lojas, A10b (19/12/2026)
 
 - Área nova **Empresa** no menu (só SUPERADMIN): **Lojas** (`/admin/empresa/lojas`) e **Empresas vendedoras** (`/admin/empresa/vendedoras`). `empresa` entrou em `COMPANY_SEGMENTS`, então essas telas não mandam `x-admin-store`; a loja editada vai no caminho da API (`/stores/:slug`).

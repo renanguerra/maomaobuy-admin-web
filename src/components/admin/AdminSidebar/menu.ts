@@ -176,6 +176,18 @@ const ITEM_FEATURE: Partial<Record<MenuItemKey, string>> = {
 };
 
 /**
+ * Telas que só existem na loja BR (fase 5): cupom e pedido montado pela equipe
+ * (`POST /orders/for-user` responde 404 nas outras lojas).
+ */
+const BR_ONLY_ITEMS: ReadonlySet<MenuItemKey> = new Set<MenuItemKey>(['coupons']);
+const BR_ONLY_PATHS = ['/admin/cupons', '/admin/pedidos/novo'];
+
+/** Caminho (sem a loja) de tela só da BR. */
+export function isBrOnlyPath(logicalPath: string): boolean {
+    return BR_ONLY_PATHS.some((path) => logicalPath === path || logicalPath.startsWith(`${path}/`));
+}
+
+/**
  * Recurso que a tela do caminho exige (caminho sem a loja, `/admin/coin-shop/1`).
  * Vale o item do menu de caminho mais longo que cobre o endereço; tela fora
  * do menu ou sem recurso = nulo.
@@ -197,11 +209,21 @@ export function itemHasFeature(key: MenuItemKey, features: Record<string, boolea
 /**
  * Áreas com o que o papel alcança e a loja tem; área sem nenhum item some.
  * `features` nulo (tela da empresa, lojas ainda carregando) não esconde nada.
+ * `isBr` falso tira as telas que só existem na BR.
  */
-export function visibleAreas(role: string | undefined, features: Record<string, boolean> | null = null): MenuArea[] {
+export function visibleAreas(
+    role: string | undefined,
+    features: Record<string, boolean> | null = null,
+    isBr = true,
+): MenuArea[] {
     return MENU_AREAS.map((area) => ({
         ...area,
-        items: area.items.filter((item) => canSeeMenuItem(role, item.key) && itemHasFeature(item.key, features)),
+        items: area.items.filter(
+            (item) =>
+                canSeeMenuItem(role, item.key) &&
+                itemHasFeature(item.key, features) &&
+                (isBr || !BR_ONLY_ITEMS.has(item.key)),
+        ),
     })).filter((area) => area.items.length > 0);
 }
 
