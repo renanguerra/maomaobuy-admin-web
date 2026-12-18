@@ -962,6 +962,54 @@ export interface AdminPackage {
     replacesPackage: LinkedPackage | null;
     /** Substituto deste pacote, quando ele teve problema no envio. */
     replacedByPackage: LinkedPackage | null;
+    /**
+     * Outra loja (fase 5): frete congelado na moeda do destino na cotação
+     * (o que o cliente paga). Ausente na BR; `null` antes da cotação.
+     */
+    freightCharge?: AdminPackageFreightCharge | null;
+    /** Outra loja: diferença de frete a pagar após trocar a linha por uma mais cara. */
+    freightDifferenceCharge?: { currency: string; amountMinor: string } | null;
+    /** Outra loja, só no detalhe: cobranças do frete com os estornos. */
+    freightCharges?: AdminStoreFreightCharge[];
+}
+
+export interface AdminPackageFreightCharge {
+    currency: string;
+    amountMinor: string;
+    /** Cotação efetiva congelada (yuan → moeda), já com a margem cambial. */
+    cnyRate: string;
+    quotedAt: string;
+    payableUntil: string;
+}
+
+/** Cobrança do frete de outra loja (A7) como o painel a vê. */
+export interface AdminStoreFreightCharge {
+    chargeId: string;
+    purpose?: 'FREIGHT' | 'FREIGHT_DIFFERENCE';
+    /** PENDING, PAID, SETTLING, SETTLED, REFUND, FAILED, CANCELLED. */
+    status: string;
+    method: 'PIX' | 'CARD';
+    currency: string;
+    amountMinor: string;
+    baseAmountMinor: string;
+    installmentFeeMinor: string;
+    installments: number;
+    failureReason: string | null;
+    createdAt: string;
+    paidAt: string | null;
+    refundedMinor: string;
+    refunds: Array<{
+        id: string;
+        /** FREIGHT, LATE_PAYMENT, SETTLEMENT_FAILED… */
+        reason: string;
+        /** PENDING, SUCCEEDED, FAILED. */
+        status: string;
+        currency: string;
+        amountMinor: string;
+        failureReason: string | null;
+        createdAt: string;
+        completedAt: string | null;
+    }>;
 }
 
 /** Ação da equipe no pacote (`GET /packages/:id/history`). */

@@ -1494,6 +1494,7 @@ export const ptBR = {
                 cancelOrder: 'Cancelar pedido',
                 cancelOrderRestock: 'Cancelar pedido (devolve estoque)',
                 cancelOrderRefund: 'Cancelar pedido (devolve saldo)',
+                cancelOrderRefundOriginal: 'Cancelar pedido (estorna no meio de pagamento)',
                 cancelItem: 'Cancelar item',
                 markReadyToShip: 'Liberar para envio',
                 markPurchased: 'Marcar como comprado',
@@ -1528,6 +1529,7 @@ export const ptBR = {
                 declaredPrice: 'Preço declarado pelo cliente: {{amount}}',
                 cancelled: 'Cancelado',
                 refunded: 'Devolvido ao saldo: {{amount}}',
+                refundedOriginal: 'Estornado no meio de pagamento (parte em yuan: {{amount}})',
             },
             mediaSection: {
                 title: 'Mídia',
@@ -1559,6 +1561,18 @@ export const ptBR = {
                     fieldLabel: 'Valor a devolver ao saldo',
                     hint: 'Sugerido: {{amount}}. Pode ser menor (ou zero), nunca mais do que ainda não voltou.',
                     confirmLabel: 'Cancelar item e devolver',
+                },
+                cancelItemStore: {
+                    title: 'Cancelar item',
+                    description:
+                        '“{{product}}” sai do pedido e a parte dele (preço cobrado × quantidade, mais a fatia dos juros do parcelamento) é estornada no meio de pagamento original. O valor é o congelado no pagamento; os outros itens seguem normalmente. O motivo aparece no histórico do cliente.',
+                    confirmLabel: 'Cancelar item e estornar',
+                },
+                cancelRefundStore: {
+                    title: 'Cancelar pedido pago',
+                    description:
+                        'O pedido é encerrado e o que foi cobrado (menos os itens já estornados) é estornado no meio de pagamento original, na moeda da cobrança. Explique o motivo — o cliente poderá visualizá-lo.',
+                    confirmLabel: 'Cancelar e estornar',
                 },
                 cancelRefund: {
                     title: 'Cancelar pedido pago',
@@ -1619,6 +1633,7 @@ export const ptBR = {
             feedback: {
                 approve: 'Pedido aprovado — liberado para o cliente pagar com o saldo.',
                 itemCancelled: 'Item cancelado e valor devolvido ao saldo.',
+                itemCancelledStore: 'Item cancelado; o estorno foi pedido ao meio de pagamento.',
                 reject: 'Pedido rejeitado.',
                 'request-customer-approval': 'Pedido devolvido para o cliente aprovar as alterações.',
                 descriptionUpdated: 'Descrição atualizada.',
@@ -1912,6 +1927,40 @@ export const ptBR = {
                 removeWholeLine: 'O item sai inteiro do pacote.',
                 decreaseAria: 'Diminuir quantidade',
                 increaseAria: 'Aumentar quantidade',
+            },
+            storeFreight: {
+                title: 'Cobrança do frete',
+                customerPays: 'O cliente paga',
+                quotedAt: 'Congelado em {{date}}, pagável até {{until}}',
+                rate: 'Cotação: {{rate}} {{currency}} por ¥1 (com a margem cambial)',
+                notQuoted:
+                    'Ainda não cotado: ao cotar, o frete com margem, a armazenagem e o imposto viram {{currency}} pela cotação do momento e ficam congelados.',
+                requote: 'Cotar de novo recalcula e congela outro valor em {{currency}}.',
+                difference: 'Diferença a pagar: {{amount}}',
+                empty: 'Nenhuma cobrança aberta pelo cliente ainda.',
+                purpose: { FREIGHT: 'Frete', FREIGHT_DIFFERENCE: 'Diferença de frete' },
+                method: { PIX: 'Pix', CARD: 'Cartão' },
+                installments: '{{count}}x (juros {{fee}})',
+                cashPayment: 'À vista',
+                status: {
+                    PENDING: 'Aguardando pagamento',
+                    PAID: 'Pago, confirmando',
+                    SETTLING: 'Liquidando',
+                    SETTLED: 'Liquidada',
+                    REFUND: 'Estornada',
+                    FAILED: 'Falhou',
+                    CANCELLED: 'Cancelada',
+                },
+                refundsTitle: 'Estornos',
+                refundReason: {
+                    FREIGHT: 'Frete (troca a menor ou pacote cancelado)',
+                    LATE_PAYMENT: 'Pago fora do prazo',
+                    SETTLEMENT_FAILED: 'Não liquidou',
+                    ORDER_CANCELLED: 'Pedido cancelado',
+                    ORDER_ITEM_CANCELLED: 'Item cancelado',
+                },
+                refundStatus: { PENDING: 'Pendente', SUCCEEDED: 'Concluído', FAILED: 'Falhou' },
+                refunded: 'Estornado: {{amount}}',
             },
             declarationSection: {
                 modeLabel: 'Declaração',

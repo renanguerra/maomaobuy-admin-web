@@ -74,6 +74,7 @@ import { AddPackageItemsDialog } from './AddPackageItemsDialog';
 import { ChangePaidLineDialog } from './ChangePaidLineDialog';
 import { DispatchDialog } from './DispatchDialog';
 import { FreightQuoteDialog } from './FreightQuoteDialog';
+import { StoreFreightChargeCard, storeFreightOf } from './StoreFreightChargeCard';
 import { PackageHistory } from './PackageHistory';
 import { RemovePackageItemDialog } from './RemovePackageItemDialog';
 import { kilograms } from '@/types/carrier';
@@ -1210,6 +1211,7 @@ export function PackageDetailPage() {
                 </div>
 
                 <div className="grid min-w-0 gap-5">
+                    <StoreFreightChargeCard pkg={pkg} />
                     <SectionCard
                         action={<CopyButton label={t('common.actions.copy')} text={destinationLines(pkg).join('\n')} />}
                         dense
@@ -1372,6 +1374,7 @@ export function PackageDetailPage() {
                         : t('packages.detail.dialogs.shipment.description')
                 }
                 destinationCountry={pkg.destination.countryCode || 'BR'}
+                storeFreight={storeFreightOf(pkg)}
                 lineField={lineField(pkg, { preferredLineId: westlinkLineId(carrierSelection?.channelCode) })}
                 lines={dispatchLines}
                 onCancel={() => setDialog(null)}
@@ -1390,6 +1393,7 @@ export function PackageDetailPage() {
                 }}
                 description={t('packages.detail.dialogs.approveQuote.description')}
                 destinationCountry={pkg.destination.countryCode || 'BR'}
+                storeFreight={storeFreightOf(pkg)}
                 lineField={lineField(pkg, { preferredLineId: westlinkLineId(carrierSelection?.channelCode) })}
                 lines={dispatchLines}
                 onCancel={() => setDialog(null)}
@@ -1402,7 +1406,8 @@ export function PackageDetailPage() {
                     lines={dispatchLines}
                     onClose={() => setDialog(null)}
                     onDone={(updated) => {
-                        const difference = BigInt(updated.freightPaidAmountMinor ?? '0') - BigInt(pkg.freightPaidAmountMinor ?? '0');
+                        const difference =
+                            BigInt(updated.freightPaidAmountMinor ?? '0') - BigInt(pkg.freightPaidAmountMinor ?? '0');
                         applyUpdate(
                             updated,
                             updated.freightDifferenceDueMinor
