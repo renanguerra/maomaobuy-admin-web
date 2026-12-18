@@ -10,8 +10,8 @@ import { canSeeMenuItem } from './roles';
 
 /** Valor da opção "Empresa" no seletor (slug de loja nunca é vazio). */
 const COMPANY = '';
-/** Onde "Empresa" leva: os cadastros da empresa (só SUPERADMIN). */
-const COMPANY_HOME = '/admin/empresa/lojas';
+/** Onde "Empresa" leva: a Visão das lojas, início do contexto Empresa. */
+const COMPANY_HOME = '/admin/empresa';
 
 /**
  * Seletor de loja (fase 1, A10a). Trocar de loja leva à mesma tela na outra
@@ -25,7 +25,8 @@ export function StoreSwitcher({ onNavigate }: { onNavigate?: () => void }) {
     const id = useId();
     const { stores, current, logicalPath } = useAdminStore();
     const { admin } = useAdminAccountAuth();
-    const canOpenCompany = canSeeMenuItem(admin?.role, 'storeSettings');
+    // Empresa: cadastros (SUPERADMIN) ou, para quem cuida de mais de uma loja, a Visão das lojas.
+    const canOpenCompany = canSeeMenuItem(admin?.role, 'storeSettings') || (stores?.length ?? 0) > 1;
 
     if (!stores || stores.length === 0) return null;
 

@@ -23,6 +23,8 @@ interface StoreContextValue {
     slug: string | null;
     /** Caminho sem a loja (`/admin/pedidos/1`), para comparar com o menu. */
     logicalPath: string;
+    /** Última loja aberta nesta aba (para o "Voltar" das telas da empresa). */
+    lastStore: AdminStore | null;
     failed: boolean;
 }
 
@@ -31,6 +33,7 @@ const StoreContext = createContext<StoreContextValue>({
     current: null,
     slug: null,
     logicalPath: '/admin',
+    lastStore: null,
     failed: false,
 });
 
@@ -45,6 +48,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     const { store: slug, path: logicalPath } = parseAdminPath(pathname);
     const current = useMemo(() => stores?.find((store) => store.slug === slug) ?? null, [stores, slug]);
+    // Ajuste de estado durante a renderização (padrão do React): sem efeito extra.
+    const [lastStore, setLastStore] = useState<AdminStore | null>(null);
+    if (current && current !== lastStore) setLastStore(current);
 
     // Última loja aberta: é para onde vão os links antigos sem página de origem.
     useEffect(() => {
@@ -52,7 +58,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }, [current]);
 
     return (
-        <StoreContext.Provider value={{ stores, current, slug, logicalPath, failed }}>{children}</StoreContext.Provider>
+        <StoreContext.Provider value={{ stores, current, slug, logicalPath, lastStore, failed }}>
+            {children}
+        </StoreContext.Provider>
     );
 }
 

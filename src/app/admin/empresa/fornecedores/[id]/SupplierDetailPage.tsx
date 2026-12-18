@@ -182,7 +182,7 @@ export function SupplierDetailPage() {
         try {
             await api(`/suppliers/${current.id}`, { method: 'DELETE' });
             notify({ tone: 'success', title: t('suppliers.detail.deletedToast') });
-            router.push('/admin/fornecedores');
+            router.push('/admin/empresa/fornecedores');
         } catch (err) {
             reportError(err);
             setBusy(undefined);
@@ -193,7 +193,7 @@ export function SupplierDetailPage() {
         return (
             <div className="grid gap-6">
                 <PageHeader
-                    backHref="/admin/fornecedores"
+                    backHref="/admin/empresa/fornecedores"
                     backLabel={t('suppliers.detail.back')}
                     title={t('suppliers.title')}
                 />
@@ -207,7 +207,7 @@ export function SupplierDetailPage() {
         return (
             <div className="grid gap-6">
                 <PageHeader
-                    backHref="/admin/fornecedores"
+                    backHref="/admin/empresa/fornecedores"
                     backLabel={t('suppliers.detail.back')}
                     title={t('common.loading')}
                 />
@@ -245,12 +245,12 @@ export function SupplierDetailPage() {
                                 label: t('suppliers.detail.edit'),
                                 icon: Pencil,
                                 tone: 'primary',
-                                href: `/admin/fornecedores/${supplier.id}/editar`,
+                                href: `/admin/empresa/fornecedores/${supplier.id}/editar`,
                             },
                         ]}
                     />
                 }
-                backHref="/admin/fornecedores"
+                backHref="/admin/empresa/fornecedores"
                 backLabel={t('suppliers.detail.back')}
                 badge={
                     <StatusPill tone={SUPPLIER_STATUS_TONES[supplier.status]}>

@@ -1,5 +1,6 @@
 'use client';
 
+import { AllStoresNotice } from '@/components/admin/StoreContext';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Mail } from 'lucide-react';
@@ -134,6 +135,7 @@ export function EmailDeliveriesPage() {
     return (
         <div className="grid gap-6">
             <PageHeader description={t('emails.description')} title={t('emails.title')} />
+            <AllStoresNotice />
 
             {error && (
                 <Alert tone="danger" title={t('common.errors.loadTitle')}>

@@ -301,7 +301,7 @@ function MethodCard({
                             <p className="m-0">
                                 <Link
                                     className="text-primary no-underline hover:underline dark:text-night-accent"
-                                    href="/admin/configuracoes"
+                                    href="/admin/empresa/configuracoes"
                                 >
                                     {t('paymentMethods.feeSource')}
                                 </Link>

@@ -15,12 +15,10 @@ export const STORE_SEGMENTS = [
     'boxes',
     'categorias',
     'coin-shop',
-    'configuracoes',
     'cupons',
     'destaques',
     'emails',
     'financeiro',
-    'frete',
     'influencers',
     'leve-junto',
     'lojistas',
@@ -33,24 +31,61 @@ export const STORE_SEGMENTS = [
     'recargas',
     'sale',
     'sem-pacote',
-    'servicos-adicionais',
     'usuarios',
     'vitrine',
 ] as const;
 
-/** Telas da empresa: sem loja no endereço nem no cabeçalho. */
-export const COMPANY_SEGMENTS = [
-    'admins',
-    'embalagens',
-    // Cadastros da empresa (fase 5, A10b): vendedoras e lojas.
-    'empresa',
-    'fornecedores',
-    'maovitrine',
-    'transportadoras',
-] as const;
+/**
+ * Telas da empresa: sem loja no endereço nem no cabeçalho. Desde 19/12/2026
+ * todas moram em `/admin/empresa/…` (contexto Empresa, E2 do estudo de
+ * navegação); dado sem `store_id` que uma tela lê é da empresa.
+ */
+export const COMPANY_SEGMENTS = ['empresa'] as const;
+
+/**
+ * Endereços antigos das telas da empresa → o novo, em `/admin/empresa`.
+ * Continuam reservados (nenhuma loja pode ter esse slug) e o `proxy.ts`
+ * redireciona. Frete e Configurações eram telas de loja (`/admin/<loja>/frete`), mas
+ * o dado é da empresa (`shipping-table` é `@CompanyScope()`; `settings` não
+ * tem loja).
+ */
+export const MOVED_TO_COMPANY: Readonly<Record<string, string>> = {
+    admins: 'administradores',
+    configuracoes: 'configuracoes',
+    embalagens: 'embalagens',
+    fornecedores: 'fornecedores',
+    frete: 'frete',
+    maovitrine: 'maovitrine',
+    'servicos-adicionais': 'servicos-adicionais',
+    transportadoras: 'transportadoras',
+};
+
+/** Das telas movidas, as que eram de loja (`/admin/<loja>/frete`). */
+const MOVED_FROM_STORE = new Set(['configuracoes', 'frete', 'servicos-adicionais']);
+
+/** Primeiro trecho de uma tela de loja (`pedidos` em `/admin/<loja>/pedidos`). */
+export type StoreSegment = (typeof STORE_SEGMENTS)[number];
 
 const STORE_SET = new Set<string>(STORE_SEGMENTS);
-const COMPANY_SET = new Set<string>(COMPANY_SEGMENTS);
+const COMPANY_SET = new Set<string>([...COMPANY_SEGMENTS, ...Object.keys(MOVED_TO_COMPANY)]);
+
+/**
+ * Endereço novo de uma tela que foi para a empresa (`/admin/fornecedores/3`
+ * ou `/admin/br/frete/simular`); nulo se o caminho não é de uma delas.
+ */
+export function movedCompanyPath(pathname: string): string | null {
+    const parts = pathname.split('/');
+    if (parts[1] !== 'admin') return null;
+    // `/admin/<tela>/…` ou `/admin/<loja>/<tela>/…` (Frete e Configurações eram de loja).
+    const index = MOVED_TO_COMPANY[parts[2]]
+        ? 2
+        : parts[2] && MOVED_FROM_STORE.has(parts[3]) && !isReservedSegment(parts[2])
+          ? 3
+          : -1;
+    if (index < 0) return null;
+    const rest = parts.slice(index + 1).join('/');
+    return `/admin/empresa/${MOVED_TO_COMPANY[parts[index]]}${rest ? `/${rest}` : ''}`;
+}
 
 /** Slug de loja não pode coincidir com nome de tela. */
 export function isReservedSegment(segment: string): boolean {
