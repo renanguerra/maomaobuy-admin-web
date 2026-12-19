@@ -22,7 +22,7 @@ import {
     type ShippingCarrier,
     type ShippingRateLine,
 } from '@/types/shipping-table';
-import { useShippingTable } from '../[loja]/frete/ShippingTablePage';
+import { useShippingTable } from '../frete/ShippingTablePage';
 
 /**
  * Transportadoras (30/11/2026): quem contratamos para levar o pacote. É o
@@ -42,7 +42,7 @@ export function CarriersPage() {
                 title={t('freightTabs.carriers')}
                 actions={
                     <ButtonLink
-                        href="/admin/fornecedores/novo?tipo=SHIPPING"
+                        href="/admin/empresa/fornecedores/novo?tipo=SHIPPING"
                         leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
                         size="small"
                     >
@@ -89,7 +89,7 @@ function CarrierCard({
     return (
         <SectionCard
             action={
-                <ButtonLink href={`/admin/fornecedores/${carrier.id}/editar`} size="small" variant="ghost">
+                <ButtonLink href={`/admin/empresa/fornecedores/${carrier.id}/editar`} size="small" variant="ghost">
                     {t('carriers.edit')}
                 </ButtonLink>
             }
@@ -167,7 +167,7 @@ function CarrierCard({
                     )}
                     <Link
                         className="text-primary no-underline hover:underline dark:text-night-accent"
-                        href="/admin/frete"
+                        href="/admin/empresa/frete"
                     >
                         {t('carriers.openLines')}
                     </Link>
@@ -234,7 +234,7 @@ function WestlinkAccount() {
                                 <span className="text-muted dark:text-night-muted">{channel.name}</span>{' '}
                                 <a
                                     className="text-primary no-underline hover:underline dark:text-night-accent"
-                                    href={`/admin/frete?westlink=${encodeURIComponent(channel.code)}&nome=${encodeURIComponent(channel.name)}`}
+                                    href={`/admin/empresa/frete?westlink=${encodeURIComponent(channel.code)}&nome=${encodeURIComponent(channel.name)}`}
                                 >
                                     {t('shippingTable.api.addFromAccount')}
                                 </a>

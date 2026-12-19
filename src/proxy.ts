@@ -1,5 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { isLegacyStorePath, isReservedSegment, LAST_STORE_COOKIE, parseAdminPath } from '@/services/admin/store-paths';
+import {
+    isLegacyStorePath,
+    isReservedSegment,
+    LAST_STORE_COOKIE,
+    movedCompanyPath,
+    parseAdminPath,
+} from '@/services/admin/store-paths';
 
 /**
  * Cabeçalhos de segurança do painel, no mesmo espírito do `proxy.ts` do site.
@@ -63,6 +69,13 @@ function withSecurityHeaders(response: NextResponse): NextResponse {
 
 export function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl;
+    // Tela que foi para a empresa (19/12/2026): favorito e link antigo.
+    const moved = movedCompanyPath(pathname);
+    if (moved) {
+        const url = request.nextUrl.clone();
+        url.pathname = moved;
+        return withSecurityHeaders(NextResponse.redirect(url, 308));
+    }
     // Tela de loja no endereço antigo (fase 1 do multiloja): vai para a loja.
     if (isLegacyStorePath(pathname)) {
         const url = request.nextUrl.clone();

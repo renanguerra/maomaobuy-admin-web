@@ -6,7 +6,7 @@ import { Menu, Search, X } from 'lucide-react';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { CommandPalette } from '@/components/admin/CommandPalette';
 import { useTranslation } from '@/i18n/LanguageProvider';
-import { useAdminStore } from '@/components/admin/StoreContext';
+import { StoreBadge, useAdminStore } from '@/components/admin/StoreContext';
 
 /**
  * Moldura do painel: barra lateral fixa no desktop e gaveta no celular, com
@@ -103,7 +103,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 </header>
 
                 <main className="min-w-0 flex-1 px-4 py-5 lg:px-8 lg:py-6">
-                    <div className="mx-auto w-full max-w-[84rem]">{children}</div>
+                    <div className="mx-auto w-full max-w-[84rem]">
+                        {/* Onde se está, escrito (o celular já tem o nome no cabeçalho). */}
+                        <div className="mb-3 max-lg:hidden">
+                            <StoreBadge />
+                        </div>
+                        {children}
+                    </div>
                 </main>
             </div>
 

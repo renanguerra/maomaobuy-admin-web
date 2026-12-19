@@ -1083,8 +1083,48 @@ export interface AdminSetting {
     key: string;
     type: 'INTEGER' | 'DECIMAL';
     value: string;
+    /**
+     * `STORE`: o valor é o padrão da empresa e cada loja pode ter o seu
+     * (`GET /settings/store`, fase 5 E6). Ausente em backend antigo = empresa.
+     */
+    scope?: 'COMPANY' | 'STORE';
     description: string | null;
     updatedAt: string;
+}
+
+/** Chave de loja em `GET /settings/store`: `value` é o que vale na loja. */
+export interface AdminStoreSetting {
+    key: string;
+    type: 'INTEGER' | 'DECIMAL';
+    value: string;
+    companyValue: string;
+    /** Valor próprio da loja; nulo = usa o da empresa. */
+    storeValue: string | null;
+    description: string | null;
+    updatedAt: string;
+}
+
+/** Loja na matriz de acessos (`/admin-store-access`, fase 5 E5). */
+export interface AdminStoreAccessStore {
+    id: number;
+    slug: string;
+    name: string;
+    isActive: boolean;
+}
+
+export interface AdminStoreAccess {
+    admin: AdminAccount;
+    /** SUPERADMIN da conta: acessa todas as lojas sem acesso por loja. */
+    allStores: boolean;
+    stores: Array<AdminStoreAccessStore & { role: string }>;
+}
+
+export interface AdminStoreAccessMatrix {
+    stores: AdminStoreAccessStore[];
+    data: AdminStoreAccess[];
+    page: number;
+    limit: number;
+    total: number;
 }
 
 // ---------------------------------------------------------------------------

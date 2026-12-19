@@ -112,7 +112,7 @@ export function SuppliersListPage() {
                 <span className="block min-w-0">
                     <Link
                         className="block text-sm font-semibold text-primary no-underline hover:underline dark:text-night-accent"
-                        href={`/admin/fornecedores/${supplier.id}`}
+                        href={`/admin/empresa/fornecedores/${supplier.id}`}
                     >
                         {supplier.name}
                     </Link>
@@ -205,7 +205,7 @@ export function SuppliersListPage() {
                 actions={
                     canWriteSuppliers(admin?.role) && (
                         <ButtonLink
-                            href="/admin/fornecedores/novo"
+                            href="/admin/empresa/fornecedores/novo"
                             leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
                         >
                             {t('suppliers.newSupplier')}
