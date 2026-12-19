@@ -6,6 +6,9 @@ import { formatMinor, type DocumentLine, type InvoiceDocument } from './commerci
  * commercial invoice (`InvoiceDocument` + `InvoiceSheet`). Bilíngue em
  * inglês e português: quem paga é o lojista no Brasil. Valores em fen,
  * como texto.
+ *
+ * O portal B2B tem cópia disto (`maomaobuy-b2b/src/components/documents/`):
+ * mudou aqui, muda lá.
  */
 
 export type B2bReceiptKind = 'DEPOSIT' | 'BALANCE' | 'FULL' | 'FREIGHT';

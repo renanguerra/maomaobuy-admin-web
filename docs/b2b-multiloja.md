@@ -211,4 +211,4 @@ Sempre entram: título, descrição em inglês, quantidade, valor unitário, tot
 | Assinatura do comprador (`buyerSignature`)                            | **Starlink**             |          | ✓        |         |      |
 | Carimbo (`stamp`)                                                     | **ABC Leo**              |          |          | ✓       |      |
 
-Pendência: aba "Documentos" no portal (`fase-5.md` §14).
+Aba "Documentos" no portal (`f5-documentos`, 19/12/2026; `fase-5.md` §14.1): o lojista abre em `/compras/<id>` os mesmos comprovantes, pela rota do portal `GET /b2b/orders/:id/documents`, e baixa o invoice anexado ao pacote (o arquivo `commercial-invoice-<pacote>.xlsx` do botão "Anexar"; outro nome não aparece lá). **O portal tem cópia de `InvoiceSheet.tsx` e `payment-receipt.ts`** (`maomaobuy-b2b/src/components/documents/`): mudou a folha ou o comprovante aqui, muda lá também, e não renomeie o arquivo anexado.
