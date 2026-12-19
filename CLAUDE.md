@@ -23,7 +23,9 @@
   4. É assunto de uma tela que já existe? Vira aba (`RouteTabs`), e as abas de uma tela nunca misturam contexto.
   5. Quem escreve? `roles.ts`. Tela da empresa do dia a dia de um papel entra em `DAILY_COMPANY_ITEMS`.
   6. No máximo 7 áreas por contexto e 8 itens por área; passou disso, a área se divide ou o item vira aba.
-- Tela de loja com dado ainda sem loja no backend (Custos e lucro, Reembolsos, Avisos, E-mails enviados) mostra `AllStoresNotice` até o backend filtrar.
+- Escopo por loja no backend (PR do backend #178, 19/12/2026): Custos e lucro, Avisos e E-mails enviados filtram pela loja do endereço; Reembolsos e Recargas só existem em loja com `wallet` (`ITEM_FEATURE`). Tela de loja não mostra dado de outra loja: se o backend ainda não filtra, a tela vai para a empresa.
+- Configurações (E6): chave `scope: 'STORE'` tem o padrão em Configurações da empresa (marcada "Padrão das lojas") e o valor da loja em Ajustes da loja › Configurações da loja (`/admin/<loja>/ajustes`, `GET/PUT/DELETE /settings/store`). Hoje só `order_stock_reservation_minutes`.
+- Acessos por loja (E5): `/admin/empresa/acessos`, matriz admin × loja × papel (`/admin-store-access`), só SUPERADMIN, com TOTP. O SUPERADMIN da conta acessa todas e não tem papel por loja.
 - Fixados (até 6) ficam no `localStorage` e os últimos acessos no `sessionStorage` (levam nome de cliente, saem no logout), os dois por admin: `services/admin/panel-prefs.ts`.
 - Busca geral (`CommandPalette`, Ctrl+K) usa a busca das listas (`/orders`, `/packages`, `/users`, `/products`) e só mostra o que o papel vê no menu.
 - Configurações (`/admin/empresa/configuracoes`, Ajustes gerais): nome, assunto e unidade em `empresa/configuracoes/settings-catalog.ts` + `settings.names` nos dicionários. Chave sem cadastro aparece com o nome técnico.

@@ -39,7 +39,9 @@ export type MenuItemKey =
     | 'admins'
     | 'sellers'
     | 'storeSettings'
-    | 'storesOverview';
+    | 'storesOverview'
+    | 'storeSettingValues'
+    | 'storeAccess';
 
 /** Áreas do contexto Loja (`/admin/<loja>/…`). `settings` é "Ajustes da loja", no rodapé. */
 export type StoreAreaKey = 'operations' | 'b2b' | 'store' | 'customers' | 'finance' | 'settings';

@@ -1,6 +1,5 @@
 'use client';
 
-import { AllStoresNotice } from '@/components/admin/StoreContext';
 import { useEffect, useState } from 'react';
 import { Megaphone, Pencil } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
@@ -175,7 +174,6 @@ export function SiteNoticesListPage() {
                 description={t('siteNotices.description')}
                 title={t('siteNotices.title')}
             />
-            <AllStoresNotice editable />
 
             {error && (
                 <Alert tone="danger" title={t('common.errors.loadTitle')}>

@@ -10,6 +10,7 @@
 
 /** Primeira parte do caminho das telas de loja (pastas em `app/admin/[loja]`). */
 export const STORE_SEGMENTS = [
+    'ajustes',
     'avisos',
     'b2b',
     'boxes',

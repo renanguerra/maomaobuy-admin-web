@@ -7,6 +7,7 @@ import {
     Coins,
     Gift,
     HandCoins,
+    KeyRound,
     Handshake,
     EyeOff,
     Contact,
@@ -21,6 +22,7 @@ import {
     PackageOpen,
     PackageSearch,
     Settings,
+    SlidersHorizontal,
     ShieldCheck,
     ShoppingBasket,
     Star,
@@ -122,12 +124,14 @@ const DECLARED_AREAS = [
     },
     {
         // Ajustes da loja: troca a barra inteira (entra-se de vez em quando).
-        // As configurações com escopo de loja entram aqui quando o backend
-        // tiver chave por loja (E6); hoje todas valem para a empresa.
+        // Configurações da loja = chaves com escopo de loja (E6, `GET /settings/store`).
         key: 'settings',
         scope: 'store',
         icon: Settings,
-        items: [{ key: 'paymentMethods', href: '/admin/meios-de-pagamento', icon: CreditCard }],
+        items: [
+            { key: 'paymentMethods', href: '/admin/meios-de-pagamento', icon: CreditCard },
+            { key: 'storeSettingValues', href: '/admin/ajustes', icon: SlidersHorizontal },
+        ],
     },
     {
         key: 'companyHome',
@@ -171,10 +175,14 @@ const DECLARED_AREAS = [
         key: 'people',
         scope: 'company',
         icon: ShieldCheck,
-        items: [{ key: 'admins', href: '/admin/empresa/administradores', icon: ShieldCheck }],
+        items: [
+            { key: 'admins', href: '/admin/empresa/administradores', icon: ShieldCheck },
+            // Papel de cada admin em cada loja (E5, `/admin-store-access`).
+            { key: 'storeAccess', href: '/admin/empresa/acessos', icon: KeyRound },
+        ],
     },
     {
-        // Ajustes gerais: chaves sem loja (`settings`), até haver escopo por loja.
+        // Ajustes gerais: todas as chaves; nas de loja, o valor é o padrão da empresa.
         key: 'companySettings',
         scope: 'company',
         icon: Settings,
@@ -255,6 +263,8 @@ const ITEM_FEATURE: Partial<Record<MenuItemKey, string>> = {
     influencers: 'influencers',
     wholesale: 'wholesale',
     topUps: 'wallet',
+    // Reembolsos e carteira só existem na loja com carteira (E1: fora dela o backend responde vazio/404).
+    finance: 'wallet',
     productRequests: 'productRequests',
     b2bQuotes: 'b2b',
     b2bReceivables: 'b2b',
