@@ -41,6 +41,7 @@ export type MenuItemKey =
     | 'storeSettings'
     | 'storesOverview'
     | 'storeSettingValues'
+    | 'storeFreight'
     | 'storeAccess';
 
 /** Áreas do contexto Loja (`/admin/<loja>/…`). `settings` é "Ajustes da loja", no rodapé. */

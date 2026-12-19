@@ -24,6 +24,7 @@
   5. Quem escreve? `roles.ts`. Tela da empresa do dia a dia de um papel entra em `DAILY_COMPANY_ITEMS`.
   6. No máximo 7 áreas por contexto e 8 itens por área; passou disso, a área se divide ou o item vira aba.
 - Escopo por loja no backend (PR do backend #178, 19/12/2026): Custos e lucro, Avisos e E-mails enviados filtram pela loja do endereço; Reembolsos e Recargas só existem em loja com `wallet` (`ITEM_FEATURE`). Tela de loja não mostra dado de outra loja: se o backend ainda não filtra, a tela vai para a empresa.
+- Frete da loja (19/12/2026): `/admin/<loja>/ajustes/frete`, em Ajustes da loja, liga e desliga as modalidades da loja (`storeIds` da modalidade). Linhas, preços e transportadoras continuam só na empresa. Seletor de loja: só nome + faixa de cor; loja com `isActive: false` aparece "(inativa)" e as telas dela mostram o aviso.
 - Configurações (E6): chave `scope: 'STORE'` tem o padrão em Configurações da empresa (marcada "Padrão das lojas") e o valor da loja em Ajustes da loja › Configurações da loja (`/admin/<loja>/ajustes`, `GET/PUT/DELETE /settings/store`). Hoje só `order_stock_reservation_minutes`.
 - Acessos por loja (E5): `/admin/empresa/acessos`, matriz admin × loja × papel (`/admin-store-access`), só SUPERADMIN, com TOTP. O SUPERADMIN da conta acessa todas e não tem papel por loja.
 - Fixados (até 6) ficam no `localStorage` e os últimos acessos no `sessionStorage` (levam nome de cliente, saem no logout), os dois por admin: `services/admin/panel-prefs.ts`.

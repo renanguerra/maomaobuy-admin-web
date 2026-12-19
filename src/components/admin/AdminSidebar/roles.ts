@@ -44,6 +44,8 @@ const WRITE_ROLES: Partial<Record<MenuItemKey, readonly string[]>> = {
     storeSettings: [],
     // Configurações (da loja e da empresa) e acessos por loja: só SUPERADMIN no backend.
     storeSettingValues: [],
+    // Modalidades da loja: mesmos papéis que escrevem no frete (`shipping-table`).
+    storeFreight: ['WAREHOUSE', 'FINANCE'],
     storeAccess: [],
 };
 
