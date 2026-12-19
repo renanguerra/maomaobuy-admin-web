@@ -42,6 +42,9 @@ const WRITE_ROLES: Partial<Record<MenuItemKey, readonly string[]>> = {
     // Cadastros da empresa (fase 5): o backend é só SUPERADMIN.
     sellers: [],
     storeSettings: [],
+    // Configurações (da loja e da empresa) e acessos por loja: só SUPERADMIN no backend.
+    storeSettingValues: [],
+    storeAccess: [],
 };
 
 /**

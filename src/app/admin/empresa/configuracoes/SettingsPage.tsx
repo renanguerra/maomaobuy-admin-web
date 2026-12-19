@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/admin/EmptyState';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { SectionCard } from '@/components/admin/SectionCard';
 import { SkeletonCards } from '@/components/admin/Skeleton';
+import { StatusPill } from '@/components/admin/StatusPill';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { useToast } from '@/components/ui/Toast';
@@ -136,9 +137,19 @@ export function SettingsPage() {
                                             key={setting.key}
                                         >
                                             <div className="min-w-0 flex-1">
-                                                <p className="m-0 text-sm font-semibold text-ink dark:text-night-text">
+                                                <p className="m-0 flex flex-wrap items-center gap-2 text-sm font-semibold text-ink dark:text-night-text">
                                                     {name}
+                                                    {setting.scope === 'STORE' && (
+                                                        <StatusPill tone="info">
+                                                            {t('settings.storeScopeTag')}
+                                                        </StatusPill>
+                                                    )}
                                                 </p>
+                                                {setting.scope === 'STORE' && (
+                                                    <p className="mt-0.5 mb-0 max-w-3xl text-xs leading-snug text-muted dark:text-night-muted">
+                                                        {t('settings.storeScopeHint')}
+                                                    </p>
+                                                )}
                                                 {setting.description && (
                                                     <p className="mt-0.5 mb-0 max-w-3xl text-sm leading-snug text-muted dark:text-night-muted">
                                                         {setting.description}

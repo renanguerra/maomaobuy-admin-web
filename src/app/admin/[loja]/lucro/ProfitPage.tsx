@@ -1,6 +1,5 @@
 'use client';
 
-import { AllStoresNotice } from '@/components/admin/StoreContext';
 import { useCallback, useEffect, useState } from 'react';
 import { Download, FileText, Percent, Plus, Receipt, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
@@ -145,7 +144,6 @@ export function ProfitPage() {
                 description={t('profit.description')}
                 title={t('profit.title')}
             />
-            <AllStoresNotice editable />
 
             <SectionCard dense>
                 <div className="flex flex-wrap items-end gap-3">
