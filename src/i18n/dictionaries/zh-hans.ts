@@ -73,7 +73,7 @@ export const zhHans: Messages = {
         label: '店铺',
         switchTo: '切换店铺',
         current: '当前店铺：{{store}}',
-        company: '公司（所有店铺）',
+        company: '公司',
         noAccessTitle: '无权访问此店铺',
         featureOffTitle: '此店铺不可用',
         featureOffBody: '此页面属于店铺「{{store}}」未启用的功能。',
@@ -281,7 +281,7 @@ export const zhHans: Messages = {
         areasLabel: '管理区域',
         areas: {
             operations: '运营',
-            store: '商店',
+            store: '商品目录',
             customers: '客户',
             finance: '财务',
             company: '公司',
@@ -351,6 +351,7 @@ export const zhHans: Messages = {
         partialError: '部分搜索没有响应，请重试。',
         groups: {
             recent: '最近访问',
+            stores: '店铺',
             actions: '操作',
             screens: '页面',
             settings: '设置',
@@ -364,6 +365,7 @@ export const zhHans: Messages = {
             newProduct: '新建商店商品',
             importProducts: '批量导入商品',
             newSupplier: '新建供应商',
+            goToStore: '切换到店铺 {{store}}',
         },
     },
     dashboard: {
@@ -377,11 +379,15 @@ export const zhHans: Messages = {
         errorTitle: '无法加载面板',
         overdueSummary: '{{count}} 项已超时',
         allOnTime: '全部在期限内',
+        idleStages: '{{count}} 个阶段暂无待办',
+        b2bEmpty: 'B2B 暂无待办。打开询价队列',
         lanes: {
             team: '需要你处理',
             teamHint: '红色表示已超过该阶段的期限。',
             waiting: '等待客户',
             waitingHint: '轮到客户操作，这里仅供跟进。',
+            b2b: 'B2B',
+            b2bHint: '无人认领或停滞的询价，以及即将到期的定金和尾款。',
         },
         stages: {
             ordersToReview: '审核订单',
