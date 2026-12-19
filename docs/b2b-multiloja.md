@@ -20,7 +20,7 @@ Documentação central (decisões, contratos de API, fases): `maomaobuy-backend/
 | Tipo | Endereço | Exemplos |
 |---|---|---|
 | Tela de loja | `/admin/<slug>/<tela>` | `/admin/br/pedidos/123`, `/admin/br` (pendências) |
-| Tela da empresa | `/admin/<tela>` | `/admin/fornecedores`, `/admin/transportadoras`, `/admin/embalagens`, `/admin/maovitrine`, `/admin/admins` |
+| Tela da empresa | `/admin/empresa/<tela>` | `/admin/empresa` (Visão das lojas), `/admin/empresa/lojas`, `/admin/empresa/vendedoras`, `/admin/empresa/fornecedores`, `/admin/empresa/maovitrine`, `/admin/empresa/frete` (e Transportadoras, Embalagens), `/admin/empresa/administradores`, `/admin/empresa/configuracoes` |
 
 - Telas de loja moram em `src/app/admin/[loja]/`. As listas estão em `src/services/admin/store-paths.ts` (`STORE_SEGMENTS`, `COMPANY_SEGMENTS`). **Slug de loja não pode ser nome de tela.**
 - `/admin` vai para a última loja aberta.
@@ -175,3 +175,14 @@ Do estudo de organização do painel multiloja (R1–R7). Só painel.
 - **Onde se está:** `StoreBadge` (nome e cor da loja, ou "Empresa" em cinza) no topo de toda tela do desktop e no cabeçalho de todo diálogo com campo TOTP (`Modal` detecta `autocomplete="one-time-code"`).
 - **Área "Loja" virou "Catálogo"** nos dois dicionários.
 - **Pendências:** etapas do papel primeiro (`ROLE_STAGES`), etapas zeradas recolhidas em "n etapas sem nada pendente", e faixa B2B (loja com `b2b`) com os números de `/b2b/queue/counts`, levando à fila ou a Sinais e saldos já filtrada.
+
+## Contexto Empresa (19/12/2026)
+
+Mudanças estruturais do estudo de navegação (E1–E7), só no painel.
+
+- **E2 · Contexto Empresa:** Fornecedores, maoVitrine, Frete (as 5 abas), Administradores e Configurações (com Serviços adicionais) foram para `/admin/empresa/…`. O `proxy.ts` redireciona o endereço antigo (308), inclusive o de loja (`/admin/br/frete/simular` → `/admin/empresa/frete/simular`); a lista está em `MOVED_TO_COMPANY` (`store-paths.ts`) e os nomes antigos continuam reservados para slug. A barra da empresa tem as próprias áreas e "Voltar para <loja>"; o menu da loja tem "Da empresa ↗" para quem usa Fornecedores ou Frete e não é SUPERADMIN.
+- **E3 · Visão das lojas** (`/admin/empresa`, início da empresa; só para quem tem mais de uma loja): por loja, o que está com o time, o que atrasou, o que espera o cliente e o B2B, com "Abrir na loja". Só leitura; uma chamada de `/dashboard/work-queue` (e `/b2b/queue/counts`, se a loja tem B2B) por loja, com o `x-admin-store` de cada uma. O seletor leva "Empresa" para cá.
+- **E4 · Área B2B:** Cotações B2B, Sinais e saldos (`/admin/b2b/a-receber`) e Lojistas saíram de Operação e Clientes; a área some sem `b2b` e `wholesale`. As Pendências por papel e a faixa B2B vieram nos ganhos rápidos (R6).
+- **E1 (parte do painel):** o backend não filtra por loja `costs`, `finance` (reembolsos), `site-notices`, `email-deliveries` nem `settings`. Configurações foi para a empresa; as outras quatro mostram `AllStoresNotice` ("esta tela ainda junta todas as lojas") quando o admin tem mais de uma loja.
+- **E7:** regra de lugar no `CLAUDE.md` e no tipo de `menu.ts` (`CheckedMenuArea`): área de loja só aceita endereço de `STORE_SEGMENTS`, área da empresa só `/admin/empresa/…`.
+- **Pendente no backend:** E1 (filtrar por loja ou classificar como da empresa custos, reembolsos, avisos e e-mails), E5 (rotas para dar papel por loja em `admin_user_stores`, para a matriz em Pessoas e acessos) e E6 (escopo por chave em `settings`, para as de loja irem a Ajustes da loja).

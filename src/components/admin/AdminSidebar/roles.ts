@@ -44,6 +44,13 @@ const WRITE_ROLES: Partial<Record<MenuItemKey, readonly string[]>> = {
     storeSettings: [],
 };
 
+/**
+ * Telas da empresa que um papel usa no dia a dia, além de quem escreve nelas:
+ * aparecem no grupo "Da empresa" do menu da loja (marcadas, porque o clique
+ * sai da loja). O resto da empresa fica no contexto Empresa.
+ */
+export const DAILY_COMPANY_ITEMS: readonly MenuItemKey[] = ['suppliers', 'freight'];
+
 export function canSeeMenuItem(role: string | undefined, key: MenuItemKey): boolean {
     // "Sem pacote" é aba de Pacotes; vira item próprio só para quem não vê
     // Pacotes no menu (é balcão comum: o atendimento lembra o cliente).

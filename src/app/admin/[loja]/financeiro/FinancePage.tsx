@@ -1,5 +1,6 @@
 'use client';
 
+import { AllStoresNotice } from '@/components/admin/StoreContext';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Banknote, CheckCircle2, HandCoins, Wallet, XCircle } from 'lucide-react';
@@ -200,6 +201,7 @@ export function FinancePage() {
     return (
         <div className="grid gap-6">
             <PageHeader description={t('finance.description')} title={t('finance.title')} />
+            <AllStoresNotice editable />
 
             {error && (
                 <Alert tone="danger" title={t('common.errors.loadTitle')}>

@@ -17,8 +17,8 @@ import {
     Users,
     type LucideIcon,
 } from 'lucide-react';
-import { describeSetting, KNOWN_SETTING_KEYS } from '@/app/admin/[loja]/configuracoes/settings-catalog';
-import { visibleAreas } from '@/components/admin/AdminSidebar/menu';
+import { describeSetting, KNOWN_SETTING_KEYS } from '@/app/admin/empresa/configuracoes/settings-catalog';
+import { isCompanyPath, visibleAreas } from '@/components/admin/AdminSidebar/menu';
 import { canSeeMenuItem } from '@/components/admin/AdminSidebar/roles';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { normalize } from '@/services/admin/normalize';
@@ -175,18 +175,31 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             const name = stores?.find((store) => store.slug === entryStore)?.name ?? entryStore;
             return [entry.meta, name].filter(Boolean).join(' · ');
         }
-        // As mesmas telas do menu: papel, recursos da loja e "só BR".
-        const items = visibleAreas(role, features, isBr).flatMap((area) => area.items);
+        // As mesmas telas do menu (papel, recursos da loja e "só BR"), dos dois
+        // contextos; as da empresa dizem que são da empresa.
+        const companyMeta = t('stores.company');
+        const items = visibleAreas(role, features, isBr, stores?.length ?? 0).flatMap((area) => area.items);
         const screens: PaletteEntry[] = items.map((item) => ({
             href: item.href,
             icon: item.icon,
             title: t(`sidebar.items.${item.key}`),
+            meta: isCompanyPath(item.href) ? companyMeta : undefined,
         }));
         // As abas de Frete também são telas que se procura pelo nome.
         if (canSeeMenuItem(role, 'freight'))
             screens.push(
-                { href: '/admin/embalagens', icon: Boxes, title: t('freightTabs.shippingBoxes') },
-                { href: '/admin/transportadoras', icon: Boxes, title: t('freightTabs.carriers') },
+                {
+                    href: '/admin/empresa/embalagens',
+                    icon: Boxes,
+                    title: t('freightTabs.shippingBoxes'),
+                    meta: companyMeta,
+                },
+                {
+                    href: '/admin/empresa/transportadoras',
+                    icon: Boxes,
+                    title: t('freightTabs.carriers'),
+                    meta: companyMeta,
+                },
             );
         // Pedido montado pela equipe só existe na BR (fase 5).
         const actions: PaletteEntry[] = isBr
@@ -204,7 +217,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             );
         if (canSeeMenuItem(role, 'suppliers'))
             actions.push({
-                href: '/admin/fornecedores/novo',
+                href: '/admin/empresa/fornecedores/novo',
                 icon: Plus,
                 title: t('palette.actions.newSupplier'),
                 transient: true,
@@ -220,7 +233,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             }));
         const settings: PaletteEntry[] = canSeeMenuItem(role, 'settings')
             ? KNOWN_SETTING_KEYS.map((key) => ({
-                  href: `/admin/configuracoes#${key}`,
+                  href: `/admin/empresa/configuracoes#${key}`,
                   icon: Settings,
                   title: describeSetting(key, t).name,
                   meta: key,

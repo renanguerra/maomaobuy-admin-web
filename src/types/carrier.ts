@@ -16,7 +16,7 @@ export function carrierName(provider: string): string {
 export type CarrierCargoType = 'GENERAL' | 'BATTERY_INTERNAL' | 'BATTERY_STANDALONE';
 
 export interface CarrierChannel {
-    /** Id da linha na tabela de frete (`/admin/frete`). */
+    /** Id da linha na tabela de frete (`/admin/empresa/frete`). */
     id: string;
     /** Moeda da tabela da linha (`USD` na LTSD). */
     currency: 'CNY' | 'USD';

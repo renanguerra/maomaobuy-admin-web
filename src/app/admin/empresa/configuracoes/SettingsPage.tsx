@@ -91,7 +91,7 @@ export function SettingsPage() {
             <PageHeader
                 actions={
                     admin?.role === 'SUPERADMIN' && (
-                        <ButtonLink href="/admin/servicos-adicionais" variant="secondary">
+                        <ButtonLink href="/admin/empresa/servicos-adicionais" variant="secondary">
                             {t('settings.optionalServicesLink')}
                         </ButtonLink>
                     )

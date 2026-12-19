@@ -13,11 +13,11 @@ export function FreightTabs() {
         <RouteTabs
             label={t('freightTabs.label')}
             tabs={[
-                { href: '/admin/frete', label: t('freightTabs.shippingTable') },
-                { href: '/admin/transportadoras', label: t('freightTabs.carriers') },
-                { href: '/admin/frete/simular', label: t('freightTabs.simulate') },
-                { href: '/admin/embalagens', label: t('freightTabs.shippingBoxes') },
-                { href: '/admin/frete/desempenho', label: t('freightTabs.performance') },
+                { href: '/admin/empresa/frete', label: t('freightTabs.shippingTable') },
+                { href: '/admin/empresa/transportadoras', label: t('freightTabs.carriers') },
+                { href: '/admin/empresa/frete/simular', label: t('freightTabs.simulate') },
+                { href: '/admin/empresa/embalagens', label: t('freightTabs.shippingBoxes') },
+                { href: '/admin/empresa/frete/desempenho', label: t('freightTabs.performance') },
             ]}
         />
     );
