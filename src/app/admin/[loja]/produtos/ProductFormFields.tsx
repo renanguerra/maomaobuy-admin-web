@@ -10,7 +10,7 @@ import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { cny, type AdminCategory } from '@/types/api';
-import { DEFAULT_ON_DEMAND_LEAD_DAYS, type ProductForm } from './product-form';
+import { DEFAULT_ON_DEMAND_LEAD_DAYS, MAX_WHOLESALE_TIERS, type ProductForm } from './product-form';
 
 export interface ProductFormFieldsProps {
     form: ProductForm;
@@ -279,7 +279,110 @@ export function ProductFormFields({
                                 value={values.wholesaleMinQuantity}
                             />
                         )}
+                        {values.salesChannel !== 'RETAIL_ONLY' && (
+                            <Input
+                                hint={t('products.new.wholesale.quantityStepHint')}
+                                label={t('products.new.wholesale.quantityStep')}
+                                min={1}
+                                onChange={(event) => patch({ wholesaleQuantityStep: event.target.value })}
+                                placeholder="1"
+                                step={1}
+                                type="number"
+                                value={values.wholesaleQuantityStep}
+                            />
+                        )}
                     </div>
+                    {values.salesChannel !== 'RETAIL_ONLY' && (
+                        <div className="mt-5 border-t border-line pt-4 dark:border-night-line">
+                            <h3 className="m-0 text-sm font-semibold text-ink dark:text-night-ink">
+                                {t('products.new.wholesale.tiersTitle')}
+                            </h3>
+                            <p className="mt-1 mb-3 text-xs text-muted dark:text-night-muted">
+                                {t('products.new.wholesale.tiersHint')}
+                            </p>
+                            {values.wholesaleTiers.length === 0 && (
+                                <p className="m-0 mb-3 text-sm text-muted dark:text-night-muted">
+                                    {t('products.new.wholesale.tiersEmpty')}
+                                </p>
+                            )}
+                            <ul className="m-0 grid list-none gap-3 p-0">
+                                {values.wholesaleTiers.map((tier, index) => (
+                                    <li className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]" key={index}>
+                                        <Input
+                                            label={t('products.new.wholesale.tierFrom', { n: index + 1 })}
+                                            min={2}
+                                            onChange={(event) =>
+                                                patch({
+                                                    wholesaleTiers: values.wholesaleTiers.map((current, position) =>
+                                                        position === index
+                                                            ? { ...current, minQuantity: event.target.value }
+                                                            : current,
+                                                    ),
+                                                })
+                                            }
+                                            required
+                                            step={1}
+                                            type="number"
+                                            value={tier.minQuantity}
+                                        />
+                                        <div>
+                                            <CurrencyInput
+                                                currency="CNY"
+                                                label={t('products.new.wholesale.tierPrice')}
+                                                minor={tier.amountMinor}
+                                                onMinorChange={(minor) =>
+                                                    patch({
+                                                        wholesaleTiers: values.wholesaleTiers.map(
+                                                            (current, position) =>
+                                                                position === index
+                                                                    ? { ...current, amountMinor: minor }
+                                                                    : current,
+                                                        ),
+                                                    })
+                                                }
+                                                required
+                                            />
+                                            <p className="mt-1 mb-0 text-xs text-muted dark:text-night-muted">
+                                                {unitMarginLabel(tier.amountMinor, values.costAmountMinor, t)}
+                                            </p>
+                                        </div>
+                                        <Button
+                                            onClick={() =>
+                                                patch({
+                                                    wholesaleTiers: values.wholesaleTiers.filter(
+                                                        (_current, position) => position !== index,
+                                                    ),
+                                                })
+                                            }
+                                            size="small"
+                                            type="button"
+                                            variant="ghost"
+                                        >
+                                            {t('products.new.wholesale.tierRemove')}
+                                        </Button>
+                                    </li>
+                                ))}
+                            </ul>
+                            {values.wholesaleTiers.length < MAX_WHOLESALE_TIERS && (
+                                <Button
+                                    className="mt-3"
+                                    onClick={() =>
+                                        patch({
+                                            wholesaleTiers: [
+                                                ...values.wholesaleTiers,
+                                                { minQuantity: '', amountMinor: '0' },
+                                            ],
+                                        })
+                                    }
+                                    size="small"
+                                    type="button"
+                                    variant="secondary"
+                                >
+                                    {t('products.new.wholesale.tierAdd')}
+                                </Button>
+                            )}
+                        </div>
+                    )}
                 </FoldableSection>
             )}
 

@@ -20,7 +20,7 @@ Documentação central (decisões, contratos de API, fases): `maomaobuy-backend/
 | Tipo | Endereço | Exemplos |
 |---|---|---|
 | Tela de loja | `/admin/<slug>/<tela>` | `/admin/br/pedidos/123`, `/admin/br` (pendências) |
-| Tela da empresa | `/admin/<tela>` | `/admin/fornecedores`, `/admin/transportadoras`, `/admin/embalagens`, `/admin/maovitrine`, `/admin/admins` |
+| Tela da empresa | `/admin/empresa/<tela>` | `/admin/empresa` (Visão das lojas), `/admin/empresa/lojas`, `/admin/empresa/vendedoras`, `/admin/empresa/fornecedores`, `/admin/empresa/maovitrine`, `/admin/empresa/frete` (e Transportadoras, Embalagens), `/admin/empresa/administradores`, `/admin/empresa/configuracoes` |
 
 - Telas de loja moram em `src/app/admin/[loja]/`. As listas estão em `src/services/admin/store-paths.ts` (`STORE_SEGMENTS`, `COMPANY_SEGMENTS`). **Slug de loja não pode ser nome de tela.**
 - `/admin` vai para a última loja aberta.
@@ -165,9 +165,41 @@ Contrato: `maomaobuy-backend/docs/b2b-multiloja/fase-5.md` §2 (backend #173). L
 - **Invoice comercial:** com `seller` no pacote, o exportador padrão é a empresa vendedora; sem ele (BR), o de sempre.
 - Criar a linha de meio de pagamento de uma loja nova ainda é pelo backend (sem tela).
 
+## Ganhos rápidos de navegação (19/12/2026)
+
+Do estudo de organização do painel multiloja (R1–R7). Só painel.
+
+- **Busca geral (Ctrl+K):** as telas seguem o menu (papel, recursos da loja e "só BR", via `visibleAreas`). O último acesso guarda o endereço com a loja e mostra o nome dela quando é de outra loja; antes, abria na loja de onde se clicava. Grupo "Lojas" com "Ir para a loja X" (mesma tela na outra loja).
+- **Só BR:** Boxes e Leve junto entraram em `BR_ONLY_ITEMS`/`BR_ONLY_PATHS` (fase 4, A3). O filtro de canal da lista de pedidos só aparece com o recurso `wholesale` ou `b2b`.
+- **Seletor:** "Empresa" (não mais "Empresa (todas as lojas)"); para o SUPERADMIN, é a primeira opção e leva a `/admin/empresa/lojas`. Com uma loja só e sem acesso à empresa, mostra só o nome.
+- **Onde se está:** `StoreBadge` (nome e cor da loja, ou "Empresa" em cinza) no topo de toda tela do desktop e no cabeçalho de todo diálogo com campo TOTP (`Modal` detecta `autocomplete="one-time-code"`).
+- **Área "Loja" virou "Catálogo"** nos dois dicionários.
+- **Pendências:** etapas do papel primeiro (`ROLE_STAGES`), etapas zeradas recolhidas em "n etapas sem nada pendente", e faixa B2B (loja com `b2b`) com os números de `/b2b/queue/counts`, levando à fila ou a Sinais e saldos já filtrada.
+
+## Contexto Empresa (19/12/2026)
+
+Mudanças estruturais do estudo de navegação (E1–E7), só no painel.
+
+- **E2 · Contexto Empresa:** Fornecedores, maoVitrine, Frete (as 5 abas), Administradores e Configurações (com Serviços adicionais) foram para `/admin/empresa/…`. O `proxy.ts` redireciona o endereço antigo (308), inclusive o de loja (`/admin/br/frete/simular` → `/admin/empresa/frete/simular`); a lista está em `MOVED_TO_COMPANY` (`store-paths.ts`) e os nomes antigos continuam reservados para slug. A barra da empresa tem as próprias áreas e "Voltar para <loja>"; o menu da loja tem "Da empresa ↗" para quem usa Fornecedores ou Frete e não é SUPERADMIN.
+- **E3 · Visão das lojas** (`/admin/empresa`, início da empresa; só para quem tem mais de uma loja): por loja, o que está com o time, o que atrasou, o que espera o cliente e o B2B, com "Abrir na loja". Só leitura; uma chamada de `/dashboard/work-queue` (e `/b2b/queue/counts`, se a loja tem B2B) por loja, com o `x-admin-store` de cada uma. O seletor leva "Empresa" para cá.
+- **E4 · Área B2B:** Cotações B2B, Sinais e saldos (`/admin/b2b/a-receber`) e Lojistas saíram de Operação e Clientes; a área some sem `b2b` e `wholesale`. As Pendências por papel e a faixa B2B vieram nos ganhos rápidos (R6).
+- **E1:** com o backend filtrando (`costs`, `site-notices`, `email-deliveries` pela loja; `finance` só em loja com `wallet`), o aviso `AllStoresNotice` saiu e Reembolsos some fora da loja com carteira, como Recargas.
+- **E7:** regra de lugar no `CLAUDE.md` e no tipo de `menu.ts` (`CheckedMenuArea`): área de loja só aceita endereço de `STORE_SEGMENTS`, área da empresa só `/admin/empresa/…`.
+- **E5 · Acessos por loja** (`/admin/empresa/acessos`, Pessoas e acessos): matriz admin × loja × papel de `GET /admin-store-access`. Mudar uma célula abre o diálogo com TOTP; papel → `PUT /admin-store-access/:adminId/:loja`, "Sem acesso" → `POST …/revoke`. Superadmin da conta aparece como "Todas as lojas", sem seletor.
+- **E6 · Configurações da loja** (`/admin/<loja>/ajustes`, Ajustes da loja): só as chaves de loja (`GET /settings/store`), com o valor da loja ou o da empresa; editar grava o da loja (`PUT`), "Voltar ao da empresa" apaga (`DELETE`). Em Configurações da empresa, a chave de loja leva "Padrão das lojas".
+
+## Fase 5: atacado com faixas de preço e anexo na mesa (19/12/2026)
+
+Backend: PR do backend #179 (`fase-5.md` §14). Branch `feature/b2b-multiloja-f5-atacado-recursos`.
+
+- **Produto, canal de venda (atacado ou os dois):** campo "Vender de quantas em quantas" (`wholesaleQuantityStep`; vazio = 1) e "Faixas de preço por quantidade": até 3 linhas (a partir de N un., preço por unidade), cada uma com a margem da faixa ao lado. "Adicionar faixa" some na terceira. Linha sem quantidade ou sem preço não vai. O backend recusa faixa fora de ordem e faixa abaixo da margem mínima (D2), e a mensagem da API aparece no aviso. Só varejo apaga faixas e incremento. `AdminProduct` ganhou `wholesalePriceTiers` e `wholesaleQuantityStep`.
+- **Mesa da cotação:** a linha livre com anexo mostra a foto em miniatura (ou um clipe para PDF), com tamanho, e abre em outra aba. A URL é curta (bucket privado): recarregar a mesa gera outra. Sem URL, aparece "Anexo indisponível agora".
+- Edição em lote e importação de produtos não mexem em faixas nem no incremento (ficam como estão).
+- Conferido no navegador com API falsa local (scratchpad da sessão, não commitada): faixa abaixo da margem recusada com a mensagem da API, faixa válida salva, foto e PDF na mesa.
+
 ## Fase 5: invoice padrão e comprovantes B2B (19/12/2026)
 
-Pedido do dono: um commercial invoice só, para o site e para o B2B, com uma caixa por campo e sem perder nenhum campo dos modelos antigos. Backend: `fase-5.md` §14.
+Pedido do dono: um commercial invoice só, para o site e para o B2B, com uma caixa por campo e sem perder nenhum campo dos modelos antigos. Backend: `fase-5.md` §15.
 
 - **Um layout** (`src/components/admin/CommercialInvoice/`): `invoice-fields.ts` (catálogo, conjuntos por despachante), `commercial-invoice.ts` (`invoiceDocument` → planilha), `InvoiceSheet.tsx` (a mesma folha em HTML, que vira PDF). Os modelos DETAILED, SIMPLE, ABC_LEO e MIYU saíram; os conjuntos de mesmo nome sobram como pontos de partida.
 - **Diálogo do pacote** (site e B2B): "Conjunto" + "Escolher campos"; "Salvar como padrão da loja" grava em `PUT /invoice-settings` (armazém e SUPERADMIN). Botões: baixar planilha, abrir PDF (`/impressao/invoice`, o invoice vai pelo `localStorage` e é apagado ao abrir), anexar planilha ao pacote. Conjunto Miyu sugere o exportador HiMao, como antes.
@@ -211,4 +243,4 @@ Sempre entram: título, descrição em inglês, quantidade, valor unitário, tot
 | Assinatura do comprador (`buyerSignature`)                            | **Starlink**             |          | ✓        |         |      |
 | Carimbo (`stamp`)                                                     | **ABC Leo**              |          |          | ✓       |      |
 
-Aba "Documentos" no portal (`f5-documentos`, 19/12/2026; `fase-5.md` §14.1): o lojista abre em `/compras/<id>` os mesmos comprovantes, pela rota do portal `GET /b2b/orders/:id/documents`, e baixa o invoice anexado ao pacote (o arquivo `commercial-invoice-<pacote>.xlsx` do botão "Anexar"; outro nome não aparece lá). **O portal tem cópia de `InvoiceSheet.tsx` e `payment-receipt.ts`** (`maomaobuy-b2b/src/components/documents/`): mudou a folha ou o comprovante aqui, muda lá também, e não renomeie o arquivo anexado.
+Aba "Documentos" no portal (`f5-documentos`, 19/12/2026; `fase-5.md` §15.1): o lojista abre em `/compras/<id>` os mesmos comprovantes, pela rota do portal `GET /b2b/orders/:id/documents`, e baixa o invoice anexado ao pacote (o arquivo `commercial-invoice-<pacote>.xlsx` do botão "Anexar"; outro nome não aparece lá). **O portal tem cópia de `InvoiceSheet.tsx` e `payment-receipt.ts`** (`maomaobuy-b2b/src/components/documents/`): mudou a folha ou o comprovante aqui, muda lá também, e não renomeie o arquivo anexado.
