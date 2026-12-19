@@ -188,6 +188,20 @@ Mudanças estruturais do estudo de navegação (E1–E7), só no painel.
 - **E5 · Acessos por loja** (`/admin/empresa/acessos`, Pessoas e acessos): matriz admin × loja × papel de `GET /admin-store-access`. Mudar uma célula abre o diálogo com TOTP; papel → `PUT /admin-store-access/:adminId/:loja`, "Sem acesso" → `POST …/revoke`. Superadmin da conta aparece como "Todas as lojas", sem seletor.
 - **E6 · Configurações da loja** (`/admin/<loja>/ajustes`, Ajustes da loja): só as chaves de loja (`GET /settings/store`), com o valor da loja ou o da empresa; editar grava o da loja (`PUT`), "Voltar ao da empresa" apaga (`DELETE`). Em Configurações da empresa, a chave de loja leva "Padrão das lojas".
 
+## Organização do painel: Frete, Catálogo, seletor e loja inativa (19/12/2026)
+
+Decisões do dono no estudo de organização (19/12/2026). Branch `feature/b2b-multiloja-f5-organizacao-painel`.
+
+- **Frete e Configurações divididos.** O que é da empresa fica só em Empresa: transportadoras, modalidades, linhas e preços (`/admin/empresa/frete` e abas) e as Configurações gerais. O que muda por loja fica em **Ajustes da loja**:
+  - **Configurações da loja** (`/admin/<loja>/ajustes`, E6): hoje só `order_stock_reservation_minutes` (tempo de reserva).
+  - **Frete da loja** (`/admin/<loja>/ajustes/frete`, novo): quais modalidades a loja oferece no site (`shipping_modalities.store_ids`, fase 4 A8). Lê `GET /shipping-table` e grava com `PUT /shipping-table/modalities/:id` mandando a modalidade inteira e a nova lista `storeIds` (rota da empresa, sem TOTP; escrevem WAREHOUSE, FINANCE e SUPERADMIN). A API exige uma loja por modalidade: a última não sai por aqui.
+  - Preço ou regra de frete **por loja** não existe no backend (linha e markup são da empresa); fica anotado no PR, sem rota nova.
+  - Endereços antigos continuam redirecionando (308, `MOVED_TO_COMPANY`): `/admin/frete`, `/admin/<loja>/frete/…`, `/admin/<loja>/configuracoes` → `/admin/empresa/…`.
+- **Catálogo:** o grupo "Loja" do menu (produtos, categorias, vitrine…) chama-se "Catálogo" (`sidebar.areas.store`) em pt-BR e zh-Hans (商品目录).
+- **Seletor de loja:** só o nome da loja com a faixa da cor dela, sem rótulo à vista (o "Loja" ficou só para leitor de tela). "Empresa" continua como opção.
+- **Loja inativa:** `GET /stores/mine` traz `isActive: false` (backend #177). No seletor a opção vira "Nome (inativa)" (com o nome sozinho, um selo "inativa"); dentro da loja, toda tela mostra o aviso "<loja> está inativa" (`AdminShell`). `isActive` ausente = ativa (backend antigo).
+- **Meio de pagamento:** loja fora da BR com `GET /payment-methods` vazio mostra "Configurar meio de pagamento", que abre o diálogo com TOTP (provedor e motivo opcionais) e chama `POST /payment-methods/setup` `{ totpCode, reason?, providerName? }` com o `x-admin-store` da loja. Os meios entram desligados; a resposta é a lista nova. Na BR o botão não aparece (a API recusa).
+
 ## Fase 5: atacado com faixas de preço e anexo na mesa (19/12/2026)
 
 Backend: PR do backend #179 (`fase-5.md` §14). Branch `feature/b2b-multiloja-f5-atacado-recursos`.

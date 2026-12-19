@@ -87,6 +87,8 @@ export interface ShippingModality {
     description: string | null;
     position: number;
     isActive: boolean;
+    /** Lojas que oferecem a modalidade (fase 4, A8); antes da fase 4, só a BR. */
+    storeIds?: number[];
     lineCount: number;
     activeLineCount: number;
     updatedAt: string;

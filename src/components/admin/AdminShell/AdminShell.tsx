@@ -6,7 +6,8 @@ import { Menu, Search, X } from 'lucide-react';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { CommandPalette } from '@/components/admin/CommandPalette';
 import { useTranslation } from '@/i18n/LanguageProvider';
-import { StoreBadge, useAdminStore } from '@/components/admin/StoreContext';
+import { Alert } from '@/components/admin/Alert';
+import { isInactiveStore, StoreBadge, useAdminStore } from '@/components/admin/StoreContext';
 
 /**
  * Moldura do painel: barra lateral fixa no desktop e gaveta no celular, com
@@ -108,6 +109,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
                         <div className="mb-3 max-lg:hidden">
                             <StoreBadge />
                         </div>
+                        {/* Loja desligada (`isActive: false`): o painel abre, o site não. */}
+                        {store && isInactiveStore(store) && (
+                            <Alert
+                                className="mb-4"
+                                title={t('stores.inactiveTitle', { store: store.name })}
+                                tone="warning"
+                            >
+                                <p>{t('stores.inactiveBody')}</p>
+                            </Alert>
+                        )}
                         {children}
                     </div>
                 </main>

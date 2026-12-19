@@ -131,6 +131,9 @@ const DECLARED_AREAS = [
         items: [
             { key: 'paymentMethods', href: '/admin/meios-de-pagamento', icon: CreditCard },
             { key: 'storeSettingValues', href: '/admin/ajustes', icon: SlidersHorizontal },
+            // Frete da loja (19/12/2026): quais modalidades a loja oferece. Linhas,
+            // preços e transportadoras são da empresa (Logística).
+            { key: 'storeFreight', href: '/admin/ajustes/frete', icon: Truck },
         ],
     },
     {

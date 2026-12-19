@@ -13,6 +13,16 @@ export interface AdminStore {
     brandColor: string;
     features: Record<string, boolean>;
     role: string;
+    /**
+     * Falso em loja ainda desligada (site fora do ar): o painel já abre para o
+     * cadastro antes de ligar. Ausente (backend antigo) = ativa.
+     */
+    isActive?: boolean;
+}
+
+/** Loja desligada (`isActive: false` em `GET /stores/mine`). */
+export function isInactiveStore(store: Pick<AdminStore, 'isActive'> | null | undefined): boolean {
+    return store?.isActive === false;
 }
 
 interface StoreContextValue {

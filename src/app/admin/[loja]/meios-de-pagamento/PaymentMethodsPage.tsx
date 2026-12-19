@@ -116,6 +116,20 @@ export function PaymentMethodsPage() {
                 <p className="m-0 text-sm text-muted dark:text-night-muted">{t('paymentMethods.loading')}</p>
             )}
 
+            {methods?.length === 0 && foreign && (
+                <SetupMethodsCard
+                    storeName={current?.name ?? ''}
+                    onSetup={async (body) => {
+                        await mutate(
+                            api<AdminPaymentMethod[]>('/payment-methods/setup', {
+                                method: 'POST',
+                                body: JSON.stringify(body),
+                            }),
+                        );
+                    }}
+                />
+            )}
+
             {methods?.map((method) => (
                 <MethodCard
                     key={method.method}
@@ -194,6 +208,87 @@ export function PaymentMethodsPage() {
                 />
             ))}
         </div>
+    );
+}
+
+interface SetupMethods {
+    totpCode: string;
+    reason?: string;
+    providerName?: string;
+}
+
+/**
+ * Loja fora da BR sem nenhum meio (`GET /payment-methods` vazio): cria as
+ * linhas dos meios que o provedor cobra nas moedas da loja, todas desligadas
+ * (`POST /payment-methods/setup`, fase 5, com TOTP e a loja do endereço). O
+ * provedor é opcional: com um só provedor de loja configurado, o backend usa
+ * ele; com mais de um, recusa pedindo a escolha (a mensagem vem no diálogo).
+ */
+function SetupMethodsCard({
+    storeName,
+    onSetup,
+}: {
+    storeName: string;
+    onSetup: (body: SetupMethods) => Promise<void>;
+}) {
+    const { t } = useTranslation();
+    const [open, setOpen] = useState(false);
+
+    return (
+        <SectionCard>
+            <div className="flex flex-col items-start gap-3">
+                <div>
+                    <h2 className="m-0 text-base font-semibold text-ink dark:text-night-text">
+                        {t('paymentMethods.setup.title', { store: storeName })}
+                    </h2>
+                    <p className="mt-1 mb-0 max-w-2xl text-sm text-muted dark:text-night-muted">
+                        {t('paymentMethods.setup.description')}
+                    </p>
+                </div>
+                <Button onClick={() => setOpen(true)}>
+                    <CreditCard className="h-4 w-4" aria-hidden="true" />
+                    {t('paymentMethods.setup.button')}
+                </Button>
+            </div>
+            <ActionDialog
+                open={open}
+                title={t('paymentMethods.setup.dialogTitle', { store: storeName })}
+                description={t('paymentMethods.setup.dialogDescription')}
+                confirmLabel={t('paymentMethods.setup.confirm')}
+                fields={[
+                    {
+                        name: 'providerName',
+                        label: t('paymentMethods.setup.providerLabel'),
+                        optional: true,
+                        hint: t('paymentMethods.setup.providerHint'),
+                        maxLength: 50,
+                    },
+                    {
+                        name: 'setupReason',
+                        label: t('paymentMethods.setup.reasonLabel'),
+                        kind: 'textarea',
+                        optional: true,
+                        // Motivo, quando vem, tem de 5 a 2000 caracteres (`AdminApprovalDto`).
+                        minLength: 5,
+                        maxLength: 2000,
+                        wide: true,
+                    },
+                ]}
+                onCancel={() => setOpen(false)}
+                onConfirm={async (values) => {
+                    // Erro do backend (provedor sem credencial, moeda sem
+                    // cobrança, código errado) aparece dentro do diálogo.
+                    const providerName = values.providerName.trim().toUpperCase();
+                    const reason = values.setupReason.trim();
+                    await onSetup({
+                        totpCode: values.totpCode,
+                        ...(reason ? { reason } : {}),
+                        ...(providerName ? { providerName } : {}),
+                    });
+                    setOpen(false);
+                }}
+            />
+        </SectionCard>
     );
 }
 
