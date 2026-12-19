@@ -9,21 +9,31 @@
 
 ## Áreas do painel (24/11/2026)
 
-- O menu (`components/admin/AdminSidebar/menu.ts`) é por área de trabalho: Operação, Loja, Clientes, Finanças e Ajustes. Só o agrupamento mora ali, e a área sai do caminho sem a loja (`areaOfPath(logicalPath)`). Dois níveis e nada mais; assunto dentro de uma tela vira aba (`PageTabs`, `FreightTabs`).
-- **Loja no endereço (fase 1, 10/12/2026):** telas de loja em `/admin/<slug>/…` (`app/admin/[loja]`), telas da empresa em `/admin/<tela>`. Link antigo sem loja é redirecionado pelo `proxy.ts`. Código novo usa `storeHref` e `useAdminStore`. Detalhe em `docs/b2b-multiloja.md`.
-- Ajustes troca a barra inteira e volta para a última tela de trabalho. Frete é um item só (`also` + prefixo): Modalidades e linhas (`/admin/frete`), Transportadoras (`/admin/transportadoras`), Simular (`/admin/frete/simular`), Embalagens e Desempenho (`/admin/frete/desempenho`).
-- Abas por endereço usam `RouteTabs` (`FreightTabs`, `PackagesTabs`). Pacotes tem a aba "Sem pacote" (`also`); quem não vê Pacotes no menu (só WAREHOUSE escreve) continua vendo "Sem pacote" como item próprio (`canSeeMenuItem`). Serviços adicionais saiu do menu (lista vazia desde 14/11) e abre por um link em Configurações, só SUPERADMIN.
+- O menu (`components/admin/AdminSidebar/menu.ts`) tem dois contextos (19/12/2026). **Loja** (`/admin/<loja>/…`): Operação, B2B, Catálogo (era "Loja"), Clientes, Finanças e, no rodapé, Ajustes da loja. **Empresa** (`/admin/empresa/…`): Visão das lojas, Lojas e vendas, Cadastros, Logística, Pessoas e acessos e, no rodapé, Ajustes gerais. O menu da loja tem o grupo "Da empresa" (`DAILY_COMPANY_ITEMS` em `roles.ts`, marcado com ↗) para quem usa Fornecedores ou Frete todo dia e não é SUPERADMIN. A área sai do caminho sem a loja (`areaOfPath(logicalPath)`). Dois níveis e nada mais; assunto dentro de uma tela vira aba (`PageTabs`, `FreightTabs`).
+- **Loja no endereço (fase 1, 10/12/2026):** telas de loja em `/admin/<slug>/…` (`app/admin/[loja]`), telas da empresa em `/admin/empresa/<tela>` (`app/admin/empresa`). Link antigo sem loja, e o endereço antigo de tela que foi para a empresa (`MOVED_TO_COMPANY`), são redirecionados pelo `proxy.ts`. Código novo usa `storeHref` e `useAdminStore`. Detalhe em `docs/b2b-multiloja.md`.
+- Os ajustes de cada contexto trocam a barra inteira; os da loja voltam para a última tela de trabalho da loja. Frete é um item só da Logística da empresa (`also` + prefixo): Modalidades e linhas (`/admin/empresa/frete`), Transportadoras (`/admin/empresa/transportadoras`), Simular (`/admin/empresa/frete/simular`), Embalagens (`/admin/empresa/embalagens`) e Desempenho (`/admin/empresa/frete/desempenho`).
+- Abas por endereço usam `RouteTabs` (`FreightTabs`, `PackagesTabs`). Pacotes tem a aba "Sem pacote" (`also`); quem não vê Pacotes no menu (só WAREHOUSE escreve) continua vendo "Sem pacote" como item próprio (`canSeeMenuItem`). Serviços adicionais saiu do menu (lista vazia desde 14/11) e abre por um link em Configurações (`/admin/empresa/servicos-adicionais`), só SUPERADMIN.
 - Frete (30/11/2026): cada modalidade mostra as linhas dela; linha exige transportadora, modalidade e quem entrega (linhas antigas aparecem em "a completar"). Transportadoras é o cadastro de fornecedor de frete (API e endereço de recebimento, editados no formulário de fornecedor). No diálogo da linha, as notas internas (não vão para o site) ficam recolhidas.
 - Pacote: escolher a linha (`useDispatchFields`, opções agrupadas por modalidade) define modalidade, transportadora e quem entrega. Despacho e correção usam `DispatchDialog` (linha, endereço da transportadora com copiar, rastreio; custo real só se a linha mudar). O cartão Envio (`CarrierShipmentSection`) tem estado + linha no cabeçalho, linha do tempo, Códigos | Volume | Frete com resultado, imposto como pendência e o resto recolhido; as ações de envio ficam nele, não no cabeçalho da página.
 - Tela nova entra em `menu.ts`, `AdminSidebar.types.ts`, nos dois dicionários (`sidebar.items`) e, se só alguns papéis escrevem, em `roles.ts`. Área sem item visível some; não deixe um papel com uma área de um item que ele não usa.
+- **Regra para tela nova (onde ela mora):**
+  1. De quem é o dado? Sem `store_id`, ou servindo várias lojas: Empresa (`/admin/empresa/…`, rota `@CompanyScope()`). Com loja: Loja. O tipo de `menu.ts` confere: área `scope: 'store'` só aceita endereço de `STORE_SEGMENTS` e `scope: 'company'` só `/admin/empresa/…` (o `tsc` falha se misturar).
+  2. Só existe com um recurso? Entra em `ITEM_FEATURE` (ou `BR_ONLY_ITEMS`/`BR_ONLY_PATHS`) e na área do recurso. Menu, Ctrl+K e `StoreGate` usam a mesma regra.
+  3. É fila do dia, cadastro ou configuração? Fila: na área e, se tiver prazo, um cartão em Pendências. Cadastro: na área do assunto. Configuração: Ajustes da loja ou Ajustes gerais, nunca no meio da operação.
+  4. É assunto de uma tela que já existe? Vira aba (`RouteTabs`), e as abas de uma tela nunca misturam contexto.
+  5. Quem escreve? `roles.ts`. Tela da empresa do dia a dia de um papel entra em `DAILY_COMPANY_ITEMS`.
+  6. No máximo 7 áreas por contexto e 8 itens por área; passou disso, a área se divide ou o item vira aba.
+- Escopo por loja no backend (PR do backend #178, 19/12/2026): Custos e lucro, Avisos e E-mails enviados filtram pela loja do endereço; Reembolsos e Recargas só existem em loja com `wallet` (`ITEM_FEATURE`). Tela de loja não mostra dado de outra loja: se o backend ainda não filtra, a tela vai para a empresa.
+- Configurações (E6): chave `scope: 'STORE'` tem o padrão em Configurações da empresa (marcada "Padrão das lojas") e o valor da loja em Ajustes da loja › Configurações da loja (`/admin/<loja>/ajustes`, `GET/PUT/DELETE /settings/store`). Hoje só `order_stock_reservation_minutes`.
+- Acessos por loja (E5): `/admin/empresa/acessos`, matriz admin × loja × papel (`/admin-store-access`), só SUPERADMIN, com TOTP. O SUPERADMIN da conta acessa todas e não tem papel por loja.
 - Fixados (até 6) ficam no `localStorage` e os últimos acessos no `sessionStorage` (levam nome de cliente, saem no logout), os dois por admin: `services/admin/panel-prefs.ts`.
 - Busca geral (`CommandPalette`, Ctrl+K) usa a busca das listas (`/orders`, `/packages`, `/users`, `/products`) e só mostra o que o papel vê no menu.
-- Configurações: nome, assunto e unidade em `configuracoes/settings-catalog.ts` + `settings.names` nos dicionários. Chave sem cadastro aparece com o nome técnico.
+- Configurações (`/admin/empresa/configuracoes`, Ajustes gerais): nome, assunto e unidade em `empresa/configuracoes/settings-catalog.ts` + `settings.names` nos dicionários. Chave sem cadastro aparece com o nome técnico.
 - Ficha do cliente: link a partir de pedido, pacote ou encomenda usa `customerHref` (`?de=`), para o "voltar" levar de onde se veio.
 
 ## Vitrine da home (14/11/2026)
 
-- Área "Loja", uma página por assunto:
+- Área "Catálogo" (era "Loja"), uma página por assunto:
   - **Categorias** (`/admin/categorias`): o cadastro de categorias e, embaixo, foto e ordem dos atalhos da home (`CategoriesTab`).
   - **Feedbacks** (`/admin/vitrine/feedbacks`): posts de unboxing do Instagram.
   - **Avisos** (`/admin/avisos`).

@@ -11,8 +11,12 @@ import { SectionCard } from '@/components/admin/SectionCard';
 import { Skeleton } from '@/components/admin/Skeleton';
 import { orderStatusTone, packageStatusTone, StatusPill } from '@/components/admin/StatusPill';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { useAdminStore, useStoreFeature } from '@/components/admin/StoreContext';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { queueStage, usePendingCounts } from '@/services/admin/pending-counts';
+import { storeHref } from '@/services/admin/store-paths';
+import { useAdminAccountAuth } from '@/services/auth/admin-account-auth';
+import { useB2bQueueCounts } from './b2b/queue-counts';
 import { STAGE_LINKS, TEAM_ORDER_STATUSES, TEAM_PACKAGE_STATUSES } from '@/services/admin/work-queues';
 import { api } from '@/services/api';
 import type { AdminOrder, AdminPackage, Page, WorkQueueStage, WorkQueueStageKey } from '@/types/api';
@@ -38,13 +42,34 @@ const TEAM_STAGES: readonly WorkQueueStageKey[] = [
     'refundRequests',
 ];
 
-/** Filas raras: só aparecem quando têm alguma coisa. */
-const HIDDEN_WHEN_EMPTY: ReadonlySet<WorkQueueStageKey> = new Set([
-    'packagesDraft',
-    'packagesException',
-    'ordersRefundToConfirm',
-    'refundRequests',
-]);
+/**
+ * Etapas de cada papel, que vêm primeiro (o resto segue na ordem do fluxo).
+ * SUPERADMIN e quem não está aqui veem a ordem do fluxo.
+ */
+const ROLE_STAGES: Readonly<Record<string, readonly WorkQueueStageKey[]>> = {
+    WAREHOUSE: [
+        'ordersInboundToWarehouse',
+        'ordersInWarehouse',
+        'packagesToReview',
+        'packagesToQuote',
+        'packagesToDispatch',
+        'packagesInTransit',
+        'packagesException',
+    ],
+    FINANCE: ['refundRequests', 'ordersRefundToConfirm'],
+    SUPPORT: ['ordersToReview', 'productRequestsNew'],
+    CATALOG: ['productRequestsNew', 'ordersToPurchase', 'ordersWithSeller'],
+};
+
+function stagesForRole(role: string | undefined): WorkQueueStageKey[] {
+    const first = ROLE_STAGES[role ?? ''] ?? [];
+    return [...first, ...TEAM_STAGES.filter((key) => !first.includes(key))];
+}
+
+/** O número que o cartão mostra: com terceiro, só os atrasados. */
+function tileValue(stage: WorkQueueStage): number {
+    return stage.owner === 'EXTERNAL' ? stage.overdue : stage.count;
+}
 
 const CUSTOMER_STAGES: readonly WorkQueueStageKey[] = [
     'ordersAwaitingCustomerApproval',
@@ -66,6 +91,7 @@ interface Previews {
  */
 export function AdminDashboardPage() {
     const { t } = useTranslation();
+    const { admin } = useAdminAccountAuth();
     const { queue, error: queueError, loading: queueLoading, refresh } = usePendingCounts();
     const [previews, setPreviews] = useState<Previews>();
     const [error, setError] = useState<string>();
@@ -133,19 +159,22 @@ export function AdminDashboardPage() {
             )}
             {(queue || !queueError) && (
                 <>
-                    <Lane hint={t('dashboard.lanes.teamHint')} title={t('dashboard.lanes.team')}>
-                        {TEAM_STAGES.map((key) => {
-                            const stage = queueStage(queue, key);
-                            if (queue && HIDDEN_WHEN_EMPTY.has(key) && stage.count === 0) return null;
-                            return <QueueTile key={key} loading={!queue} stage={stage} />;
-                        })}
-                    </Lane>
+                    <StageLane
+                        hint={t('dashboard.lanes.teamHint')}
+                        loading={!queue}
+                        stages={stagesForRole(admin?.role).map((key) => queueStage(queue, key))}
+                        title={t('dashboard.lanes.team')}
+                    />
 
-                    <Lane hint={t('dashboard.lanes.waitingHint')} title={t('dashboard.lanes.waiting')} muted>
-                        {CUSTOMER_STAGES.map((key) => (
-                            <QueueTile key={key} loading={!queue} stage={queueStage(queue, key)} />
-                        ))}
-                    </Lane>
+                    <B2bLane />
+
+                    <StageLane
+                        hint={t('dashboard.lanes.waitingHint')}
+                        loading={!queue}
+                        muted
+                        stages={CUSTOMER_STAGES.map((key) => queueStage(queue, key))}
+                        title={t('dashboard.lanes.waiting')}
+                    />
                 </>
             )}
 
@@ -246,15 +275,138 @@ function OverdueSummary({ count }: { count: number }) {
     );
 }
 
+/**
+ * Faixa de filas. Fila sem nada fica recolhida numa linha ("n etapas em
+ * dia"), que abre os cartões zerados: no celular, 15 cartões numa coluna
+ * escondiam o que importa.
+ */
+function StageLane({
+    title,
+    hint,
+    stages,
+    loading,
+    muted = false,
+}: {
+    title: string;
+    hint: string;
+    stages: WorkQueueStage[];
+    loading: boolean;
+    muted?: boolean;
+}) {
+    const { t } = useTranslation();
+    if (loading)
+        return (
+            <Lane hint={hint} muted={muted} title={title}>
+                {stages.map((stage) => (
+                    <QueueTile key={stage.key} loading stage={stage} />
+                ))}
+            </Lane>
+        );
+    const busy = stages.filter((stage) => tileValue(stage) > 0);
+    const idle = stages.filter((stage) => tileValue(stage) === 0);
+    return (
+        <Lane
+            hint={hint}
+            muted={muted}
+            title={title}
+            after={
+                idle.length > 0 && (
+                    <details className="group/idle">
+                        <summary className="cursor-pointer text-sm font-semibold text-muted marker:text-muted dark:text-night-muted">
+                            {t('dashboard.idleStages', { count: idle.length })}
+                        </summary>
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                            {idle.map((stage) => (
+                                <QueueTile key={stage.key} loading={false} stage={stage} />
+                            ))}
+                        </div>
+                    </details>
+                )
+            }
+        >
+            {busy.map((stage) => (
+                <QueueTile key={stage.key} loading={false} stage={stage} />
+            ))}
+        </Lane>
+    );
+}
+
+/**
+ * Fila do B2B (loja com o recurso `b2b`): o que está sem responsável ou
+ * parado e os sinais e saldos que vencem, com os números da fila de cotações.
+ */
+function B2bLane() {
+    const { t } = useTranslation();
+    const { slug } = useAdminStore();
+    const hasB2b = useStoreFeature('b2b');
+    const { counts } = useB2bQueueCounts(hasB2b ? slug : null);
+    if (!hasB2b || !slug || !counts) return null;
+
+    const tiles = (
+        [
+            ['unassigned', counts.unassigned, '/admin/b2b', false],
+            ['stale', counts.stale, '/admin/b2b', counts.stale > 0],
+            ['expiring', counts.expiringWithin24h, '/admin/b2b', false],
+            ['depositExpiring', counts.depositExpiringWithin24h, '/admin/b2b/a-receber?filtro=unpaid', false],
+            ['balanceOverdue', counts.balanceOverdue, '/admin/b2b/a-receber?filtro=overdue', counts.balanceOverdue > 0],
+        ] as const
+    ).filter(([, value]) => value > 0);
+
+    return (
+        <Lane hint={t('dashboard.lanes.b2bHint')} title={t('dashboard.lanes.b2b')}>
+            {tiles.length === 0 ? (
+                <Link
+                    className="text-sm font-semibold text-muted no-underline hover:text-primary dark:text-night-muted"
+                    href={storeHref(slug, '/admin/b2b')}
+                >
+                    {t('dashboard.b2bEmpty')}
+                </Link>
+            ) : (
+                tiles.map(([key, value, href, late]) => (
+                    <Link
+                        className={`mm-card group grid content-start gap-1 p-3.5 text-inherit no-underline transition hover:border-brand-300 dark:hover:border-night-accent/40 ${
+                            late
+                                ? 'border-origin-300 shadow-[inset_3px_0_0_var(--color-origin-500)] dark:border-night-coral/50'
+                                : ''
+                        }`}
+                        href={storeHref(slug, href)}
+                        key={key}
+                    >
+                        <span className="flex items-start justify-between gap-2">
+                            <span className="text-sm leading-snug font-semibold text-ink dark:text-night-text">
+                                {t(`b2bQuotes.counts.${key}`)}
+                            </span>
+                            <ArrowUpRight
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warm-600 transition group-hover:text-primary dark:text-night-subtle dark:group-hover:text-night-accent"
+                                aria-hidden="true"
+                            />
+                        </span>
+                        <span
+                            className={`mm-data text-2xl leading-tight font-bold ${
+                                late ? 'text-origin-700 dark:text-night-coral' : 'text-ink dark:text-night-text'
+                            }`}
+                        >
+                            {value}
+                        </span>
+                    </Link>
+                ))
+            )}
+        </Lane>
+    );
+}
+
 function Lane({
     title,
     hint,
     muted = false,
+    after,
     children,
 }: {
     title: string;
     hint: string;
     muted?: boolean;
+    /** Abaixo dos cartões (as filas em dia, recolhidas). */
+    after?: ReactNode;
     children: ReactNode;
 }) {
     return (
@@ -269,7 +421,8 @@ function Lane({
                 </h2>
                 <p className="m-0 text-xs text-muted dark:text-night-muted">{hint}</p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{children}</div>
+            <div className="grid gap-3 empty:hidden sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{children}</div>
+            {after}
         </section>
     );
 }
