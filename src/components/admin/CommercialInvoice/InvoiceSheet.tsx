@@ -6,6 +6,9 @@ import { formatMinor, type DocumentCell, type DocumentLine, type InvoiceDocument
  * como PDF"). Mesmo `InvoiceDocument` da planilha; o comprovante de
  * pagamento B2B usa esta mesma folha. Cores fixas, como nas outras folhas
  * de `/impressao`.
+ *
+ * O portal B2B tem cópia disto (`maomaobuy-b2b/src/components/documents/`):
+ * mudou aqui, muda lá.
  */
 export function InvoiceSheet({ doc }: { doc: InvoiceDocument }) {
     return (
