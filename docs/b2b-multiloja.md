@@ -164,3 +164,51 @@ Contrato: `maomaobuy-backend/docs/b2b-multiloja/fase-5.md` §2 (backend #173). L
 - **Meios de pagamento** de loja fora da BR: só ativo/desativado, "Onde vale" (países, moedas, parcelas) e taxa por parcela do provedor, os dois com TOTP. A BR não mudou.
 - **Invoice comercial:** com `seller` no pacote, o exportador padrão é a empresa vendedora; sem ele (BR), o de sempre.
 - Criar a linha de meio de pagamento de uma loja nova ainda é pelo backend (sem tela).
+
+## Fase 5: invoice padrão e comprovantes B2B (19/12/2026)
+
+Pedido do dono: um commercial invoice só, para o site e para o B2B, com uma caixa por campo e sem perder nenhum campo dos modelos antigos. Backend: `fase-5.md` §14.
+
+- **Um layout** (`src/components/admin/CommercialInvoice/`): `invoice-fields.ts` (catálogo, conjuntos por despachante), `commercial-invoice.ts` (`invoiceDocument` → planilha), `InvoiceSheet.tsx` (a mesma folha em HTML, que vira PDF). Os modelos DETAILED, SIMPLE, ABC_LEO e MIYU saíram; os conjuntos de mesmo nome sobram como pontos de partida.
+- **Diálogo do pacote** (site e B2B): "Conjunto" + "Escolher campos"; "Salvar como padrão da loja" grava em `PUT /invoice-settings` (armazém e SUPERADMIN). Botões: baixar planilha, abrir PDF (`/impressao/invoice`, o invoice vai pelo `localStorage` e é apagado ao abrir), anexar planilha ao pacote. Conjunto Miyu sugere o exportador HiMao, como antes.
+- **Comprovantes B2B**: no pedido B2B, cartão "Sinal e saldo" lista os pagamentos (`GET /b2b/orders/:id/receipts`) com o PDF de cada um e "Todos em PDF" (`/impressao/comprovante-b2b?pedido=&loja=&pagamento=`, loja no cabeçalho porque a folha fica fora de `/admin/<loja>`). Bilíngue EN/PT, valores em fen como texto.
+- Dinheiro: totais do invoice em `BigInt`, formatação por texto (`formatMinor`); `number` só na célula da planilha.
+- Conferido com API falsa local (scratchpad, não commitada): os cinco conjuntos geram planilha válida (ABC Leo sem frete), PDF do invoice e do comprovante na tela de impressão.
+
+### Campos e de onde vieram
+
+Sempre entram: título, descrição em inglês, quantidade, valor unitário, total da linha e total do invoice.
+
+| Campo (chave)                                                         | Veio de                  | DETAILED | Starlink | ABC Leo | Miyu |
+| --------------------------------------------------------------------- | ------------------------ | -------- | -------- | ------- | ---- |
+| Rótulos bilíngues (`bilingual`)                                       | DETAILED                 | ✓        |          | ✓       | ✓    |
+| Nº do invoice (`invoiceNumber`)                                       | DETAILED                 | ✓        | ✓        | ✓       |      |
+| Data (`date`)                                                         | DETAILED                 | ✓        | ✓        | ✓       | ✓    |
+| Conhecimento (`waybill`)                                              | DETAILED                 | ✓        | ✓        | ✓       | ✓    |
+| Exportador: empresa, endereço                                         | DETAILED                 | ✓        | ✓        | ✓       | ✓    |
+| Exportador: CEP, contato, telefone                                    | DETAILED                 | ✓        |          | ✓       | ✓    |
+| Destinatário: empresa, contato, endereço, CEP, telefone, CPF/CNPJ, IE | DETAILED                 | ✓        | ✓        | ✓       | ✓    |
+| Destinatário: e-mail                                                  | DETAILED                 | ✓        | ✓        | ✓       |      |
+| Destinatário: cidade (`consignee.city`)                               | **Miyu**                 |          |          |         | ✓    |
+| País de origem                                                        | DETAILED                 | ✓        |          | ✓       | ✓    |
+| País de exportação (`exportCountry`)                                  | **ABC Leo**              |          |          | ✓       |      |
+| País de destino (`destinationCountry`)                                | **ABC Leo** (e Miyu)     |          |          | ✓       | ✓    |
+| Modo de envio (`shippingWay`)                                         | **Starlink**             |          | ✓        |         |      |
+| Incoterm (`terms`)                                                    | DETAILED                 | ✓        | ✓        |         |      |
+| Volumes (`numberOfUnits`)                                             | DETAILED                 | ✓        |          | ✓       |      |
+| Item: nº da linha (`item.lineNumber`)                                 | **Starlink**             |          | ✓        |         |      |
+| Item: nome em chinês                                                  | DETAILED                 | ✓        |          |         | ✓    |
+| Item: foto (`item.photo`)                                             | **Miyu**                 |          |          |         | ✓    |
+| Item: modelo (`item.model`)                                           | **Miyu**                 |          |          |         | ✓    |
+| Item: marca                                                           | DETAILED                 | ✓        |          |         | ✓    |
+| Item: elétrico/magnético                                              | DETAILED                 | ✓        |          |         |      |
+| Item: HS, material, uso                                               | DETAILED                 | ✓        | ✓        | ✓       | ✓    |
+| Item: unidade (`item.unit`)                                           | **Starlink** (e ABC Leo) |          | ✓        | ✓       |      |
+| Frete declarado (`freight`)                                           | DETAILED                 | ✓        | ✓        |         | ✓    |
+| Motivo da exportação                                                  | DETAILED                 | ✓        | ✓        |         |      |
+| Declaração                                                            | DETAILED                 | ✓        | ✓        |         | ✓    |
+| Assinatura (`signature`)                                              | DETAILED                 | ✓        | ✓        | ✓       | ✓    |
+| Assinatura do comprador (`buyerSignature`)                            | **Starlink**             |          | ✓        |         |      |
+| Carimbo (`stamp`)                                                     | **ABC Leo**              |          |          | ✓       |      |
+
+Pendência: aba "Documentos" no portal (`fase-5.md` §14).

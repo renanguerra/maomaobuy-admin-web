@@ -58,6 +58,8 @@ import { NotFoundInStore, useAdminStore } from '@/components/admin/StoreContext'
 import { storeHref } from '@/services/admin/store-paths';
 import { QuantityBadge } from '@/components/admin/QuantityBadge';
 import { OrderMediaManager } from './OrderMediaManager';
+import { receiptDay, receiptNumber, type B2bOrderReceipts } from '@/components/admin/CommercialInvoice/payment-receipt';
+import { formatMinor } from '@/components/admin/CommercialInvoice/commercial-invoice';
 import { OrderOptionalServicesSection } from './OrderOptionalServices';
 import { OrderAmountDialog, type OrderAmountDialogValues } from './OrderAmountDialog';
 
@@ -119,9 +121,26 @@ function itemRefundShare(order: AdminOrder, item: AdminOrderItem): string {
 }
 
 /** Sinal e saldo do pedido de proposta B2B (fase 3). */
-function B2bPaymentCard({ b2b, currency }: { b2b: AdminOrderB2b; currency: string }) {
+function B2bPaymentCard({ orderId, b2b, currency }: { orderId: string; b2b: AdminOrderB2b; currency: string }) {
     const { t } = useTranslation();
     const { current } = useAdminStore();
+    const [receipts, setReceipts] = useState<B2bOrderReceipts['receipts'] | null>(null);
+    useEffect(() => {
+        let active = true;
+        // Sem a rota (API antiga) o cartão só não mostra os comprovantes.
+        api<B2bOrderReceipts>(`/b2b/orders/${orderId}/receipts`)
+            .then((data) => {
+                if (active) setReceipts(data.receipts);
+            })
+            .catch(() => {
+                if (active) setReceipts([]);
+            });
+        return () => {
+            active = false;
+        };
+    }, [orderId, b2b.depositPaidAt, b2b.balanceDueMinor]);
+    const receiptHref = (paymentId?: string) =>
+        `/impressao/comprovante-b2b?pedido=${orderId}&loja=${current?.slug ?? ''}${paymentId ? `&pagamento=${paymentId}` : ''}`;
     const next = b2b.nextPayment;
     const balanceOpen = BigInt(b2b.balanceDueMinor) > BigInt(0);
     return (
@@ -177,6 +196,55 @@ function B2bPaymentCard({ b2b, currency }: { b2b: AdminOrderB2b; currency: strin
                 <p className="m-0 mt-2 text-xs text-muted dark:text-night-muted">
                     {t('orders.detail.b2b.packingBlocked')}
                 </p>
+            )}
+            {receipts && receipts.length > 0 && (
+                <div className="mt-3 grid gap-2 border-t border-line pt-3 dark:border-night-line">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="m-0 text-xs font-semibold tracking-wide text-muted uppercase dark:text-night-muted">
+                            {t('orders.detail.b2b.receipts.title')}
+                        </p>
+                        {receipts.length > 1 && (
+                            <a
+                                className="text-xs font-semibold text-primary no-underline hover:underline dark:text-night-accent"
+                                href={receiptHref()}
+                                rel="noopener"
+                                target="_blank"
+                            >
+                                {t('orders.detail.b2b.receipts.all')}
+                            </a>
+                        )}
+                    </div>
+                    <ul className="m-0 grid list-none gap-1.5 p-0">
+                        {receipts.map((receipt) => (
+                            <li
+                                className="flex flex-wrap items-baseline justify-between gap-2 text-sm"
+                                key={receipt.id}
+                            >
+                                <span>
+                                    <strong className="text-ink dark:text-night-text">
+                                        {t(`orders.detail.b2b.receipts.kind.${receipt.kind}`)}
+                                    </strong>{' '}
+                                    <span className="mm-data text-muted dark:text-night-muted">
+                                        {formatMinor(receipt.amountMinor, receipt.currency)} ·{' '}
+                                        {receiptDay(receipt.paidAt)}
+                                        {receipt.packageCode ? ` · ${receipt.packageCode}` : ''}
+                                    </span>
+                                </span>
+                                <a
+                                    aria-label={t('orders.detail.b2b.receipts.openAria', {
+                                        number: receiptNumber(receipt),
+                                    })}
+                                    className="text-xs font-semibold text-primary no-underline hover:underline dark:text-night-accent"
+                                    href={receiptHref(receipt.id)}
+                                    rel="noopener"
+                                    target="_blank"
+                                >
+                                    {t('orders.detail.b2b.receipts.open')}
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             )}
         </SectionCard>
     );
@@ -820,7 +888,7 @@ export function OrderDetailPage() {
                         name={order.userName}
                         userId={order.userId}
                     />
-                    {order.b2b && <B2bPaymentCard b2b={order.b2b} currency={order.currency} />}
+                    {order.b2b && <B2bPaymentCard b2b={order.b2b} currency={order.currency} orderId={order.id} />}
                     {order.charge && <StoreChargeCard charge={order.charge} />}
                     {order.seller && <SellerCard seller={order.seller} />}
                     <SectionCard dense title={t('orders.detail.summarySection')}>
