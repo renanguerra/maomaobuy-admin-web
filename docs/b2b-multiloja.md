@@ -187,3 +187,12 @@ Mudanças estruturais do estudo de navegação (E1–E7), só no painel.
 - **E7:** regra de lugar no `CLAUDE.md` e no tipo de `menu.ts` (`CheckedMenuArea`): área de loja só aceita endereço de `STORE_SEGMENTS`, área da empresa só `/admin/empresa/…`.
 - **E5 · Acessos por loja** (`/admin/empresa/acessos`, Pessoas e acessos): matriz admin × loja × papel de `GET /admin-store-access`. Mudar uma célula abre o diálogo com TOTP; papel → `PUT /admin-store-access/:adminId/:loja`, "Sem acesso" → `POST …/revoke`. Superadmin da conta aparece como "Todas as lojas", sem seletor.
 - **E6 · Configurações da loja** (`/admin/<loja>/ajustes`, Ajustes da loja): só as chaves de loja (`GET /settings/store`), com o valor da loja ou o da empresa; editar grava o da loja (`PUT`), "Voltar ao da empresa" apaga (`DELETE`). Em Configurações da empresa, a chave de loja leva "Padrão das lojas".
+
+## Fase 5: atacado com faixas de preço e anexo na mesa (19/12/2026)
+
+Backend: PR do backend #179 (`fase-5.md` §14). Branch `feature/b2b-multiloja-f5-atacado-recursos`.
+
+- **Produto, canal de venda (atacado ou os dois):** campo "Vender de quantas em quantas" (`wholesaleQuantityStep`; vazio = 1) e "Faixas de preço por quantidade": até 3 linhas (a partir de N un., preço por unidade), cada uma com a margem da faixa ao lado. "Adicionar faixa" some na terceira. Linha sem quantidade ou sem preço não vai. O backend recusa faixa fora de ordem e faixa abaixo da margem mínima (D2), e a mensagem da API aparece no aviso. Só varejo apaga faixas e incremento. `AdminProduct` ganhou `wholesalePriceTiers` e `wholesaleQuantityStep`.
+- **Mesa da cotação:** a linha livre com anexo mostra a foto em miniatura (ou um clipe para PDF), com tamanho, e abre em outra aba. A URL é curta (bucket privado): recarregar a mesa gera outra. Sem URL, aparece "Anexo indisponível agora".
+- Edição em lote e importação de produtos não mexem em faixas nem no incremento (ficam como estão).
+- Conferido no navegador com API falsa local (scratchpad da sessão, não commitada): faixa abaixo da margem recusada com a mensagem da API, faixa válida salva, foto e PDF na mesa.

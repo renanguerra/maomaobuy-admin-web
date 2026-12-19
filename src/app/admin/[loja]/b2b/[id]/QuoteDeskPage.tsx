@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, Flame, Handshake, Undo2, UserRoundCog, XCircle } from 'lucide-react';
+import { ArrowLeft, Flame, Handshake, Paperclip, Undo2, UserRoundCog, XCircle } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { SectionCard } from '@/components/admin/SectionCard';
@@ -20,7 +20,7 @@ import { storeHref } from '@/services/admin/store-paths';
 import { useAdminAccountAuth } from '@/services/auth/admin-account-auth';
 import { api, ApiError } from '@/services/api';
 import { formatDate } from '@/types/api';
-import { itemLabel, REQUEST_TONE, toLocalInput, type QuoteDetail } from '../quote-types';
+import { itemLabel, REQUEST_TONE, toLocalInput, type QuoteDetail, type RequestItem } from '../quote-types';
 import { OffersSection } from './OffersSection';
 import { ProposalsSection } from './ProposalsSection';
 
@@ -208,8 +208,11 @@ export function QuoteDeskPage() {
                                     <span className="min-w-0">
                                         <span className="block font-semibold">{itemLabel(item)}</span>
                                         {!item.productId && (
-                                            <span className="text-xs text-muted">{t('b2bQuotes.desk.freeLine')}</span>
+                                            <span className="block text-xs text-muted">
+                                                {t('b2bQuotes.desk.freeLine')}
+                                            </span>
                                         )}
+                                        {item.attachment && <RequestAttachment attachment={item.attachment} />}
                                     </span>
                                     <span className="mm-data shrink-0">× {item.quantity}</span>
                                 </li>
@@ -461,5 +464,39 @@ function ReasonDialog({
                 value={reason}
             />
         </Modal>
+    );
+}
+
+/**
+ * Anexo da linha livre (F5): foto aparece em miniatura; PDF vira link. A URL
+ * é curta (bucket privado): recarregar a mesa gera outra.
+ */
+function RequestAttachment({ attachment }: { attachment: NonNullable<RequestItem['attachment']> }) {
+    const { t } = useTranslation();
+    const size = `${Math.max(1, Math.round(attachment.sizeBytes / 1024)).toLocaleString('pt-BR')} KB`;
+    if (!attachment.url)
+        return <span className="mt-1 block text-xs text-muted">{t('b2bQuotes.desk.attachmentUnavailable')}</span>;
+    const isImage = attachment.mimeType?.startsWith('image/') ?? false;
+    return (
+        <a
+            className="mt-2 flex w-fit items-center gap-2 text-xs font-semibold text-primary no-underline hover:underline dark:text-night-accent"
+            href={attachment.url}
+            rel="noreferrer"
+            target="_blank"
+        >
+            {isImage ? (
+                // eslint-disable-next-line @next/next/no-img-element -- URL assinada e curta do bucket privado.
+                <img
+                    alt={t('b2bQuotes.desk.attachmentPhoto')}
+                    className="h-16 w-16 rounded-md border border-line object-cover dark:border-night-line"
+                    src={attachment.url}
+                />
+            ) : (
+                <Paperclip aria-hidden className="h-4 w-4" />
+            )}
+            <span>
+                {isImage ? t('b2bQuotes.desk.attachmentPhoto') : t('b2bQuotes.desk.attachmentFile')} · {size}
+            </span>
+        </a>
     );
 }
