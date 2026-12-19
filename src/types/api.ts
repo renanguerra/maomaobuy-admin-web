@@ -321,6 +321,10 @@ export interface AdminProduct {
     wholesaleAmountMinor: string | null;
     /** Nos dois canais: a partir de quantas unidades (somando variações) vale o atacado. */
     wholesaleMinQuantity: number | null;
+    /** F5: faixas de preço por quantidade além do preço de atacado (vazia sem faixa). Fen como texto. */
+    wholesalePriceTiers?: { minQuantity: number; amountMinor: string }[];
+    /** F5: o lojista compra de N em N (caixa fechada). 1 = qualquer quantidade. */
+    wholesaleQuantityStep?: number;
     unitsPerPackage: number | null;
     variants: AdminProductVariant[];
     media: AdminProductMedia[];

@@ -164,3 +164,12 @@ Contrato: `maomaobuy-backend/docs/b2b-multiloja/fase-5.md` §2 (backend #173). L
 - **Meios de pagamento** de loja fora da BR: só ativo/desativado, "Onde vale" (países, moedas, parcelas) e taxa por parcela do provedor, os dois com TOTP. A BR não mudou.
 - **Invoice comercial:** com `seller` no pacote, o exportador padrão é a empresa vendedora; sem ele (BR), o de sempre.
 - Criar a linha de meio de pagamento de uma loja nova ainda é pelo backend (sem tela).
+
+## Fase 5: atacado com faixas de preço e anexo na mesa (19/12/2026)
+
+Backend: PR do backend #179 (`fase-5.md` §13). Branch `feature/b2b-multiloja-f5-atacado-recursos`.
+
+- **Produto, canal de venda (atacado ou os dois):** campo "Vender de quantas em quantas" (`wholesaleQuantityStep`; vazio = 1) e "Faixas de preço por quantidade": até 3 linhas (a partir de N un., preço por unidade), cada uma com a margem da faixa ao lado. "Adicionar faixa" some na terceira. Linha sem quantidade ou sem preço não vai. O backend recusa faixa fora de ordem e faixa abaixo da margem mínima (D2), e a mensagem da API aparece no aviso. Só varejo apaga faixas e incremento. `AdminProduct` ganhou `wholesalePriceTiers` e `wholesaleQuantityStep`.
+- **Mesa da cotação:** a linha livre com anexo mostra a foto em miniatura (ou um clipe para PDF), com tamanho, e abre em outra aba. A URL é curta (bucket privado): recarregar a mesa gera outra. Sem URL, aparece "Anexo indisponível agora".
+- Edição em lote e importação de produtos não mexem em faixas nem no incremento (ficam como estão).
+- Conferido no navegador com API falsa local (scratchpad da sessão, não commitada): faixa abaixo da margem recusada com a mensagem da API, faixa válida salva, foto e PDF na mesa.

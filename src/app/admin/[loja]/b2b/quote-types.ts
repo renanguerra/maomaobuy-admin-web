@@ -84,6 +84,8 @@ export interface RequestItem {
     sku: string | null;
     description: string | null;
     quantity: number;
+    /** F5: foto ou arquivo que o lojista anexou à linha livre. URL de leitura curta. */
+    attachment?: { mimeType: string | null; sizeBytes: number; url: string | null } | null;
 }
 
 export interface Offer {

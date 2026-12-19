@@ -180,6 +180,9 @@ export const ptBR = {
             customerNote: 'Observação do lojista',
             requested: 'Itens pedidos',
             freeLine: 'Fora do catálogo',
+            attachmentPhoto: 'Foto do lojista',
+            attachmentFile: 'Arquivo do lojista',
+            attachmentUnavailable: 'Anexo indisponível agora. Recarregue a página.',
             quantity: 'Qtd.',
             nextStep: 'Próximo passo',
             nextStepPlaceholder: 'Ex.: cobrar resposta do fornecedor X',
@@ -1131,6 +1134,17 @@ export const ptBR = {
                 minMarginPlaceholder: 'Padrão',
                 minMarginInvalid:
                     'Margem mínima inválida: use um número de 0 a 99,99 (ex.: 15 ou 12,5) ou deixe vazio para usar o padrão.',
+                quantityStep: 'Vender de quantas em quantas (opcional)',
+                quantityStepHint:
+                    'Caixa fechada: o lojista só compra múltiplos deste número. Vazio = qualquer quantidade.',
+                tiersTitle: 'Faixas de preço por quantidade',
+                tiersHint:
+                    'Até 3 faixas além do preço de atacado. Cada uma começa numa quantidade maior (somando as variações), tem preço menor e respeita a margem mínima.',
+                tiersEmpty: 'Sem faixas: o preço de atacado vale para qualquer quantidade.',
+                tierFrom: 'Faixa {{n}}: a partir de (un.)',
+                tierPrice: 'Preço por unidade (CNY)',
+                tierAdd: 'Adicionar faixa',
+                tierRemove: 'Tirar',
             },
             shippingStock: {
                 title: 'Frete e estoque',
