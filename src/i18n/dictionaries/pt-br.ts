@@ -2753,6 +2753,9 @@ export const ptBR = {
             noPilotOption: 'Sem piloto',
             confirm: 'Trocar',
             pilotListTitle: 'Clientes do piloto',
+            selectable: 'Pode alternar entre: {{providers}}.',
+            noneSelectable:
+                'Nenhum provedor ligado cobra este meio nesta loja. Ligue um no deploy (PAYMENT_PROVIDERS e a chave do meio) antes de trocar.',
             pilotListInactive: 'Clientes do piloto (sem efeito: nenhum piloto escolhido)',
         },
         fxMode: {
@@ -2778,9 +2781,12 @@ export const ptBR = {
             },
             onlySuperadmin: 'Só o SUPERADMIN troca o câmbio do Pix.',
         },
+        lastActive:
+            'Último meio ativo desta loja: para desligar, ligue outro meio antes. Toda loja precisa de pelo menos um meio com provedor ativo.',
         providerNames: {
             ABACATEPAY: 'AbacatePay',
             AIRWALLEX: 'Airwallex',
+            ANTOM: 'Antom',
         },
         store: {
             description:
