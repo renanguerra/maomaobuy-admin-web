@@ -388,6 +388,8 @@ export function OrderDetailPage() {
     const canKeepDeposit =
         Boolean(order.b2b?.balanceOverdue && order.b2b.depositRetentionEnabled) &&
         (admin?.role === 'FINANCE' || admin?.role === 'SUPERADMIN');
+    // Carência, aviso ao lojista e versão aceita: quem decide é a API.
+    const retentionBlocked = order.b2b?.depositRetention?.blockedReason ?? undefined;
     const canOverrideStatus = order.fulfillmentMode === 'SOURCED' && OVERRIDABLE_FROM_STATUSES.includes(order.status);
     // Pedido montado pela equipe troca os itens até o cliente aceitar.
     const canEditItems = order.createdByAdminId !== null && order.status === 'AWAITING_CUSTOMER_APPROVAL';
@@ -531,6 +533,8 @@ export function OrderDetailPage() {
                                 label: t('orders.detail.b2b.keepDeposit'),
                                 icon: XCircle,
                                 tone: 'danger',
+                                disabled: Boolean(retentionBlocked),
+                                hint: retentionBlocked,
                                 onClick: () => setDialog('cancel-keeping-deposit'),
                             },
                             cancelLabel !== undefined && {
@@ -565,7 +569,7 @@ export function OrderDetailPage() {
                         tone: 'warning',
                         title: t('orders.detail.b2b.overdueNotice'),
                         body: order.b2b?.depositRetentionEnabled
-                            ? undefined
+                            ? retentionBlocked
                             : t('orders.detail.b2b.overdueRetentionOff'),
                     },
                 ]}
