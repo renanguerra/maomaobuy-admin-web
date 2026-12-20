@@ -106,6 +106,7 @@ export function ImportTab({ onImported }: { onImported: () => void }) {
                 hsCode: created.declaration.hsCode,
                 weightGrams: created.declaration.weightGrams,
                 hasBattery: created.declaration.hasBattery,
+                skuAttributes: created.declaration.skuAttributes,
             });
             const lost = sent.filter((field) => !saved.includes(field));
             const warnings = [
@@ -266,6 +267,7 @@ function declarationFields(declaration: VitrineImportRow['declaration']): string
         declaration.hsCode ? 'hsCode' : null,
         declaration.weightGrams ? 'weightGrams' : null,
         declaration.hasBattery ? 'hasBattery' : null,
+        declaration.skuAttributes.length > 0 ? 'skuAttributes' : null,
     ].filter((field): field is string => field !== null);
 }
 
@@ -276,6 +278,7 @@ function declarationSummary(declaration: VitrineImportRow['declaration']): strin
         declaration.hsCode && `NCM ${declaration.hsCode}`,
         declaration.weightGrams && `${declaration.weightGrams} g`,
         declaration.hasBattery && 'bateria',
+        declaration.skuAttributes.map((attribute) => `${attribute.name}: ${attribute.value}`).join(', '),
     ]
         .filter(Boolean)
         .join(' · ');

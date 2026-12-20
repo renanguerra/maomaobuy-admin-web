@@ -16,6 +16,8 @@ export interface VitrineProduct {
         hsCode: string | null;
         weightGrams: number | null;
         hasBattery: boolean;
+        /** Atributos do SKU na 3CQ; vazio só em produto antigo. */
+        skuAttributes: SkuAttribute[];
     };
     threeCq: {
         status: 'SYNCED' | 'PENDING' | 'INCOMPLETE' | 'FAILED' | 'NOT_CONFIGURED';
@@ -70,6 +72,67 @@ export const VITRINE_CATEGORIES = [
     { value: 'party-novelty', label: 'Party & Novelty' },
     { value: 'collectibles', label: 'Collectibles & Blind Boxes' },
 ] as const;
+
+/** Atributo do SKU na 3CQ (ex.: Color: Red). Mesmos limites do backend. */
+export interface SkuAttribute {
+    name: string;
+    value: string;
+}
+
+export const MAX_SKU_ATTRIBUTES = 5;
+const HAN = /\p{Script=Han}/u;
+
+/** Um atributo por linha, "Nome: valor". Linha sem ":" é ignorada. */
+export function parseSkuAttributes(text: string): SkuAttribute[] {
+    return text
+        .split('\n')
+        .map((line) => {
+            const at = line.indexOf(':');
+            return at < 0 ? null : { name: line.slice(0, at).trim(), value: line.slice(at + 1).trim() };
+        })
+        .filter((attribute): attribute is SkuAttribute => Boolean(attribute?.name && attribute.value));
+}
+
+export const formatSkuAttributes = (attributes: SkuAttribute[]) =>
+    attributes.map((attribute) => `${attribute.name}: ${attribute.value}`).join('\n');
+
+/**
+ * Por que a 3CQ recusaria estes atributos (mesma regra do backend), ou null.
+ * Lista vazia não é conferida aqui: quem chama decide se é obrigatória.
+ */
+export function skuAttributesProblem(attributes: SkuAttribute[]): string | null {
+    if (attributes.length > MAX_SKU_ATTRIBUTES) return `no máximo ${MAX_SKU_ATTRIBUTES} atributos do SKU`;
+    const names = new Set<string>();
+    for (const { name, value } of attributes) {
+        if (name.length > 50) return `nome do atributo "${name}" com até 50 caracteres`;
+        if (value.length > 100) return `valor do atributo "${name}" com até 100 caracteres`;
+        if (HAN.test(name)) return `nome do atributo "${name}" sem chinês (use inglês, ex.: Color)`;
+        const key = name.toLowerCase();
+        if (names.has(key)) return `atributo "${name}" repetido`;
+        names.add(key);
+    }
+    return null;
+}
+
+/** Aceita `{ "Color": "Red" }` ou `[{ "name": "Color", "value": "Red" }]` (JSON de lote). */
+export function readSkuAttributesJson(raw: unknown, errors: string[]): SkuAttribute[] {
+    if (raw === undefined || raw === null) return [];
+    if (typeof raw !== 'object') {
+        errors.push('skuAttributes precisa ser objeto ou lista');
+        return [];
+    }
+    const pairs: [unknown, unknown][] = Array.isArray(raw)
+        ? raw.map((item) => [item?.name, item?.value])
+        : Object.entries(raw as Record<string, unknown>);
+    const attributes = pairs
+        .filter(([name, value]) => typeof name === 'string' && (typeof value === 'string' || typeof value === 'number'))
+        .map(([name, value]) => ({ name: String(name).trim(), value: String(value).trim() }))
+        .filter((attribute) => attribute.name && attribute.value);
+    if (attributes.length < pairs.length) errors.push('cada atributo do SKU precisa de nome e valor');
+    const problem = skuAttributesProblem(attributes);
+    if (problem) errors.push(problem);
+    return attributes;
+}
 
 /** Uma especificação por linha, "Rótulo: valor". Linha sem ":" é ignorada. */
 export function parseSpecs(text: string): { label: string; value: string }[] {
