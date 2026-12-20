@@ -1,4 +1,4 @@
-import { VITRINE_CATEGORIES } from './maovitrine-types';
+import { readSkuAttributesJson, VITRINE_CATEGORIES, type SkuAttribute } from './maovitrine-types';
 
 /**
  * Lote da maoVitrine: um JSON com uma lista de produtos. As fotos vêm por
@@ -16,6 +16,8 @@ export interface VitrineImportRow {
         hsCode: string | null;
         weightGrams: number | null;
         hasBattery: boolean;
+        /** Obrigatório: a 3CQ exige ao menos um atributo no SKU. */
+        skuAttributes: SkuAttribute[];
     };
     category: string | null;
     description: string | null;
@@ -35,6 +37,7 @@ export const IMPORT_TEMPLATE = [
         declaredNameZh: '毛绒熊猫玩具',
         hsCode: '95030039',
         weightGrams: 300,
+        skuAttributes: { Color: 'Black and white', Size: '30 cm' },
         category: 'plush',
         description: 'Soft and huggable panda plush.\n\nFilled with PP cotton. Machine washable at 30 °C.',
         specs: { Material: 'PP cotton, short plush', 'Recommended age': '3 years+', Size: '30 cm' },
@@ -43,6 +46,7 @@ export const IMPORT_TEMPLATE = [
     {
         title: '2.4GHz RC Stunt Car, 360° Rotation, Rechargeable',
         priceBrl: 69.9,
+        skuAttributes: { Color: 'Red' },
         category: 'rc-vehicles',
         images: ['https://cdn.exemplo.com/rc-car.jpg'],
         isActive: false,
@@ -100,12 +104,15 @@ function readDeclaration(raw: Record<string, unknown>, errors: string[]): Vitrin
     const weight = raw.weightGrams === undefined || raw.weightGrams === null ? null : Number(raw.weightGrams);
     if (weight !== null && !(Number.isInteger(weight) && weight > 0 && weight <= 30_000))
         errors.push('weightGrams inteiro entre 1 e 30000');
+    const skuAttributes = readSkuAttributesJson(raw.skuAttributes, errors);
+    if (skuAttributes.length === 0) errors.push('skuAttributes obrigatório: pelo menos um, ex.: { "Color": "Red" }');
     return {
         declaredNamePt: text('declaredNamePt', 200),
         declaredNameZh: text('declaredNameZh', 200),
         hsCode,
         weightGrams: weight !== null && Number.isInteger(weight) && weight > 0 ? weight : null,
         hasBattery: raw.hasBattery === true,
+        skuAttributes,
     };
 }
 

@@ -66,6 +66,7 @@ export interface Receivable {
     dueAt: string | null;
     overdue: boolean;
     canKeepDeposit: boolean;
+    retentionBlockedReason?: string | null;
 }
 
 export interface RequestItem {
