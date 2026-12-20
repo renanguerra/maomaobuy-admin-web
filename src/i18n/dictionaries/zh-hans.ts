@@ -2664,6 +2664,8 @@ export const zhHans: Messages = {
             noPilotOption: '没有试点',
             confirm: '更换',
             pilotListTitle: '试点客户',
+            selectable: '可切换：{{providers}}。',
+            noneSelectable: '本店此支付方式没有可用的服务商。请先在部署中开启（PAYMENT_PROVIDERS 及该方式的开关）。',
             pilotListInactive: '试点客户（未生效：未选择试点服务商）',
         },
         fxMode: {
@@ -2689,9 +2691,12 @@ export const zhHans: Messages = {
             },
             onlySuperadmin: '只有 SUPERADMIN 可以更改 Pix 汇率方式。',
         },
+        lastActive:
+            '这是本店最后一个启用的支付方式：请先启用另一个再关闭。每个店铺至少需要一个有可用服务商的支付方式。',
         providerNames: {
             ABACATEPAY: 'AbacatePay',
             AIRWALLEX: 'Airwallex',
+            ANTOM: 'Antom',
         },
         store: {
             description:

@@ -418,12 +418,20 @@ function MethodCard({
                     options={PAYMENT_METHOD_ACCESS_MODES.filter(
                         // Fora da BR não há lista: todos ou ninguém.
                         (mode) => !foreign || mode === 'ENABLED' || mode === 'DISABLED',
-                    ).map((mode) => ({
-                        value: mode,
-                        label: t(`paymentMethods.modes.${mode}`),
-                    }))}
+                    )
+                        // Último meio ativo da loja: desligar é recusado no backend.
+                        .filter((mode) => !(method.lastActiveMethod && mode === 'DISABLED'))
+                        .map((mode) => ({
+                            value: mode,
+                            label: t(`paymentMethods.modes.${mode}`),
+                        }))}
                     onChange={(event) => void run(() => onMode(event.target.value as PaymentMethodAccessMode))}
                 />
+                {method.lastActiveMethod && (
+                    <p className="m-0 -mt-3 text-xs text-muted dark:text-night-subtle">
+                        {t('paymentMethods.lastActive')}
+                    </p>
+                )}
 
                 {foreign && (
                     <>
@@ -432,9 +440,7 @@ function MethodCard({
                             <CardFeesSection method={method} busy={busy} onCardFees={onCardFees} />
                         )}
                         {method.providerName && (
-                            <p className="m-0 text-sm text-muted dark:text-night-muted">
-                                {t('paymentMethods.provider.current', { provider: method.providerName })}
-                            </p>
+                            <ProviderSection method={method} busy={busy} foreign onProvider={onProvider} />
                         )}
                     </>
                 )}
@@ -481,7 +487,9 @@ function MethodCard({
 function useProviderLabel() {
     const { t } = useTranslation();
     return (name: string) =>
-        name === 'ABACATEPAY' || name === 'AIRWALLEX' ? t(`paymentMethods.providerNames.${name}`) : name;
+        name === 'ABACATEPAY' || name === 'AIRWALLEX' || name === 'ANTOM'
+            ? t(`paymentMethods.providerNames.${name}`)
+            : name;
 }
 
 /**
@@ -491,10 +499,13 @@ function useProviderLabel() {
 function ProviderSection({
     method,
     busy,
+    foreign = false,
     onProvider,
 }: {
     method: AdminPaymentMethod;
     busy: boolean;
+    /** Fora da BR não há piloto: só o provedor do meio. */
+    foreign?: boolean;
     onProvider: (change: ProviderChange) => Promise<void>;
 }) {
     const { t } = useTranslation();
@@ -502,7 +513,9 @@ function ProviderSection({
     const label = useProviderLabel();
     const [open, setOpen] = useState(false);
     const canChange = admin?.role === 'SUPERADMIN';
-    const options = [...new Set([...method.availableProviders, method.providerName])].map((name) => ({
+    // Só quem cobra este meio nesta loja (20/12/2026); backend antigo: os ligados.
+    const choices = method.selectableProviders ?? method.availableProviders;
+    const options = [...new Set([...choices, method.providerName])].map((name) => ({
         value: name,
         label: label(name),
     }));
@@ -514,11 +527,22 @@ function ProviderSection({
             </h3>
             <div className="grid gap-1 text-sm text-muted dark:text-night-muted">
                 <p className="m-0">{t('paymentMethods.provider.current', { provider: label(method.providerName) })}</p>
-                <p className="m-0">
-                    {method.pilotProviderName
-                        ? t('paymentMethods.provider.pilot', { provider: label(method.pilotProviderName) })
-                        : t('paymentMethods.provider.noPilot')}
-                </p>
+                {!foreign && (
+                    <p className="m-0">
+                        {method.pilotProviderName
+                            ? t('paymentMethods.provider.pilot', { provider: label(method.pilotProviderName) })
+                            : t('paymentMethods.provider.noPilot')}
+                    </p>
+                )}
+                {method.selectableProviders && (
+                    <p className="m-0">
+                        {method.selectableProviders.length > 0
+                            ? t('paymentMethods.provider.selectable', {
+                                  providers: method.selectableProviders.map(label).join(', '),
+                              })
+                            : t('paymentMethods.provider.noneSelectable')}
+                    </p>
+                )}
             </div>
             {method.providerUnavailable && (
                 <Alert tone="warning" title={label(method.providerName)}>
@@ -562,16 +586,23 @@ function ProviderSection({
                         options,
                         wide: true,
                     },
-                    {
-                        name: 'pilotProviderName',
-                        label: t('paymentMethods.provider.pilotLabel'),
-                        kind: 'select',
-                        optional: true,
-                        defaultValue: method.pilotProviderName ?? '',
-                        hint: t('paymentMethods.provider.pilotHint'),
-                        options: [{ value: '', label: t('paymentMethods.provider.noPilotOption') }, ...options],
-                        wide: true,
-                    },
+                    ...(foreign
+                        ? []
+                        : [
+                              {
+                                  name: 'pilotProviderName',
+                                  label: t('paymentMethods.provider.pilotLabel'),
+                                  kind: 'select' as const,
+                                  optional: true,
+                                  defaultValue: method.pilotProviderName ?? '',
+                                  hint: t('paymentMethods.provider.pilotHint'),
+                                  options: [
+                                      { value: '', label: t('paymentMethods.provider.noPilotOption') },
+                                      ...options,
+                                  ],
+                                  wide: true,
+                              },
+                          ]),
                 ]}
                 onCancel={() => setOpen(false)}
                 onConfirm={async (values) => {

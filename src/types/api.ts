@@ -1373,6 +1373,17 @@ export interface AdminPaymentMethod {
     availableProviders: string[];
     /** A rota aponta para um provedor desligado: o meio some para os clientes. */
     providerUnavailable: boolean;
+    /**
+     * Provedores entre os quais este meio desta loja alterna agora (ligados,
+     * com credencial e que cobram o meio aqui). Backend anterior a 20/12/2026
+     * não manda: aí vale `availableProviders`.
+     */
+    selectableProviders?: string[];
+    /**
+     * Regra de 20/12/2026: este é o último meio ativo da loja e não pode ser
+     * desligado (o backend recusa).
+     */
+    lastActiveMethod?: boolean;
     /** Só no Pix. Backend anterior ao modo de câmbio não manda. */
     fxMode?: PaymentFxMode | null;
     /** Provedores ligados que travam o câmbio do Pix; vazio = o modo não tem efeito. */
