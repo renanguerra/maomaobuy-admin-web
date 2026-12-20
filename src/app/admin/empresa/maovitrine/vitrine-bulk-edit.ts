@@ -1,4 +1,11 @@
-import { formatSpecs, VITRINE_CATEGORIES, type VitrineProduct } from './maovitrine-types';
+import {
+    formatSkuAttributes,
+    formatSpecs,
+    readSkuAttributesJson,
+    VITRINE_CATEGORIES,
+    type SkuAttribute,
+    type VitrineProduct,
+} from './maovitrine-types';
 
 /**
  * Edição em lote da maoVitrine, como `/admin/produtos/editar-em-lote`: o
@@ -14,6 +21,7 @@ export interface VitrineBulkEditBody {
     hsCode?: string | null;
     weightGrams?: number | null;
     hasBattery?: boolean;
+    skuAttributes?: SkuAttribute[];
     category?: string | null;
     description?: string | null;
     specs?: { label: string; value: string }[];
@@ -44,6 +52,9 @@ export function exportVitrineRow(product: VitrineProduct) {
         hsCode: product.declaration.hsCode,
         weightGrams: product.declaration.weightGrams,
         hasBattery: product.declaration.hasBattery,
+        skuAttributes: Object.fromEntries(
+            product.declaration.skuAttributes.map((attribute) => [attribute.name, attribute.value]),
+        ),
         category: product.category,
         description: product.description,
         specs: Object.fromEntries(product.specs.map((spec) => [spec.label, spec.value])),
@@ -153,6 +164,16 @@ export function parseVitrineBulkEdit(
         if (has(raw, 'hasBattery')) {
             if (typeof raw.hasBattery !== 'boolean') errors.push('hasBattery precisa ser true ou false');
             else if (raw.hasBattery !== product?.declaration.hasBattery) body.hasBattery = raw.hasBattery;
+        }
+        if (has(raw, 'skuAttributes')) {
+            const attributes = readSkuAttributesJson(raw.skuAttributes, errors);
+            // Produto antigo sem atributos volta com {} e segue igual; quem
+            // já tem não pode zerar (a 3CQ exige ao menos um).
+            if (attributes.length === 0) {
+                if ((product?.declaration.skuAttributes.length ?? 0) > 0)
+                    errors.push('skuAttributes não pode ficar vazio: pelo menos um, ex.: { "Color": "Red" }');
+            } else if (formatSkuAttributes(attributes) !== formatSkuAttributes(product?.declaration.skuAttributes ?? []))
+                body.skuAttributes = attributes;
         }
         if (has(raw, 'category')) {
             const value = raw.category === null || raw.category === '' ? null : raw.category;

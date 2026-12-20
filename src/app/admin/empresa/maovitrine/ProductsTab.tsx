@@ -24,8 +24,11 @@ import {
     estimateCnyCents,
     estimateUsdCents,
     formatBrlCents,
+    formatSkuAttributes,
     formatSpecs,
+    parseSkuAttributes,
     parseSpecs,
+    skuAttributesProblem,
     VITRINE_CATEGORIES,
     formatCnyCents,
     formatUsdCents,
@@ -371,6 +374,15 @@ function ProductDialog({
         const data = new FormData(event.currentTarget);
         const text = (name: string) => String(data.get(name) ?? '').trim() || null;
         const weight = Number(String(data.get('weightGrams') ?? '').trim() || 0);
+        const skuAttributes = parseSkuAttributes(String(data.get('skuAttributes') ?? ''));
+        // Obrigatório no produto novo; o antigo sem atributos pode seguir sem,
+        // mas quem já tem não pode zerar (a 3CQ exige ao menos um).
+        if (skuAttributes.length === 0 && (!product || product.declaration.skuAttributes.length > 0))
+            return setError(t('maoVitrine.declaration.skuAttributesRequired'));
+        const chinese = skuAttributes.find((attribute) => /\p{Script=Han}/u.test(attribute.name));
+        if (chinese) return setError(t('maoVitrine.declaration.skuAttributesChinese', { name: chinese.name }));
+        const attributeProblem = skuAttributesProblem(skuAttributes);
+        if (attributeProblem) return setError(attributeProblem);
         setBusy(true);
         setError(undefined);
         try {
@@ -382,6 +394,7 @@ function ProductDialog({
                 hsCode: text('hsCode')?.replace(/\D/g, '') || null,
                 weightGrams: weight > 0 ? Math.round(weight) : null,
                 hasBattery,
+                ...(skuAttributes.length > 0 ? { skuAttributes } : {}),
                 category: String(data.get('category') ?? '') || null,
                 description: String(data.get('description') ?? '').trim() || null,
                 specs: parseSpecs(String(data.get('specs') ?? '')),
@@ -537,6 +550,16 @@ function ProductDialog({
                         min={1}
                         name="weightGrams"
                         type="number"
+                    />
+                    <Textarea
+                        defaultValue={product ? formatSkuAttributes(product.declaration.skuAttributes) : ''}
+                        fieldClassName="sm:col-span-2"
+                        hint={t('maoVitrine.declaration.skuAttributesHint')}
+                        label={t('maoVitrine.declaration.skuAttributes')}
+                        name="skuAttributes"
+                        placeholder={'Color: Red\nSize: 30 cm'}
+                        required={!product || product.declaration.skuAttributes.length > 0}
+                        rows={3}
                     />
                     <Checkbox
                         checked={hasBattery}
