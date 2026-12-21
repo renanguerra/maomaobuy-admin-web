@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useTranslation } from '@/i18n/LanguageProvider';
-import { featureOfPath } from '@/components/admin/AdminSidebar/menu';
-import { useAdminStore } from './StoreContext';
+import { featureOfPath, isBrOnlyPath } from '@/components/admin/AdminSidebar/menu';
+import { BR_STORE_ID, useAdminStore } from './StoreContext';
 
 /**
  * Envolve as telas de loja (`app/admin/[loja]/layout.tsx`): loja que não
@@ -18,8 +18,12 @@ export function StoreGate({ children }: { children: ReactNode }) {
     if (!stores && !failed) return null;
     // Tela de recurso desligado aberta pelo endereço (o menu já a esconde).
     // A API também recusa; aqui é para não abrir tela vazia ou com erro.
+    // Tela só da BR (cupom, pedido montado pela equipe) aberta em outra loja.
     const feature = featureOfPath(logicalPath);
-    if (current && feature && current.features[feature] !== true)
+    const unavailable =
+        (feature !== null && current?.features[feature] !== true) ||
+        (current?.id !== BR_STORE_ID && isBrOnlyPath(logicalPath));
+    if (current && unavailable)
         return (
             <div className="mx-auto max-w-lg p-6">
                 <h1 className="mm-display text-xl">{t('stores.featureOffTitle')}</h1>

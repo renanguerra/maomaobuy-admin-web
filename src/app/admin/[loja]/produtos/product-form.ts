@@ -59,9 +59,29 @@ export interface ProductFormValues {
     salesChannel: ProductSalesChannel;
     wholesaleAmountMinor: string;
     wholesaleMinQuantity: string;
+    /** F5: até 3 faixas; quantidade em string (input), preço em fen. */
+    wholesaleTiers: WholesaleTierForm[];
+    /** F5: vender de N em N; vazio = 1. */
+    wholesaleQuantityStep: string;
     unitsPerPackage: string;
     categoryIds: string[];
     subcategoryIds: string[];
+}
+
+/** Uma faixa de preço por quantidade no formulário (F5). */
+export interface WholesaleTierForm {
+    minQuantity: string;
+    amountMinor: string;
+}
+
+/** Até quantas faixas além do preço de atacado (o backend confere o mesmo). */
+export const MAX_WHOLESALE_TIERS = 3;
+
+function tiersPayload(tiers: readonly WholesaleTierForm[]): { minQuantity: number; amountMinor: string }[] | null {
+    const complete = tiers
+        .filter((tier) => Number(tier.minQuantity) > 0 && tier.amountMinor !== '0' && tier.amountMinor !== '')
+        .map((tier) => ({ minQuantity: Number(tier.minQuantity), amountMinor: tier.amountMinor }));
+    return complete.length ? complete : null;
 }
 
 const EMPTY: ProductFormValues = {
@@ -100,6 +120,8 @@ const EMPTY: ProductFormValues = {
     salesChannel: 'RETAIL_ONLY',
     wholesaleAmountMinor: '0',
     wholesaleMinQuantity: '',
+    wholesaleTiers: [],
+    wholesaleQuantityStep: '',
     unitsPerPackage: '',
     categoryIds: [],
     subcategoryIds: [],
@@ -144,6 +166,14 @@ function fromProduct(product: AdminProduct): ProductFormValues {
         salesChannel: product.salesChannel ?? 'RETAIL_ONLY',
         wholesaleAmountMinor: product.wholesaleAmountMinor ?? '0',
         wholesaleMinQuantity: product.wholesaleMinQuantity ? String(product.wholesaleMinQuantity) : '',
+        wholesaleTiers: (product.wholesalePriceTiers ?? []).map((tier) => ({
+            minQuantity: String(tier.minQuantity),
+            amountMinor: tier.amountMinor,
+        })),
+        wholesaleQuantityStep:
+            product.wholesaleQuantityStep && product.wholesaleQuantityStep > 1
+                ? String(product.wholesaleQuantityStep)
+                : '',
         unitsPerPackage: product.unitsPerPackage ? String(product.unitsPerPackage) : '',
         categoryIds: product.categories.map((category) => category.id),
         subcategoryIds: product.subcategories.map((subcategory) => subcategory.id),
@@ -289,6 +319,13 @@ export function toProductPayload(values: ProductFormValues) {
                       values.salesChannel === 'BOTH' && values.wholesaleMinQuantity
                           ? Number(values.wholesaleMinQuantity)
                           : null,
+                  // F5: linha incompleta (sem quantidade ou sem preço) não vai.
+                  wholesalePriceTiers:
+                      values.salesChannel !== 'RETAIL_ONLY' ? tiersPayload(values.wholesaleTiers) : null,
+                  wholesaleQuantityStep:
+                      values.salesChannel !== 'RETAIL_ONLY' && Number(values.wholesaleQuantityStep) > 1
+                          ? Number(values.wholesaleQuantityStep)
+                          : 1,
                   unitsPerPackage: values.unitsPerPackage ? Number(values.unitsPerPackage) : null,
                   // Vazio usa o padrão da configuração; o backend recusa preço
                   // de atacado abaixo do piso, para qualquer papel.

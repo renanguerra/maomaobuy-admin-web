@@ -18,10 +18,13 @@ import { api, ApiError } from '@/services/api';
 import { storeHref } from '@/services/admin/store-paths';
 import { cny, formatDate, orderStatusLabel } from '@/types/api';
 import {
+    B2B_QUANTITY_MAX,
     itemLabel,
     percent,
     toLocalInput,
+    validQuantity,
     VERSION_TONE,
+    type ProductVariants,
     type Quote,
     type QuoteDetail,
     type QuoteKind,
@@ -238,6 +241,8 @@ function VersionOrderLine({ order }: { order: VersionOrder }) {
 interface LineState {
     requestItemId: string | null;
     productId: string | null;
+    /** Variação escolhida (fase 4); `''` = nenhuma. */
+    variantId: string;
     description: string | null;
     label: string;
     quantity: string;
@@ -252,8 +257,10 @@ function toLines(version: QuoteVersion): LineState[] {
     return version.items.map((item) => ({
         requestItemId: item.requestItemId,
         productId: item.productId,
+        variantId: item.variant?.id ?? '',
         description: item.description,
-        label: itemLabel(item),
+        // Rótulo sem a variação: ela aparece no seletor da linha.
+        label: itemLabel({ ...item, variant: null }),
         quantity: String(item.quantity),
         unitPriceMinor: item.unitPriceMinor,
         unitCostMinor: item.unitCostMinor ?? '0',
@@ -307,10 +314,13 @@ function DraftEditor({
     /** Linhas que a API recusaria: barram salvar e enviar. */
     const [lineErrors, setLineErrors] = useState<string[]>([]);
 
+    /** Quantidade acima do teto do DTO desliga salvar e enviar. */
+    const overLimit = lines.some((line) => Number(line.quantity) > B2B_QUANTITY_MAX);
     const total = lines.reduce(
         (sum, line) => sum + BigInt(line.unitPriceMinor || '0') * BigInt(line.quantity || '0'),
         BigInt(0),
     );
+    const variantsOf = new Map((detail.productVariants ?? []).map((entry) => [entry.productId, entry]));
     const offersFor = (line: LineState) =>
         detail.offers.filter(
             (offer) =>
@@ -325,6 +335,7 @@ function DraftEditor({
             .map<LineState>((item) => ({
                 requestItemId: item.id,
                 productId: item.productId,
+                variantId: '',
                 description: item.productId ? null : item.description,
                 label: itemLabel(item),
                 quantity: String(item.quantity),
@@ -350,6 +361,7 @@ function DraftEditor({
         items: lines.map((line) => ({
             requestItemId: line.requestItemId ?? undefined,
             productId: line.productId ?? undefined,
+            variantId: line.productId && line.variantId ? line.variantId : null,
             description: line.productId ? undefined : (line.description ?? line.label),
             quantity: Number(line.quantity),
             unitPriceMinor: line.unitPriceMinor,
@@ -365,7 +377,7 @@ function DraftEditor({
     function lineProblems(): string[] {
         return lines.flatMap((line) => [
             ...(POSITIVE_MINOR.test(line.unitPriceMinor) ? [] : [t('b2bQuotes.draft.linePrice', { line: line.label })]),
-            ...(/^[1-9]\d*$/.test(line.quantity) ? [] : [t('b2bQuotes.draft.lineQuantity', { line: line.label })]),
+            ...(validQuantity(line.quantity) ? [] : [t('b2bQuotes.draft.lineQuantity', { line: line.label })]),
         ]);
     }
 
@@ -492,6 +504,7 @@ function DraftEditor({
                 <div className="grid gap-3">
                     {lines.map((line, index) => {
                         const offers = offersFor(line);
+                        const variants = line.productId ? variantsOf.get(line.productId) : undefined;
                         return (
                             <div
                                 className="grid gap-3 rounded-lg bg-canvas p-3 sm:grid-cols-[minmax(0,2fr)_5rem_minmax(0,1fr)_minmax(0,1fr)_auto] dark:bg-night-raised"
@@ -499,6 +512,13 @@ function DraftEditor({
                             >
                                 <div className="min-w-0">
                                     <span className="block text-sm font-semibold">{line.label}</span>
+                                    {variants && (
+                                        <VariantSelect
+                                            entry={variants}
+                                            onChange={(variantId) => update(index, { variantId })}
+                                            value={line.variantId}
+                                        />
+                                    )}
                                     {offers.length > 0 && (
                                         <Select
                                             label={t('b2bQuotes.draft.offer')}
@@ -519,7 +539,13 @@ function DraftEditor({
                                     </span>
                                 </div>
                                 <Input
+                                    error={
+                                        Number(line.quantity) > B2B_QUANTITY_MAX
+                                            ? t('b2bQuotes.offer.quantityMax')
+                                            : undefined
+                                    }
                                     label={t('b2bQuotes.desk.quantity')}
+                                    max={B2B_QUANTITY_MAX}
                                     min={1}
                                     onChange={(event) => update(index, { quantity: event.target.value })}
                                     type="number"
@@ -588,11 +614,11 @@ function DraftEditor({
             )}
 
             <div className="flex flex-wrap justify-end gap-2">
-                <Button disabled={busy || sending} onClick={() => void save()} variant="secondary">
+                <Button disabled={busy || sending || overLimit} onClick={() => void save()} variant="secondary">
                     {t('b2bQuotes.draft.save')}
                 </Button>
                 <Button
-                    disabled={busy || sending || lines.length === 0}
+                    disabled={busy || sending || overLimit || lines.length === 0}
                     leadingIcon={<Send className="h-4 w-4" aria-hidden="true" />}
                     onClick={() => void send()}
                 >
@@ -600,5 +626,52 @@ function DraftEditor({
                 </Button>
             </div>
         </div>
+    );
+}
+
+/**
+ * Variação da linha (fase 4). Com estoque por variação a escolha é
+ * obrigatória para enviar (o envio da API lista o problema) e o saldo de cada
+ * uma aparece; no produto com saldo no produto, a variação é opcional.
+ */
+function VariantSelect({
+    entry,
+    value,
+    onChange,
+}: {
+    entry: ProductVariants;
+    value: string;
+    onChange: (variantId: string) => void;
+}) {
+    const { t } = useTranslation();
+    const perVariant = entry.stockTracking === 'VARIANT';
+    const known = value === '' || entry.variants.some((variant) => variant.id === value);
+    return (
+        <Select
+            hint={perVariant ? t('b2bQuotes.draft.variantRequired') : undefined}
+            label={t('b2bQuotes.draft.variant')}
+            onChange={(event) => onChange(event.target.value)}
+            options={[
+                {
+                    value: '',
+                    label: perVariant ? t('b2bQuotes.draft.pickVariant') : t('b2bQuotes.draft.noVariant'),
+                },
+                ...entry.variants.map((variant) => ({
+                    value: variant.id,
+                    label: [
+                        variant.sku ? `${variant.sku} · ${variant.label}` : variant.label,
+                        perVariant && variant.stock !== null
+                            ? t('b2bQuotes.draft.variantStock', { count: String(variant.stock) })
+                            : null,
+                        variant.isAvailable ? null : t('b2bQuotes.draft.variantUnavailable'),
+                    ]
+                        .filter(Boolean)
+                        .join(' · '),
+                })),
+                // Variação que saiu do catálogo depois de salva: continua visível até trocar.
+                ...(known ? [] : [{ value, label: t('b2bQuotes.draft.variantGone') }]),
+            ]}
+            value={value}
+        />
     );
 }

@@ -24,6 +24,14 @@ export interface QueueRow {
     stale: boolean;
 }
 
+/** Teto de quantidade e MOQ do DTO (oferta e linha da proposta): quantidade × preço cabe no bigint. */
+export const B2B_QUANTITY_MAX = 100_000;
+
+/** Inteiro de 1 a `B2B_QUANTITY_MAX`, como a API aceita. */
+export function validQuantity(value: string): boolean {
+    return /^[1-9]\d*$/.test(value) && Number(value) <= B2B_QUANTITY_MAX;
+}
+
 export interface QueueCounts {
     unassigned: number;
     stale: number;
@@ -77,6 +85,8 @@ export interface RequestItem {
     sku: string | null;
     description: string | null;
     quantity: number;
+    /** F5: foto ou arquivo que o lojista anexou à linha livre. URL de leitura curta. */
+    attachment?: { mimeType: string | null; sizeBytes: number; url: string | null } | null;
 }
 
 export interface Offer {
@@ -96,6 +106,30 @@ export interface Offer {
     createdAt: string;
 }
 
+/** Variação escolhida na linha da proposta (fase 4). */
+export interface LineVariant {
+    id: string;
+    label: string;
+    sku: string | null;
+    optionValues: Record<string, string>;
+}
+
+/** Variações vivas de um produto da cotação, para a mesa escolher (fase 4). */
+export interface ProductVariants {
+    productId: string;
+    /** `VARIANT`: o saldo é de cada variação e a linha precisa escolher uma. */
+    stockTracking: 'PRODUCT' | 'VARIANT';
+    variants: {
+        id: string;
+        label: string;
+        sku: string | null;
+        /** Saldo da variação; nulo fora do estoque por variação. */
+        stock: number | null;
+        isAvailable: boolean;
+        optionValues: Record<string, string>;
+    }[];
+}
+
 export interface VersionItem {
     id: string;
     requestItemId: string | null;
@@ -103,6 +137,8 @@ export interface VersionItem {
     productName: string | null;
     productSlug: string | null;
     sku: string | null;
+    /** Fase 4: ausente em API antiga. */
+    variant?: LineVariant | null;
     description: string | null;
     quantity: number;
     unitPriceMinor: string;
@@ -162,6 +198,8 @@ export interface QuoteDetail {
     customer: { id: string; name: string; email: string };
     assignee: { id: string; name: string } | null;
     items: RequestItem[];
+    /** Fase 4: só produtos com variação viva; ausente em API antiga. */
+    productVariants?: ProductVariants[];
     offers: Offer[];
     quotes: Quote[];
     events: QuoteEvent[];
@@ -184,9 +222,16 @@ export const VERSION_TONE: Record<QuoteVersionStatus, StatusTone> = {
     REPLACED: 'neutral',
 };
 
-export function itemLabel(item: { productName: string | null; description: string | null; sku?: string | null }) {
-    const name = item.productName ?? item.description ?? '—';
-    return item.sku ? `${item.sku} · ${name}` : name;
+export function itemLabel(item: {
+    productName: string | null;
+    description: string | null;
+    sku?: string | null;
+    variant?: LineVariant | null;
+}) {
+    const base = item.productName ?? item.description ?? '—';
+    const name = item.variant ? `${base} — ${item.variant.label}` : base;
+    const sku = item.variant?.sku ?? item.sku;
+    return sku ? `${sku} · ${name}` : name;
 }
 
 /** Data da API (UTC) no formato do `<input type="datetime-local">`, no fuso de quem usa. */

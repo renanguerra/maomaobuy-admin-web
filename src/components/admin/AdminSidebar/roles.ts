@@ -39,7 +39,22 @@ const WRITE_ROLES: Partial<Record<MenuItemKey, readonly string[]>> = {
     paymentMethods: ['FINANCE'],
     admins: [],
     settings: [],
+    // Cadastros da empresa (fase 5): o backend é só SUPERADMIN.
+    sellers: [],
+    storeSettings: [],
+    // Configurações (da loja e da empresa) e acessos por loja: só SUPERADMIN no backend.
+    storeSettingValues: [],
+    // Modalidades da loja: mesmos papéis que escrevem no frete (`shipping-table`).
+    storeFreight: ['WAREHOUSE', 'FINANCE'],
+    storeAccess: [],
 };
+
+/**
+ * Telas da empresa que um papel usa no dia a dia, além de quem escreve nelas:
+ * aparecem no grupo "Da empresa" do menu da loja (marcadas, porque o clique
+ * sai da loja). O resto da empresa fica no contexto Empresa.
+ */
+export const DAILY_COMPANY_ITEMS: readonly MenuItemKey[] = ['suppliers', 'freight'];
 
 export function canSeeMenuItem(role: string | undefined, key: MenuItemKey): boolean {
     // "Sem pacote" é aba de Pacotes; vira item próprio só para quem não vê

@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsBrStore, useStoreFeature } from '@/components/admin/StoreContext';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -58,6 +59,11 @@ interface Failure {
 
 export function OrdersListPage() {
     const { t } = useTranslation();
+    const isBr = useIsBrStore();
+    // Filtro de canal só onde existe atacado (lojistas ou portal B2B).
+    const sellsWholesale = useStoreFeature('wholesale');
+    const sellsB2b = useStoreFeature('b2b');
+    const hasWholesale = sellsWholesale || sellsB2b;
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -243,12 +249,15 @@ export function OrdersListPage() {
         <div className="grid gap-6">
             <PageHeader
                 actions={
-                    <ButtonLink
-                        href="/admin/pedidos/novo"
-                        leadingIcon={<ClipboardPlus className="h-4 w-4" aria-hidden="true" />}
-                    >
-                        {t('orders.create.newButton')}
-                    </ButtonLink>
+                    // Pedido montado pela equipe só existe na BR (fase 5).
+                    isBr ? (
+                        <ButtonLink
+                            href="/admin/pedidos/novo"
+                            leadingIcon={<ClipboardPlus className="h-4 w-4" aria-hidden="true" />}
+                        >
+                            {t('orders.create.newButton')}
+                        </ButtonLink>
+                    ) : undefined
                 }
                 description={t('orders.list.description')}
                 title={t('orders.list.title')}
@@ -301,19 +310,27 @@ export function OrdersListPage() {
                                 value={status.includes(',') ? '' : status}
                                 options={ORDER_STATUSES.map((value) => ({ value, label: orderStatusLabel(value) }))}
                             />
-                            <Select
-                                fieldClassName="w-full max-w-48"
-                                label={t('orders.list.channelLabel')}
-                                onChange={(event) =>
-                                    applyFilters({ tab, status, search, showCancelled, channel: event.target.value })
-                                }
-                                placeholderOption={t('orders.list.channelAll')}
-                                value={channel}
-                                options={[
-                                    { value: 'RETAIL', label: t('orders.list.channels.RETAIL') },
-                                    { value: 'WHOLESALE', label: t('orders.list.channels.WHOLESALE') },
-                                ]}
-                            />
+                            {hasWholesale && (
+                                <Select
+                                    fieldClassName="w-full max-w-48"
+                                    label={t('orders.list.channelLabel')}
+                                    onChange={(event) =>
+                                        applyFilters({
+                                            tab,
+                                            status,
+                                            search,
+                                            showCancelled,
+                                            channel: event.target.value,
+                                        })
+                                    }
+                                    placeholderOption={t('orders.list.channelAll')}
+                                    value={channel}
+                                    options={[
+                                        { value: 'RETAIL', label: t('orders.list.channels.RETAIL') },
+                                        { value: 'WHOLESALE', label: t('orders.list.channels.WHOLESALE') },
+                                    ]}
+                                />
+                            )}
                             <Checkbox
                                 checked={showCancelled || status === 'CANCELLED'}
                                 className="pb-2.5"

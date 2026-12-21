@@ -17,7 +17,7 @@ import { useToast } from '@/components/ui/Toast';
 import { forgetVitrineOptions } from '@/components/admin/ThreeCq/VitrinePicker';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api } from '@/services/api';
-import { ImageUploadField } from '../[loja]/vitrine/ImageUploadField';
+import { ImageUploadField } from '@/app/admin/[loja]/vitrine/ImageUploadField';
 import { GalleryField, type GalleryItem } from './GalleryField';
 import { ImageLinkInput } from './ImageLinkInput';
 import {
@@ -65,9 +65,12 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
             });
             notify({
                 tone: 'success',
-                title: t(action === 'activate' ? 'maoVitrine.products.bulkActivated' : 'maoVitrine.products.bulkDeactivated', {
-                    count: result.affected,
-                }),
+                title: t(
+                    action === 'activate' ? 'maoVitrine.products.bulkActivated' : 'maoVitrine.products.bulkDeactivated',
+                    {
+                        count: result.affected,
+                    },
+                ),
             });
             setSelected(new Set());
             forgetVitrineOptions();
@@ -115,9 +118,7 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
     return (
         <SectionCard
             action={<Button onClick={() => setEditing({})}>{t('maoVitrine.products.new')}</Button>}
-            description={
-                t('maoVitrine.products.description')
-            }
+            description={t('maoVitrine.products.description')}
             title={t('maoVitrine.tabs.products')}
         >
             {error && (
@@ -161,10 +162,20 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
                             >
                                 {t('maoVitrine.products.bulkDeactivate')}
                             </Button>
-                            <Button disabled={Boolean(bulkBusy)} onClick={() => void bulkSync()} size="small" variant="secondary">
+                            <Button
+                                disabled={Boolean(bulkBusy)}
+                                onClick={() => void bulkSync()}
+                                size="small"
+                                variant="secondary"
+                            >
                                 {t('maoVitrine.products.bulkSync')}
                             </Button>
-                            <Button disabled={Boolean(bulkBusy)} onClick={() => setSelected(new Set())} size="small" variant="ghost">
+                            <Button
+                                disabled={Boolean(bulkBusy)}
+                                onClick={() => setSelected(new Set())}
+                                size="small"
+                                variant="ghost"
+                            >
                                 {t('maoVitrine.products.clearSelection')}
                             </Button>
                             {bulkBusy && bulkBusy !== 'activate' && bulkBusy !== 'deactivate' && (
@@ -193,7 +204,11 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
                             <div className="flex items-start gap-2">
                                 <Checkbox
                                     checked={selected.has(product.id)}
-                                    label={<span className="sr-only">{t('maoVitrine.products.select', { title: product.title })}</span>}
+                                    label={
+                                        <span className="sr-only">
+                                            {t('maoVitrine.products.select', { title: product.title })}
+                                        </span>
+                                    }
                                     onChange={() => toggle(product.id)}
                                 />
                                 <strong className="line-clamp-2 min-w-0 flex-1 font-semibold">{product.title}</strong>
@@ -224,7 +239,11 @@ export function ProductsTab({ refreshKey = 0 }: { refreshKey?: number }) {
                             </span>
                             <div className="flex flex-wrap items-center gap-2">
                                 <StatusPill tone={product.isActive ? 'success' : 'neutral'}>
-                                    {t(product.isActive ? 'maoVitrine.products.active' : 'maoVitrine.products.inactive')}
+                                    {t(
+                                        product.isActive
+                                            ? 'maoVitrine.products.active'
+                                            : 'maoVitrine.products.inactive',
+                                    )}
                                 </StatusPill>
                                 {product.url ? (
                                     <>
@@ -293,7 +312,13 @@ function ThreeCqStatus({ product }: { product: VitrineProduct }) {
     const tone =
         status === 'SYNCED' ? 'success' : status === 'FAILED' ? 'danger' : status === 'PENDING' ? 'warning' : 'neutral';
     return (
-        <span title={status === 'INCOMPLETE' ? t('maoVitrine.declaration.missing', { fields: missing.join(', ') }) : undefined}>
+        <span
+            title={
+                status === 'INCOMPLETE'
+                    ? t('maoVitrine.declaration.missing', { fields: missing.join(', ') })
+                    : undefined
+            }
+        >
             <StatusPill tone={tone}>{t(`maoVitrine.declaration.status.${status}`)}</StatusPill>
         </span>
     );
@@ -443,7 +468,10 @@ function ProductDialog({
                     hint={
                         cnyPreview !== null
                             ? t('maoVitrine.products.sitePreview', {
-                                  amount: [usdPreview !== null ? formatUsdCents(usdPreview) : null, formatCnyCents(cnyPreview)]
+                                  amount: [
+                                      usdPreview !== null ? formatUsdCents(usdPreview) : null,
+                                      formatCnyCents(cnyPreview),
+                                  ]
                                       .filter(Boolean)
                                       .join(' · '),
                               })
@@ -462,12 +490,7 @@ function ProductDialog({
                     placeholderOption={t('maoVitrine.products.noCategory')}
                 />
                 <div className="sm:col-span-2">
-                    <GalleryField
-                        items={gallery}
-                        onBusyChange={setBusy}
-                        onChange={setGallery}
-                        onError={setError}
-                    />
+                    <GalleryField items={gallery} onBusyChange={setBusy} onChange={setGallery} onError={setError} />
                 </div>
                 <Textarea
                     defaultValue={product?.description ?? ''}
@@ -550,7 +573,13 @@ function ProductDialog({
                                 <code className="text-xs">{current.threeCq.productCode}</code>
                             )}
                             {current.threeCq.status !== 'INCOMPLETE' && current.threeCq.status !== 'NOT_CONFIGURED' && (
-                                <Button disabled={busy} onClick={() => void syncNow()} size="small" type="button" variant="secondary">
+                                <Button
+                                    disabled={busy}
+                                    onClick={() => void syncNow()}
+                                    size="small"
+                                    type="button"
+                                    variant="secondary"
+                                >
                                     {t('maoVitrine.declaration.sync')}
                                 </Button>
                             )}

@@ -1,21 +1,14 @@
 import type { Worksheet } from 'exceljs';
+import type { InvoiceFieldKey } from './invoice-fields';
 
 /**
- * Commercial invoice do pacote, para as empresas que despacham por FedEx e
- * DHL. Há três modelos: `DETAILED` segue a planilha de exportação de 2026
- * (rótulos em inglês e chinês), `SIMPLE` segue o invoice da Starlink para o
- * Brasil, `ABC_LEO` segue o modelo bilíngue da ABC Leo (sem linha de frete) e
- * `MIYU` segue o invoice da Miyu Express (08/12/2026). Campos que não valem para o Brasil ficaram de fora (EORI, códigos
- * de plataforma, condições de cotação). Só o que vai no papel mora aqui; a
- * tela é o `CommercialInvoiceDialog`.
+ * Commercial invoice padrão (19/12/2026): um layout só, para o pacote do
+ * site e para a compra B2B. Os campos que entram vêm de `invoice-fields.ts`
+ * (o conjunto padrão da loja, ajustável na hora de gerar). O mesmo
+ * `InvoiceDocument` sai em .xlsx (aqui) e em PDF (`InvoiceSheet`, pela
+ * impressão do navegador); o comprovante de pagamento B2B usa o mesmo
+ * documento e a mesma folha. A tela é o `CommercialInvoiceDialog`.
  */
-
-export type InvoiceModel = 'DETAILED' | 'SIMPLE' | 'ABC_LEO' | 'MIYU';
-
-/** Modelos que levam o frete declarado; o ABC Leo soma só a mercadoria. */
-export function invoiceIncludesFreight(model: InvoiceModel): boolean {
-    return model !== 'ABC_LEO';
-}
 
 export interface InvoiceParty {
     company: string;
@@ -31,7 +24,6 @@ export interface InvoiceConsignee extends InvoiceParty {
     taxId: string;
     taxIdLabel: string;
     stateRegistration: string;
-    /** Cidade do destino (a Miyu tem campo próprio). */
     city: string;
 }
 
@@ -39,6 +31,9 @@ export interface InvoiceItem {
     chineseName: string;
     description: string;
     brand: string;
+    model: string;
+    /** Foto do produto; vazio = célula em branco, como no modelo da Miyu. */
+    photoUrl: string;
     electricMagnetic: string;
     hsCode: string;
     purpose: string;
@@ -74,7 +69,7 @@ export const DEFAULT_SHIPPER: InvoiceParty = {
 
 /**
  * Nossa empresa em Hong Kong, como no cadastro de cliente da Miyu Express
- * (08/12/2026): exportador padrão do invoice da Miyu. Hong Kong não tem CEP.
+ * (08/12/2026): o exportador que o conjunto da Miyu sugere. Hong Kong não tem CEP.
  */
 export const HIMAO_SHIPPER: InvoiceParty = {
     company: 'HiMao Limited (海貓貓有限公司)',
@@ -87,39 +82,234 @@ export const HIMAO_SHIPPER: InvoiceParty = {
 
 export const XLSX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-export function invoiceItemsTotalCents(items: Pick<InvoiceItem, 'quantity' | 'unitValueCents'>[]): number {
-    return items.reduce((total, item) => total + item.quantity * item.unitValueCents, 0);
-}
-
 export function invoiceFileName(packageCode: string): string {
     return `commercial-invoice-${packageCode}.xlsx`;
 }
 
-const DETAILED_WIDTHS = [9, 16, 30, 13, 11, 14, 16, 12, 8, 12, 13];
-const DETAILED_HEADERS: [string, string][] = [
-    ['总件数', 'No.of units'],
-    ['中文品名', 'Product name'],
-    ['货物描述', 'Description'],
-    ['品牌名称', 'Brand'],
-    ['是否带电/磁', 'Electric/Magnetic'],
-    ['10位数海关编码', 'HS'],
-    ['详细用途', 'Purpose'],
-    ['材质', 'Material'],
-    ['数量', 'QTY(PCS)'],
-    ['单价', 'Unit Value(USD)'],
-    ['总价', 'Total value (USD)'],
-];
-const SIMPLE_WIDTHS = [8, 20, 46, 8, 8, 13, 14];
-const SIMPLE_HEADERS = [
-    'Item No.',
-    'Item',
-    'DESCRIPTION OF PRODUCT',
-    'QTY',
-    'UNIT',
-    'UNIT PRICE (USD)',
-    'TOTAL PRICE (USD)',
-];
-const USD_FORMAT = '#,##0.00';
+/** Soma em BigInt: valor de dinheiro não se soma em `number`. */
+export function invoiceItemsTotalCents(items: Pick<InvoiceItem, 'quantity' | 'unitValueCents'>[]): bigint {
+    return items.reduce(
+        (total, item) => total + BigInt(item.quantity) * BigInt(Math.round(item.unitValueCents)),
+        BigInt(0),
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Documento: o que vai no papel, já com os campos escolhidos.
+
+export interface DocumentLine {
+    label: string;
+    value: string;
+}
+
+export type DocumentCell =
+    | { kind: 'text'; value: string }
+    | { kind: 'number'; value: number }
+    | { kind: 'photo'; url: string }
+    /** Valor na menor unidade da moeda, como texto (centavos de dólar, fen). */
+    | { kind: 'money'; minor: string };
+
+export interface DocumentColumn {
+    key: string;
+    label: string;
+    /** Largura da coluna na planilha. */
+    width: number;
+    align?: 'left' | 'center' | 'right';
+}
+
+export interface InvoiceDocument {
+    title: string;
+    /** Subtítulo (o título em chinês, no invoice bilíngue). */
+    subtitle: string | null;
+    currency: string;
+    meta: DocumentLine[];
+    parties: Array<{ title: string; lines: DocumentLine[] }>;
+    details: DocumentLine[];
+    columns: DocumentColumn[];
+    rows: DocumentCell[][];
+    /** Linhas antes do total (frete, sinal…); entram na fórmula do total só se `adds`. */
+    extras: Array<{ label: string; minor: string; adds: boolean }>;
+    total: { label: string; minor: string };
+    /** Textos do rodapé (motivo, declaração). */
+    notes: string[];
+    signatures: DocumentLine[];
+    /** Página em paisagem (muitas colunas). */
+    landscape: boolean;
+}
+
+/** `label('Date', '日期')` → "Date (日期)" no bilíngue, "Date" no resto. */
+function labeler(bilingual: boolean) {
+    return (english: string, chinese: string) => (bilingual ? `${english} (${chinese})` : english);
+}
+
+function lineTotal(item: Pick<InvoiceItem, 'quantity' | 'unitValueCents'>): string {
+    return (BigInt(item.quantity) * BigInt(Math.round(item.unitValueCents))).toString();
+}
+
+/**
+ * Monta o invoice com os campos marcados. Campo marcado sem valor sai em
+ * branco (o despachante vê que falta); desmarcado, não sai.
+ */
+export function invoiceDocument(invoice: CommercialInvoice, fields: ReadonlySet<InvoiceFieldKey>): InvoiceDocument {
+    const has = (key: InvoiceFieldKey) => fields.has(key);
+    const bilingual = has('bilingual');
+    const label = labeler(bilingual);
+    const { shipper, consignee } = invoice;
+    const lines = (entries: Array<[InvoiceFieldKey, string, string, string]>): DocumentLine[] =>
+        entries
+            .filter(([key]) => has(key))
+            .map(([, english, chinese, value]) => ({ label: label(english, chinese), value }));
+
+    const meta = lines([
+        ['invoiceNumber', 'Invoice No.', '发票号', invoice.invoiceNumber],
+        ['date', 'Date', '日期', invoice.date],
+        ['waybill', 'Waybill No.', '运单号', invoice.waybillNumber],
+    ]);
+    const shipperLines = lines([
+        ['shipper.company', 'Company', '发件公司', shipper.company],
+        ['shipper.attention', 'Attn', '发件人', shipper.attention],
+        ['shipper.address', 'Address', '发件地址', shipper.address],
+        ['shipper.postalCode', 'Postal code', '邮编', shipper.postalCode],
+        ['shipper.phone', 'Tel', '电话', shipper.phone],
+    ]);
+    const consigneeLines = lines([
+        ['consignee.company', 'Company', '收件公司', consignee.company],
+        ['consignee.attention', 'Attn', '收件人', consignee.attention],
+        ['consignee.address', 'Address', '收件地址', consignee.address],
+        ['consignee.city', 'City', '收件城市', consignee.city],
+        ['consignee.postalCode', 'Postal code', '邮编', consignee.postalCode],
+        ['consignee.phone', 'Tel', '电话', consignee.phone],
+        ['consignee.email', 'Email', '邮箱', consignee.email],
+        ['consignee.taxId', consignee.taxIdLabel, '税号', consignee.taxId],
+        ['consignee.stateRegistration', 'IE', '州税号', consignee.stateRegistration],
+    ]);
+    const details = lines([
+        ['originCountry', 'Country of origin', '原产国', 'China'],
+        ['exportCountry', 'Country of export', '出口国', 'China'],
+        ['destinationCountry', 'Country of destination', '进口国', invoice.destinationCountry],
+        ['shippingWay', 'Shipping way', '运输方式', invoice.shippingWay],
+        ['terms', 'Shipment terms', '成交方式', invoice.terms],
+        ['numberOfUnits', 'No. of units (cartons)', '总件数', String(invoice.numberOfUnits)],
+    ]);
+
+    const columns: DocumentColumn[] = [];
+    const cellsOf: Array<(item: InvoiceItem, index: number) => DocumentCell> = [];
+    function column(
+        key: InvoiceFieldKey | 'description' | 'quantity' | 'unitValue' | 'total',
+        title: string,
+        width: number,
+        cell: (item: InvoiceItem, index: number) => DocumentCell,
+        align?: DocumentColumn['align'],
+    ) {
+        if (key.includes('.') && !has(key as InvoiceFieldKey)) return;
+        columns.push({ key: key.replace('item.', ''), label: title, width, align });
+        cellsOf.push(cell);
+    }
+    const text = (value: string): DocumentCell => ({ kind: 'text', value });
+    column(
+        'item.lineNumber',
+        label('Item No.', '序号'),
+        7,
+        (_, index) => ({ kind: 'number', value: index + 1 }),
+        'center',
+    );
+    column('item.chineseName', label('Product name', '中文品名'), 16, (item) => text(item.chineseName));
+    column('description', label('Description of goods', '货物描述'), 30, (item) => text(item.description));
+    column('item.photo', label('Photo', '产品图片'), 11, (item) => ({ kind: 'photo', url: item.photoUrl }), 'center');
+    column('item.model', label('Model', '型号'), 12, (item) => text(item.model));
+    column('item.brand', label('Brand', '品牌'), 13, (item) => text(item.brand));
+    column(
+        'item.electricMagnetic',
+        label('Electric/Magnetic', '是否带电/磁'),
+        11,
+        (item) => text(item.electricMagnetic),
+        'center',
+    );
+    column('item.hsCode', label('HS code', '海关编码'), 14, (item) => text(item.hsCode));
+    column('item.material', label('Material', '材质'), 14, (item) => text(item.material));
+    column('item.purpose', label('Use', '用途'), 16, (item) => text(item.purpose));
+    column('quantity', label('QTY', '数量'), 8, (item) => ({ kind: 'number', value: item.quantity }), 'right');
+    column('item.unit', label('Unit', '单位'), 7, () => text('PCS'), 'center');
+    column(
+        'unitValue',
+        label('Unit value (USD)', '单价'),
+        12,
+        (item) => ({ kind: 'money', minor: String(Math.round(item.unitValueCents)) }),
+        'right',
+    );
+    column(
+        'total',
+        label('Total value (USD)', '总价'),
+        13,
+        (item) => ({ kind: 'money', minor: lineTotal(item) }),
+        'right',
+    );
+
+    const freight = has('freight') ? BigInt(Math.round(invoice.freightCents)) : BigInt(0);
+    const notes: string[] = [];
+    if (has('reasonForExport')) notes.push(`${label('Reason for export', '出口原因')}: ${invoice.reasonForExport}`);
+    if (has('declaration'))
+        notes.push(
+            bilingual
+                ? 'I declare that the above information is true and correct to the best of my knowledge, and that the goods are of China origin. 本人谨此声明本发票信息真实及正确无误，货物原产地为中国。'
+                : 'I declare that the above information is true and correct to the best of my knowledge.',
+        );
+
+    const signatures: DocumentLine[] = [];
+    if (has('signature'))
+        signatures.push({
+            label: has('stamp') ? label("Shipper's signature & stamp", '发件人签字、盖章') : label('Signature', '签名'),
+            value: '',
+        });
+    else if (has('stamp')) signatures.push({ label: label('Stamp', '盖章'), value: '' });
+    if (has('buyerSignature')) signatures.push({ label: label('Buyer', '买方'), value: '' });
+    if (signatures.length && has('date')) signatures.push({ label: label('Date', '日期'), value: invoice.date });
+
+    return {
+        title: 'Commercial Invoice',
+        subtitle: bilingual ? '商业发票' : null,
+        currency: 'USD',
+        meta,
+        parties: [
+            { title: label('Shipper / Exporter', '发货人'), lines: shipperLines },
+            { title: label('Consignee', '收货人'), lines: consigneeLines },
+        ].filter((party) => party.lines.length > 0),
+        details,
+        columns,
+        rows: invoice.items.map((item, index) => cellsOf.map((cell) => cell(item, index))),
+        extras: has('freight')
+            ? [{ label: label('Freight (USD)', '申报运费'), minor: freight.toString(), adds: true }]
+            : [],
+        total: {
+            label: label('Total invoice value (USD)', '总价值'),
+            minor: (invoiceItemsTotalCents(invoice.items) + freight).toString(),
+        },
+        notes,
+        signatures,
+        landscape: columns.length > 7,
+    };
+}
+
+// ---------------------------------------------------------------------------
+// Dinheiro como texto: ("123456", "USD") → "USD 1,234.56", sem passar por `number`.
+
+export function formatMinor(minor: string, currency: string): string {
+    const negative = minor.trim().startsWith('-');
+    const digits = minor.replace(/\D/g, '').padStart(3, '0');
+    const whole = digits.slice(0, -2).replace(/^0+(?=\d)/, '');
+    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return `${negative ? '-' : ''}${currency} ${grouped}.${digits.slice(-2)}`;
+}
+
+/** Só para a célula da planilha (o Excel guarda número); nunca para somar. */
+function sheetNumber(minor: string): number {
+    return Number(minor) / 100;
+}
+
+// ---------------------------------------------------------------------------
+// Planilha (.xlsx), no mesmo layout da folha impressa.
+
+const MONEY_FORMAT = '#,##0.00';
 const THIN = { style: 'thin' } as const;
 const BORDER = { top: THIN, left: THIN, bottom: THIN, right: THIN };
 
@@ -133,545 +323,162 @@ function band(sheet: Worksheet, row: number, from: number, to: number, value: st
     return cell;
 }
 
-function fillDetailed(sheet: Worksheet, invoice: CommercialInvoice) {
-    const last = DETAILED_WIDTHS.length;
-    sheet.columns = DETAILED_WIDTHS.map((width) => ({ width }));
-
-    band(sheet, 1, 1, last, 'Commercial Invoice', true).font = { bold: true, size: 16 };
-    sheet.getCell(1, 1).alignment = { horizontal: 'center', vertical: 'middle' };
-    sheet.getRow(1).height = 28;
-    band(sheet, 2, 1, 4, `Invoice No. (发票号): ${invoice.invoiceNumber}`, true);
-    band(sheet, 2, 5, 7, `Date (日期): ${invoice.date}`, true);
-    band(sheet, 2, 8, last, `运单号 Waybill No: ${invoice.waybillNumber}`, true);
-    band(sheet, 3, 1, 5, "发货人 Shipper's information", true);
-    band(sheet, 3, 6, last, "收货人 Contact's information", true);
-
-    const { shipper, consignee } = invoice;
-    const shipperRows: [string, string][] = [
-        ['Company (发件公司)', shipper.company],
-        ['ADD (发件地址)', shipper.address],
-        ['Postcode (邮编)', shipper.postalCode],
-        ['Attn (发件人)', shipper.attention],
-        ['Tel (电话)', shipper.phone],
-        ['', ''],
-        ['', ''],
-        ['', ''],
-    ];
-    const consigneeRows: [string, string][] = [
-        ['Company (收件公司)', consignee.company],
-        ['ADD (收件地址)', consignee.address],
-        ['Postcode (邮编)', consignee.postalCode],
-        ['Attn (收件人)', consignee.attention],
-        ['Tel (电话)', consignee.phone],
-        ['Email (邮箱)', consignee.email],
-        [`${consignee.taxIdLabel} (税号)`, consignee.taxId],
-        ['IE', consignee.stateRegistration],
-    ];
-    shipperRows.forEach(([label, value], index) => {
-        const row = 4 + index;
-        band(sheet, row, 1, 2, label);
-        band(sheet, row, 3, 5, value);
-        band(sheet, row, 6, 7, consigneeRows[index][0]);
-        band(sheet, row, 8, last, consigneeRows[index][1]);
-    });
-    sheet.getRow(5).height = 42;
-
-    const headerRow = 12;
-    DETAILED_HEADERS.forEach(([chinese, english], index) => {
-        const cell = band(sheet, headerRow, index + 1, index + 1, `${chinese}\n${english}`, true);
-        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    });
-    sheet.getRow(headerRow).height = 44;
-
-    const firstItemRow = headerRow + 1;
-    invoice.items.forEach((item, index) => {
-        const row = firstItemRow + index;
-        [
-            '',
-            item.chineseName,
-            item.description,
-            item.brand,
-            item.electricMagnetic,
-            item.hsCode,
-            item.purpose,
-            item.material,
-            item.quantity,
-            item.unitValueCents / 100,
-        ].forEach((value, position) => band(sheet, row, position + 1, position + 1, value));
-        sheet.getCell(row, 10).numFmt = USD_FORMAT;
-        const total = band(sheet, row, 11, 11, 0);
-        total.value = { formula: `I${row}*J${row}`, result: (item.quantity * item.unitValueCents) / 100 };
-        total.numFmt = USD_FORMAT;
-        sheet.getRow(row).height = 32;
-    });
-    const lastItemRow = firstItemRow + invoice.items.length - 1;
-    if (lastItemRow > firstItemRow) sheet.mergeCells(firstItemRow, 1, lastItemRow, 1);
-    const units = sheet.getCell(firstItemRow, 1);
-    units.value = invoice.numberOfUnits;
-    units.alignment = { horizontal: 'center', vertical: 'middle' };
-
-    const totalRow = lastItemRow + 1;
-    band(sheet, totalRow, 1, 4, `Shipment terms (成交方式): ${invoice.terms}`, true);
-    band(sheet, totalRow, 5, 6, '申报运费 Freight (USD)', true);
-    band(sheet, totalRow, 7, 7, invoice.freightCents / 100).numFmt = USD_FORMAT;
-    band(sheet, totalRow, 8, 10, 'Total Invoice Value (总价值):', true).alignment = {
-        horizontal: 'right',
-        vertical: 'middle',
-    };
-    const grandTotal = band(sheet, totalRow, 11, 11, 0, true);
-    grandTotal.value = {
-        formula: `SUM(K${firstItemRow}:K${lastItemRow})+G${totalRow}`,
-        result: (invoiceItemsTotalCents(invoice.items) + invoice.freightCents) / 100,
-    };
-    grandTotal.numFmt = USD_FORMAT;
-
-    band(sheet, totalRow + 1, 1, 6, 'Origin: China (原产国)');
-    band(sheet, totalRow + 1, 7, last, `Reason for export: ${invoice.reasonForExport}`);
-    band(
-        sheet,
-        totalRow + 2,
-        1,
-        last,
-        'DECLARE ALL THE INFORMATION CONTAINED IN THIS INVOICE TO BE TRUE AND CORRECT; 本人谨此声明本发票信息真实及正确无误！',
-        true,
-    );
-    band(sheet, totalRow + 3, 1, 2, 'Signature (签名)');
-    band(sheet, totalRow + 3, 3, 5, '');
-    band(sheet, totalRow + 3, 6, 7, 'Date (日期)');
-    band(sheet, totalRow + 3, 8, last, invoice.date);
-    sheet.getRow(totalRow + 3).height = 40;
+export function columnLetter(index: number): string {
+    let value = index;
+    let letters = '';
+    while (value > 0) {
+        const rest = (value - 1) % 26;
+        letters = String.fromCharCode(65 + rest) + letters;
+        value = Math.floor((value - 1) / 26);
+    }
+    return letters;
 }
 
-function fillSimple(sheet: Worksheet, invoice: CommercialInvoice) {
-    const last = SIMPLE_WIDTHS.length;
-    sheet.columns = SIMPLE_WIDTHS.map((width) => ({ width }));
-    const { shipper, consignee } = invoice;
+/** Linhas rótulo/valor, duas por linha da planilha. */
+function pairRows(sheet: Worksheet, start: number, entries: DocumentLine[], last: number): number {
+    const half = Math.floor(last / 2);
+    let row = start;
+    for (let index = 0; index < entries.length; index += 2) {
+        const left = entries[index];
+        const right = entries[index + 1];
+        band(sheet, row, 1, 1, left.label, true);
+        band(sheet, row, 2, right ? half : last, left.value);
+        if (right) {
+            band(sheet, row, half + 1, half + 1, right.label, true);
+            band(sheet, row, half + 2, last, right.value);
+        }
+        row += 1;
+    }
+    return row;
+}
+
+/** Colunas de cada bloco de parte: exportador à esquerda, destinatário à direita. */
+function partySpan(index: number, count: number, last: number): [number, number] {
+    const half = Math.floor(last / 2);
+    if (count === 1) return [1, last];
+    return index === 0 ? [1, half] : [half + 1, last];
+}
+
+function fillSheet(sheet: Worksheet, doc: InvoiceDocument) {
+    const widths = doc.columns.map((column) => column.width);
+    while (widths.length < 4) widths.push(12);
+    const last = widths.length;
+    sheet.columns = widths.map((width) => ({ width }));
     let row = 1;
 
-    function centered(value: string, size: number) {
-        const cell = band(sheet, row, 1, last, value, true);
-        cell.font = { bold: true, size };
-        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    const title = band(sheet, row, 1, last, doc.subtitle ? `${doc.title}  ${doc.subtitle}` : doc.title, true);
+    title.font = { bold: true, size: 16 };
+    title.alignment = { horizontal: 'center', vertical: 'middle' };
+    sheet.getRow(row).height = 28;
+    row += 1;
+
+    row = pairRows(sheet, row, doc.meta, last);
+
+    if (doc.parties.length) {
+        doc.parties.forEach((party, index) => {
+            const [from, to] = partySpan(index, doc.parties.length, last);
+            band(sheet, row, from, to, party.title, true);
+        });
         row += 1;
+        const height = Math.max(...doc.parties.map((party) => party.lines.length));
+        for (let line = 0; line < height; line += 1) {
+            doc.parties.forEach((party, index) => {
+                const [from, to] = partySpan(index, doc.parties.length, last);
+                const entry = party.lines[line];
+                band(sheet, row, from, from, entry?.label ?? '');
+                band(sheet, row, from + 1, to, entry?.value ?? '');
+            });
+            if (doc.parties.some((party) => (party.lines[line]?.value.length ?? 0) > 50)) sheet.getRow(row).height = 42;
+            row += 1;
+        }
     }
 
-    if (shipper.company) centered(shipper.company, 14);
-    if (shipper.address) {
-        centered(`ADD: ${shipper.address}`, 10);
-        sheet.getRow(row - 1).height = 30;
-    }
-    centered('COMMERCIAL INVOICE', 14);
+    row = pairRows(sheet, row, doc.details, last);
 
-    const contact =
-        consignee.company === consignee.attention ? consignee.company : `${consignee.company} / ${consignee.attention}`;
-    [
-        `Contact: ${contact}`,
-        `Add: ${consignee.address}`,
-        `TEL: ${consignee.phone}`,
-        `Zip code: ${consignee.postalCode}`,
-        `ID FISCAL: ${consignee.taxId}`,
-        consignee.stateRegistration && `IE: ${consignee.stateRegistration}`,
-        `Email: ${consignee.email}`,
-        `Shipping ways: ${invoice.shippingWay}`,
-        `Terms of Delivery: ${invoice.terms}`,
-        `Date: ${invoice.date}`,
-        `Invoice No.: ${invoice.invoiceNumber}`,
-        invoice.waybillNumber && `Waybill No.: ${invoice.waybillNumber}`,
-    ].forEach((line) => {
-        if (!line) return;
-        band(sheet, row, 1, last, line);
-        row += 1;
-    });
-
-    SIMPLE_HEADERS.forEach((header, index) => {
-        const cell = band(sheet, row, index + 1, index + 1, header, true);
+    doc.columns.forEach((column, index) => {
+        const cell = band(sheet, row, index + 1, index + 1, column.label, true);
         cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     });
-    sheet.getRow(row).height = 30;
+    sheet.getRow(row).height = 36;
     row += 1;
 
     const firstItemRow = row;
-    function line(item: string, description: string, quantity: number, unit: string, unitValueCents: number) {
-        [row - firstItemRow + 1, item, description, quantity, unit, unitValueCents / 100].forEach((value, position) =>
-            band(sheet, row, position + 1, position + 1, value),
-        );
-        sheet.getCell(row, 6).numFmt = USD_FORMAT;
-        const total = band(sheet, row, 7, 7, 0);
-        total.value = { formula: `D${row}*F${row}`, result: (quantity * unitValueCents) / 100 };
-        total.numFmt = USD_FORMAT;
+    const quantityIndex = doc.columns.findIndex((column) => column.key === 'quantity');
+    const unitIndex = doc.columns.findIndex((column) => column.key === 'unitValue');
+    const totalIndex = doc.columns.findIndex((column) => column.key === 'total');
+    doc.rows.forEach((cells) => {
+        cells.forEach((cell, index) => {
+            const align = doc.columns[index]?.align;
+            const value =
+                cell.kind === 'text' || cell.kind === 'number'
+                    ? cell.value
+                    : cell.kind === 'money'
+                      ? sheetNumber(cell.minor)
+                      : '';
+            const target = band(sheet, row, index + 1, index + 1, value);
+            if (align) target.alignment = { horizontal: align, vertical: 'middle', wrapText: true };
+            if (cell.kind !== 'money') return;
+            target.numFmt = MONEY_FORMAT;
+            if (index === totalIndex && quantityIndex >= 0 && unitIndex >= 0)
+                target.value = {
+                    formula: `${columnLetter(quantityIndex + 1)}${row}*${columnLetter(unitIndex + 1)}${row}`,
+                    result: sheetNumber(cell.minor),
+                };
+        });
+        sheet.getRow(row).height = 32;
         row += 1;
-    }
-
-    invoice.items.forEach((item) => {
-        const description = [
-            item.description.toUpperCase(),
-            `HS CODE ${item.hsCode}`,
-            `MATERIAL: ${item.material.toUpperCase()}`,
-            `USE: ${item.purpose.toUpperCase()}`,
-        ].join('\n');
-        line(item.description.toUpperCase(), description, item.quantity, 'pc', item.unitValueCents);
-        sheet.getRow(row - 1).height = 58;
     });
-    if (invoice.freightCents > 0)
-        line('EXPRESS COST', 'From China to Brazil by Express', 1, 'bill', invoice.freightCents);
+    const lastItemRow = row - 1;
 
-    band(sheet, row, 1, last - 1, 'TOTAL (USD)', true).alignment = { horizontal: 'right', vertical: 'middle' };
-    const grandTotal = band(sheet, row, last, last, 0, true);
-    grandTotal.value = {
-        formula: `SUM(G${firstItemRow}:G${row - 1})`,
-        result: (invoiceItemsTotalCents(invoice.items) + invoice.freightCents) / 100,
-    };
-    grandTotal.numFmt = USD_FORMAT;
+    const addedCells: string[] = [];
+    doc.extras.forEach((extra) => {
+        band(sheet, row, 1, last - 1, extra.label, true).alignment = { horizontal: 'right', vertical: 'middle' };
+        band(sheet, row, last, last, sheetNumber(extra.minor)).numFmt = MONEY_FORMAT;
+        if (extra.adds) addedCells.push(`${columnLetter(last)}${row}`);
+        row += 1;
+    });
+    band(sheet, row, 1, last - 1, doc.total.label, true).alignment = { horizontal: 'right', vertical: 'middle' };
+    const total = band(sheet, row, last, last, sheetNumber(doc.total.minor), true);
+    if (totalIndex >= 0 && lastItemRow >= firstItemRow) {
+        const letter = columnLetter(totalIndex + 1);
+        total.value = {
+            formula: [`SUM(${letter}${firstItemRow}:${letter}${lastItemRow})`, ...addedCells].join('+'),
+            result: sheetNumber(doc.total.minor),
+        };
+    }
+    total.numFmt = MONEY_FORMAT;
     row += 1;
 
-    band(sheet, row, 1, last, 'I DECLARE THAT THE ABOVE INFORMATION IS TRUE AND CORRECT TO THE BEST OF MY KNOWLEDGE');
-    band(sheet, row + 1, 1, last, `REASON FOR EXPORT: ${invoice.reasonForExport}`);
-    band(sheet, row + 2, 1, 3, 'Buyer:');
-    band(sheet, row + 2, 4, last, 'Signature:');
-    sheet.getRow(row + 2).height = 40;
-}
-
-// Colunas A–I do modelo ABC Leo; J é só margem.
-const ABC_LEO_WIDTHS = [14, 8, 14, 15, 14, 7, 7, 9, 16, 2];
-
-function fillAbcLeo(sheet: Worksheet, invoice: CommercialInvoice) {
-    sheet.columns = ABC_LEO_WIDTHS.map((width) => ({ width }));
-    const { shipper, consignee } = invoice;
-
-    function cell(row: number, from: number, to: number, value: string | number, size = 10) {
-        const target = band(sheet, row, from, to, value);
-        target.font = { size };
-        return target;
-    }
-    function center(row: number, from: number, to: number, value: string | number, size = 10) {
-        const target = cell(row, from, to, value, size);
-        target.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-        return target;
-    }
-
-    sheet.mergeCells(1, 1, 1, 9);
-    sheet.mergeCells(2, 1, 2, 9);
-    const title = sheet.getCell(1, 1);
-    title.value = 'Commercial Invoice';
-    title.font = { size: 16 };
-    title.alignment = { horizontal: 'center', vertical: 'middle' };
-    const titleChinese = sheet.getCell(2, 1);
-    titleChinese.value = '商业发票';
-    titleChinese.font = { size: 16 };
-    titleChinese.alignment = { horizontal: 'center', vertical: 'middle' };
-    sheet.getRow(1).height = 22;
-    sheet.getRow(2).height = 22;
-    sheet.getCell(3, 8).value = 'No.';
-    sheet.getCell(3, 9).value = invoice.invoiceNumber;
-    sheet.getCell(3, 8).alignment = { horizontal: 'center' };
-    sheet.getCell(3, 9).alignment = { horizontal: 'center' };
-
-    cell(4, 1, 3, 'International Air Waybill No.:');
-    cell(4, 4, 4, '');
-    cell(4, 5, 7, 'Date of Exportation');
-    cell(4, 8, 9, '');
-    cell(5, 1, 2, '运单号：');
-    cell(5, 3, 4, invoice.waybillNumber);
-    cell(5, 5, 6, '出口日期：');
-    center(5, 7, 9, invoice.date);
-    cell(6, 1, 4, 'Shipper/Exporter (complete name and address)');
-    cell(6, 5, 9, 'Consignee (complete name and address)');
-
-    const consigneeDetails = [
-        `ADD: ${consignee.address}`,
-        consignee.taxId && `${consignee.taxIdLabel}: ${consignee.taxId}`,
-        consignee.stateRegistration && `IE: ${consignee.stateRegistration}`,
-        consignee.email && `Email: ${consignee.email}`,
-    ]
-        .filter(Boolean)
-        .join('\n');
-    const partyRows: [string, string, string][] = [
-        ['COMPANY:', shipper.company, consignee.company],
-        ['ATTN:', shipper.attention, consignee.attention],
-    ];
-    partyRows.forEach(([label, shipperValue, consigneeValue], index) => {
-        const row = 7 + index;
-        cell(row, 1, 1, label);
-        cell(row, 2, 4, shipperValue);
-        cell(row, 5, 5, label);
-        cell(row, 6, 9, consigneeValue);
-        sheet.getRow(row).height = 32;
+    doc.notes.forEach((note) => {
+        band(sheet, row, 1, last, note);
+        sheet.getRow(row).height = note.length > 110 ? 32 : 18;
+        row += 1;
     });
-    sheet.mergeCells(9, 1, 11, 4);
-    sheet.mergeCells(9, 5, 11, 9);
-    const shipperAddress = cell(9, 1, 1, shipper.address ? `ADD: ${shipper.address}` : '');
-    shipperAddress.alignment = { vertical: 'top', wrapText: true };
-    const consigneeAddress = cell(9, 5, 5, consigneeDetails);
-    consigneeAddress.alignment = { vertical: 'top', wrapText: true };
-    for (let row = 9; row <= 11; row += 1)
-        for (let column = 1; column <= 9; column += 1) sheet.getCell(row, column).border = BORDER;
-    sheet.getRow(9).height = 30;
-    sheet.getRow(10).height = 30;
-    sheet.getRow(11).height = 30;
-    [
-        ['TEL:', shipper.phone, consignee.phone],
-        ['POSTAL CODE:', shipper.postalCode, consignee.postalCode],
-    ].forEach(([label, shipperValue, consigneeValue], index) => {
-        const row = 12 + index;
-        cell(row, 1, 1, label);
-        cell(row, 2, 4, shipperValue);
-        cell(row, 5, 5, label);
-        cell(row, 6, 9, consigneeValue);
-    });
-
-    cell(14, 1, 3, 'Country of Origin');
-    center(14, 4, 6, 'Country of Export');
-    center(14, 7, 9, 'Country of destination');
-    center(15, 1, 2, '原产国');
-    center(15, 3, 3, 'CHINA');
-    center(15, 4, 4, '出口国');
-    center(15, 5, 6, 'CHINA');
-    center(15, 7, 8, '进口国');
-    center(15, 9, 9, invoice.destinationCountry.toUpperCase());
-
-    center(16, 1, 4, 'Description of Goods');
-    center(16, 5, 6, 'Qty');
-    center(16, 7, 8, 'Unit Value');
-    center(16, 9, 9, 'Total Value');
-    center(17, 1, 4, '货物描述');
-    center(17, 5, 6, '数量');
-    center(17, 7, 8, '单价');
-    center(17, 9, 9, '总价');
-
-    const firstItemRow = 18;
-    invoice.items.forEach((item, index) => {
-        const row = firstItemRow + index;
-        const description = [item.description.toUpperCase(), `HS ${item.hsCode}`, item.material, item.purpose]
-            .filter(Boolean)
-            .join('. ');
-        center(row, 1, 4, description);
-        center(row, 5, 5, item.quantity);
-        center(row, 6, 6, 'PCS');
-        center(row, 7, 7, 'USD');
-        center(row, 8, 8, item.unitValueCents / 100).numFmt = USD_FORMAT;
-        const total = center(row, 9, 9, 0);
-        total.value = { formula: `E${row}*H${row}`, result: (item.quantity * item.unitValueCents) / 100 };
-        total.numFmt = USD_FORMAT;
-        sheet.getRow(row).height = 32;
-    });
-    const lastItemRow = firstItemRow + invoice.items.length - 1;
-
-    const totalRow = lastItemRow + 1;
-    sheet.mergeCells(totalRow, 1, totalRow, 4);
-    sheet.mergeCells(totalRow, 5, totalRow, 8);
-    sheet.mergeCells(totalRow + 1, 6, totalRow + 1, 8);
-    sheet.mergeCells(totalRow, 9, totalRow + 3, 9);
-    const cartons = sheet.getCell(totalRow, 1);
-    cartons.value = `TOTAL: (${invoice.numberOfUnits}) Carton${invoice.numberOfUnits === 1 ? '' : 's'} ONLY`;
-    cartons.font = { size: 10 };
-    const totalLabel = sheet.getCell(totalRow, 5);
-    totalLabel.value = 'Total Invoice Value:';
-    totalLabel.font = { size: 12 };
-    totalLabel.alignment = { horizontal: 'center' };
-    const totalChinese = sheet.getCell(totalRow + 1, 6);
-    totalChinese.value = '总价值';
-    totalChinese.font = { size: 12 };
-    totalChinese.alignment = { horizontal: 'center' };
-    const grandTotal = sheet.getCell(totalRow, 9);
-    grandTotal.value = {
-        formula: `SUM(I${firstItemRow}:I${lastItemRow})`,
-        result: invoiceItemsTotalCents(invoice.items) / 100,
-    };
-    grandTotal.numFmt = USD_FORMAT;
-    grandTotal.font = { size: 10 };
-    grandTotal.alignment = { horizontal: 'center', vertical: 'middle' };
-    grandTotal.border = BORDER;
-
-    const signatureRow = totalRow + 4;
-    sheet.getCell(signatureRow, 1).value = "Shipper's Signature & Stamp";
-    sheet.mergeCells(signatureRow + 1, 1, signatureRow + 1, 3);
-    sheet.getCell(signatureRow + 1, 1).value = '发件人签字、盖章';
-    sheet.getRow(signatureRow + 2).height = 30;
-
-    // Moldura do rodapé, como no modelo: só as bordas de fora.
-    const lastRow = signatureRow + 2;
-    for (let row = totalRow; row <= lastRow; row += 1) {
-        for (let column = 1; column <= 9; column += 1) {
-            if (column === 9 && row < totalRow + 4) continue;
-            const target = sheet.getCell(row, column);
-            target.border = {
-                ...(row === totalRow && { top: THIN }),
-                ...(row === lastRow && { bottom: THIN }),
-                ...(column === 1 && { left: THIN }),
-                ...(column === 9 && { right: THIN }),
-            };
-        }
-    }
-}
-
-// Colunas A–J do modelo da Miyu Express.
-const MIYU_WIDTHS = [28, 11, 13, 38, 16, 16, 16, 16, 16, 16];
-const MIYU_HEADERS = [
-    'Full Description Of Goods\n货物名称（中英文）',
-    '产品图片',
-    'Model 型号',
-    'Brand 品牌',
-    'HS 产品编码',
-    'Material\n材质（中英文）',
-    'Use\n用途（中英文）',
-    'No. of Items\n数量',
-    'Unit Value(USD)\n单价',
-    'Total Value(USD)\n总价',
-];
-
-function fillMiyu(sheet: Worksheet, invoice: CommercialInvoice) {
-    const last = MIYU_WIDTHS.length;
-    sheet.columns = MIYU_WIDTHS.map((width) => ({ width }));
-    const { shipper, consignee } = invoice;
-
-    const title = band(sheet, 1, 1, last, 'Commercial Invoice  商业发票', true);
-    title.font = { bold: true, size: 16 };
-    title.alignment = { horizontal: 'center', vertical: 'middle' };
-    sheet.getRow(1).height = 28;
-
-    band(sheet, 2, 1, 3, 'International Air Waybill No.:');
-    band(sheet, 2, 4, last, 'Date of Exportation');
-    band(sheet, 3, 1, 1, '运单号：');
-    band(sheet, 3, 2, 3, invoice.waybillNumber);
-    band(sheet, 3, 4, 4, '出口日期：');
-    band(sheet, 3, 5, last, invoice.date);
-    band(sheet, 4, 1, 3, 'Shipper/Exporter (complete name and address)', true);
-    band(sheet, 4, 4, last, 'Consignee (complete name and address)', true);
-
-    band(sheet, 5, 1, 1, 'COMPANY:');
-    band(sheet, 5, 2, 3, shipper.company);
-    band(sheet, 5, 4, 4, 'COMPANY（收件公司名）：');
-    band(sheet, 5, 5, last, consignee.company);
-    sheet.getRow(5).height = 30;
-    band(sheet, 6, 1, 1, 'ATTN:');
-    band(sheet, 6, 2, 3, shipper.attention);
-    band(sheet, 6, 4, 4, 'ATTN（收件人名）：');
-    band(sheet, 6, 5, last, consignee.attention);
-
-    // Endereço do exportador em A7:C10; o do destinatário em E7:J9.
-    sheet.mergeCells(7, 1, 10, 3);
-    const shipperAddress = sheet.getCell(7, 1);
-    shipperAddress.value = shipper.address ? `ADD: ${shipper.address}` : 'ADD:';
-    shipperAddress.font = { size: 10 };
-    shipperAddress.alignment = { vertical: 'top', wrapText: true };
-    sheet.mergeCells(7, 4, 9, 4);
-    const addLabel = sheet.getCell(7, 4);
-    addLabel.value = 'ADD（收件人地址）：';
-    addLabel.font = { size: 10 };
-    addLabel.alignment = { vertical: 'top', wrapText: true };
-    sheet.mergeCells(7, 5, 9, last);
-    const consigneeAddress = sheet.getCell(7, 5);
-    consigneeAddress.value = consignee.address;
-    consigneeAddress.font = { size: 10 };
-    consigneeAddress.alignment = { vertical: 'top', wrapText: true };
-    for (let row = 7; row <= 10; row += 1)
-        for (let column = 1; column <= last; column += 1) sheet.getCell(row, column).border = BORDER;
-    sheet.getRow(8).height = 22;
-    const taxIds = [
-        consignee.taxId && `${consignee.taxIdLabel}: ${consignee.taxId}`,
-        consignee.stateRegistration && `IE: ${consignee.stateRegistration}`,
-    ]
-        .filter(Boolean)
-        .join(' · ');
-    band(sheet, 10, 4, 4, 'VAT NO/EORI NO');
-    band(sheet, 10, 5, last, taxIds);
-
-    band(sheet, 11, 1, 1, 'Tel:');
-    band(sheet, 11, 2, 3, shipper.phone);
-    band(sheet, 11, 4, 4, 'TEL（收件人电话）：');
-    band(sheet, 11, 5, last, consignee.phone);
-    band(sheet, 12, 1, 1, 'POSTAL CODE:');
-    band(sheet, 12, 2, 3, shipper.postalCode);
-    band(sheet, 12, 4, 4, 'POSTAL CODE（收件邮编）：');
-    band(sheet, 12, 5, last, consignee.postalCode);
-    band(sheet, 13, 1, 1, 'Country of Origin');
-    band(sheet, 13, 2, 3, 'CHINA');
-    band(sheet, 13, 4, 4, 'CITY（收件人城市）：');
-    band(sheet, 13, 5, last, consignee.city);
-    band(sheet, 14, 1, 1, '原产国');
-    band(sheet, 14, 2, 3, '中国');
-    band(sheet, 14, 4, 4, 'Country of destination\n（进口国）');
-    band(sheet, 14, 5, last, invoice.destinationCountry.toUpperCase());
-    sheet.getRow(14).height = 32;
-
-    const headerRow = 15;
-    MIYU_HEADERS.forEach((header, index) => {
-        const cell = band(sheet, headerRow, index + 1, index + 1, header, true);
-        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    });
-    sheet.getRow(headerRow).height = 46;
-
-    const firstItemRow = headerRow + 1;
-    invoice.items.forEach((item, index) => {
-        const row = firstItemRow + index;
-        [
-            [item.description, item.chineseName].filter(Boolean).join('\n'),
-            '',
-            '',
-            item.brand,
-            item.hsCode,
-            item.material,
-            item.purpose,
-            item.quantity,
-            item.unitValueCents / 100,
-        ].forEach((value, position) => {
-            const cell = band(sheet, row, position + 1, position + 1, value);
-            if (position > 0) cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    if (doc.signatures.length) {
+        const span = Math.max(1, Math.floor(last / doc.signatures.length));
+        doc.signatures.forEach((signature, index) => {
+            const from = Math.min(index * span + 1, last);
+            const to = index === doc.signatures.length - 1 ? last : Math.min(from + span - 1, last);
+            band(sheet, row, from, to, `${signature.label}: ${signature.value}`);
         });
-        sheet.getCell(row, 9).numFmt = USD_FORMAT;
-        const total = band(sheet, row, 10, 10, 0);
-        total.value = { formula: `H${row}*I${row}`, result: (item.quantity * item.unitValueCents) / 100 };
-        total.numFmt = USD_FORMAT;
-        total.alignment = { horizontal: 'center', vertical: 'middle' };
-        sheet.getRow(row).height = 34;
-    });
-    const lastItemRow = firstItemRow + invoice.items.length - 1;
-
-    const freightRow = lastItemRow + 1;
-    band(sheet, freightRow, 1, last - 1, 'FREIGHT PREPAID（USD)：', true);
-    band(sheet, freightRow, last, last, invoice.freightCents / 100).numFmt = USD_FORMAT;
-    band(sheet, freightRow + 1, 1, last - 1, 'Total Invoice Value总价（USD)：', true);
-    const grandTotal = band(sheet, freightRow + 1, last, last, 0, true);
-    grandTotal.value = {
-        formula: `SUM(J${firstItemRow}:J${lastItemRow})+J${freightRow}`,
-        result: (invoiceItemsTotalCents(invoice.items) + invoice.freightCents) / 100,
-    };
-    grandTotal.numFmt = USD_FORMAT;
-
-    const declarationRow = freightRow + 2;
-    sheet.mergeCells(declarationRow, 1, declarationRow + 2, last);
-    const declaration = sheet.getCell(declarationRow, 1);
-    declaration.value = [
-        'I declare that the above information is true and correct to the best of my knowledge, and that the goods are origin China.',
-        '本人认为以上提供的资料属实和正确，货物原产地是：中国(MADE IN CHINA)',
-        `Authorized Signature 签名：                                                            Date 日期：${invoice.date}`,
-    ].join('\n');
-    declaration.font = { size: 10 };
-    declaration.alignment = { vertical: 'top', wrapText: true };
-    for (let row = declarationRow; row <= declarationRow + 2; row += 1) {
-        sheet.getRow(row).height = 24;
-        for (let column = 1; column <= last; column += 1) sheet.getCell(row, column).border = BORDER;
+        sheet.getRow(row).height = 40;
     }
 }
 
 /** Gera o .xlsx. O exceljs só carrega aqui, para não pesar na tela do pacote. */
-export async function buildCommercialInvoiceFile(invoice: CommercialInvoice, model: InvoiceModel): Promise<Blob> {
+export async function buildCommercialInvoiceFile(doc: InvoiceDocument): Promise<Blob> {
     const { default: ExcelJS } = await import('exceljs');
     const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet('Commercial Invoice', {
+    const sheet = workbook.addWorksheet(doc.title.slice(0, 31), {
         pageSetup: {
             paperSize: 9,
-            orientation: model === 'DETAILED' || model === 'MIYU' ? 'landscape' : 'portrait',
+            orientation: doc.landscape ? 'landscape' : 'portrait',
             fitToPage: true,
             fitToWidth: 1,
             fitToHeight: 0,
         },
     });
-    if (model === 'DETAILED') fillDetailed(sheet, invoice);
-    else if (model === 'ABC_LEO') fillAbcLeo(sheet, invoice);
-    else if (model === 'MIYU') fillMiyu(sheet, invoice);
-    else fillSimple(sheet, invoice);
-
+    fillSheet(sheet, doc);
     const buffer = await workbook.xlsx.writeBuffer();
     return new Blob([buffer], { type: XLSX_MIME_TYPE });
 }

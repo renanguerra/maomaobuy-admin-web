@@ -1,9 +1,11 @@
 'use client';
 
+import { useAdminStore, useIsBrStore } from '@/components/admin/StoreContext';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
     Boxes,
+    ArrowLeftRight,
     ClipboardList,
     CornerDownLeft,
     History,
@@ -15,13 +17,14 @@ import {
     Users,
     type LucideIcon,
 } from 'lucide-react';
-import { describeSetting, KNOWN_SETTING_KEYS } from '@/app/admin/[loja]/configuracoes/settings-catalog';
-import { visibleItems } from '@/components/admin/AdminSidebar/menu';
+import { describeSetting, KNOWN_SETTING_KEYS } from '@/app/admin/empresa/configuracoes/settings-catalog';
+import { isCompanyPath, visibleAreas } from '@/components/admin/AdminSidebar/menu';
 import { canSeeMenuItem } from '@/components/admin/AdminSidebar/roles';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { normalize } from '@/services/admin/normalize';
 import { rememberEntry, useRecentEntries, type RecentEntry } from '@/services/admin/panel-prefs';
 import { api } from '@/services/api';
+import { parseAdminPath, storeHref } from '@/services/admin/store-paths';
 import { useAdminAccountAuth } from '@/services/auth/admin-account-auth';
 import {
     orderStatusLabel,
@@ -33,11 +36,14 @@ import {
     type Page,
 } from '@/types/api';
 
-type GroupKey = 'recent' | 'actions' | 'screens' | 'settings' | 'orders' | 'packages' | 'customers' | 'products';
+type GroupKey =
+    'recent' | 'stores' | 'actions' | 'screens' | 'settings' | 'orders' | 'packages' | 'customers' | 'products';
 type RemoteKey = 'orders' | 'packages' | 'customers' | 'products';
 
 interface PaletteEntry extends RecentEntry {
     icon: LucideIcon;
+    /** Ação ou troca de loja: não entra nos últimos acessos. */
+    transient?: boolean;
 }
 
 interface PaletteGroup {
@@ -61,6 +67,10 @@ const MIN_SETTINGS_LENGTH = 3;
  */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
     const { t } = useTranslation();
+    const isBr = useIsBrStore();
+    const { stores, current, logicalPath } = useAdminStore();
+    const slug = current?.slug ?? null;
+    const features = current?.features ?? null;
     const router = useRouter();
     const { admin } = useAdminAccountAuth();
     const role = admin?.role;
@@ -158,31 +168,72 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }, [role, searchesRemote, term]);
 
     const localGroups = useMemo<PaletteGroup[]>(() => {
-        const items = visibleItems(role);
+        /** Último acesso de outra loja diz de qual é (o endereço guarda a loja). */
+        function recentMeta(entry: RecentEntry): string | undefined {
+            const entryStore = parseAdminPath(entry.href.split(/[?#]/)[0]).store;
+            if (!entryStore || entryStore === slug) return entry.meta;
+            const name = stores?.find((store) => store.slug === entryStore)?.name ?? entryStore;
+            return [entry.meta, name].filter(Boolean).join(' · ');
+        }
+        // As mesmas telas do menu (papel, recursos da loja e "só BR"), dos dois
+        // contextos; as da empresa dizem que são da empresa.
+        const companyMeta = t('stores.company');
+        const items = visibleAreas(role, features, isBr, stores?.length ?? 0).flatMap((area) => area.items);
         const screens: PaletteEntry[] = items.map((item) => ({
             href: item.href,
             icon: item.icon,
             title: t(`sidebar.items.${item.key}`),
+            meta: isCompanyPath(item.href) ? companyMeta : undefined,
         }));
         // As abas de Frete também são telas que se procura pelo nome.
         if (canSeeMenuItem(role, 'freight'))
             screens.push(
-                { href: '/admin/embalagens', icon: Boxes, title: t('freightTabs.shippingBoxes') },
-                { href: '/admin/transportadoras', icon: Boxes, title: t('freightTabs.carriers') },
+                {
+                    href: '/admin/empresa/embalagens',
+                    icon: Boxes,
+                    title: t('freightTabs.shippingBoxes'),
+                    meta: companyMeta,
+                },
+                {
+                    href: '/admin/empresa/transportadoras',
+                    icon: Boxes,
+                    title: t('freightTabs.carriers'),
+                    meta: companyMeta,
+                },
             );
-        const actions: PaletteEntry[] = [
-            { href: '/admin/pedidos/novo', icon: Plus, title: t('palette.actions.newOrder') },
-        ];
+        // Pedido montado pela equipe só existe na BR (fase 5).
+        const actions: PaletteEntry[] = isBr
+            ? [{ href: '/admin/pedidos/novo', icon: Plus, title: t('palette.actions.newOrder'), transient: true }]
+            : [];
         if (canSeeMenuItem(role, 'products'))
             actions.push(
-                { href: '/admin/produtos/novo', icon: Plus, title: t('palette.actions.newProduct') },
-                { href: '/admin/produtos/importar', icon: Plus, title: t('palette.actions.importProducts') },
+                { href: '/admin/produtos/novo', icon: Plus, title: t('palette.actions.newProduct'), transient: true },
+                {
+                    href: '/admin/produtos/importar',
+                    icon: Plus,
+                    title: t('palette.actions.importProducts'),
+                    transient: true,
+                },
             );
         if (canSeeMenuItem(role, 'suppliers'))
-            actions.push({ href: '/admin/fornecedores/novo', icon: Plus, title: t('palette.actions.newSupplier') });
+            actions.push({
+                href: '/admin/empresa/fornecedores/novo',
+                icon: Plus,
+                title: t('palette.actions.newSupplier'),
+                transient: true,
+            });
+        // Trocar de loja leva à mesma tela na outra loja, como o seletor.
+        const storeSwitches: PaletteEntry[] = (stores ?? [])
+            .filter((store) => store.slug !== slug)
+            .map((store) => ({
+                href: current ? storeHref(store.slug, logicalPath) : `/admin/${store.slug}`,
+                icon: ArrowLeftRight,
+                title: t('palette.actions.goToStore', { store: store.name }),
+                transient: true,
+            }));
         const settings: PaletteEntry[] = canSeeMenuItem(role, 'settings')
             ? KNOWN_SETTING_KEYS.map((key) => ({
-                  href: `/admin/configuracoes#${key}`,
+                  href: `/admin/empresa/configuracoes#${key}`,
                   icon: Settings,
                   title: describeSetting(key, t).name,
                   meta: key,
@@ -192,7 +243,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         const needle = normalize(term);
         if (!needle) {
             return [
-                { key: 'recent', entries: recents.map((entry) => ({ ...entry, icon: History })) },
+                {
+                    key: 'recent',
+                    entries: recents.map((entry) => ({ ...entry, icon: History, meta: recentMeta(entry) })),
+                },
+                { key: 'stores', entries: storeSwitches },
                 { key: 'actions', entries: actions },
                 { key: 'screens', entries: screens },
             ];
@@ -203,10 +258,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 .slice(0, LOCAL_LIMIT);
         return [
             { key: 'screens', entries: matching(screens) },
+            { key: 'stores', entries: matching(storeSwitches) },
             { key: 'actions', entries: matching(actions) },
             { key: 'settings', entries: needle.length >= MIN_SETTINGS_LENGTH ? matching(settings) : [] },
         ];
-    }, [recents, role, t, term]);
+    }, [current, features, isBr, logicalPath, recents, role, slug, stores, t, term]);
 
     const remoteReady = searchesRemote && remote?.term === term;
     const loading = searchesRemote && !remoteReady;
@@ -225,11 +281,21 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     );
 
     function open(entry: PaletteEntry) {
+        // Endereço com a loja: o último acesso abre na loja em que foi visto,
+        // e não na loja de onde se clica (o `proxy.ts` usaria o Referer).
+        const href = storeHref(slug, entry.href);
         // Ação não é lugar: "Novo pedido" já está sempre à mão.
-        if (entry.icon !== Plus)
-            rememberEntry(admin?.id, { href: entry.href, title: entry.title, ...(entry.meta && { meta: entry.meta }) });
+        if (!entry.transient) {
+            const meta = entry.icon === History ? undefined : entry.meta;
+            const saved = recents.find((recent) => recent.href === entry.href);
+            rememberEntry(admin?.id, {
+                href,
+                title: entry.title,
+                ...((saved?.meta ?? meta) && { meta: saved?.meta ?? meta }),
+            });
+        }
         onClose();
-        router.push(entry.href);
+        router.push(href);
     }
 
     function handleKeyDown(event: KeyboardEvent) {

@@ -201,7 +201,7 @@ export function SupplierEditorPage() {
         });
     }, [draft, usedModalities]);
 
-    const backHref = id ? `/admin/fornecedores/${id}` : '/admin/fornecedores';
+    const backHref = id ? `/admin/empresa/fornecedores/${id}` : '/admin/empresa/fornecedores';
     const title = id ? t('suppliers.form.editTitle') : t('suppliers.form.createTitle');
 
     if (loadError)
@@ -305,7 +305,7 @@ export function SupplierEditorPage() {
                 tone: 'success',
                 title: t(id ? 'suppliers.form.updatedToast' : 'suppliers.form.createdToast'),
             });
-            router.push(`/admin/fornecedores/${saved.id}`);
+            router.push(`/admin/empresa/fornecedores/${saved.id}`);
         } catch (err) {
             setSaveError(
                 err instanceof ApiError

@@ -321,6 +321,10 @@ export interface AdminProduct {
     wholesaleAmountMinor: string | null;
     /** Nos dois canais: a partir de quantas unidades (somando variações) vale o atacado. */
     wholesaleMinQuantity: number | null;
+    /** F5: faixas de preço por quantidade além do preço de atacado (vazia sem faixa). Fen como texto. */
+    wholesalePriceTiers?: { minQuantity: number; amountMinor: string }[];
+    /** F5: o lojista compra de N em N (caixa fechada). 1 = qualquer quantidade. */
+    wholesaleQuantityStep?: number;
     unitsPerPackage: number | null;
     variants: AdminProductVariant[];
     media: AdminProductMedia[];
@@ -634,6 +638,13 @@ export interface AdminOrder {
     changeLogs: AdminOrderChangeLog[];
     /** Sinal e saldo, só em pedido de proposta B2B (fase 3). */
     b2b?: AdminOrderB2b;
+    /**
+     * Só em pedido de outra loja (fase 5): total na moeda da loja e a cotação
+     * CNY → moeda congelada no fechamento. Ausente na BR e em API antiga.
+     */
+    charge?: { currency: string; amountMinor: string; cnyRate: string };
+    /** Só fora da BR: empresa vendedora da loja; `null` sem vendedora cadastrada. */
+    seller?: { legalName: string; countryCode: string; email: string } | null;
 }
 
 /** Bloco B2B do pedido no painel (fase 3). */
@@ -871,8 +882,24 @@ export interface AdminPackageDeclaration {
     riskAcceptedAt: string | null;
 }
 
+/**
+ * Empresa vendedora do pacote (fase 5, A10b), só no detalhe e só fora da BR:
+ * a gravada nas compras ou, sem ela, a da loja. É o exportador do invoice.
+ */
+export interface AdminPackageSeller {
+    id: string;
+    legalName: string;
+    tradeName: string | null;
+    countryCode: string;
+    registration: string | null;
+    address: string | null;
+    email: string;
+}
+
 export interface AdminPackage {
     id: string;
+    /** Só no detalhe (`GET /packages/:id`): nulo na BR; ausente em API antiga. */
+    seller?: AdminPackageSeller | null;
     packageCode: string;
     status: string;
     trackingCode: string | null;
@@ -957,6 +984,54 @@ export interface AdminPackage {
     replacesPackage: LinkedPackage | null;
     /** Substituto deste pacote, quando ele teve problema no envio. */
     replacedByPackage: LinkedPackage | null;
+    /**
+     * Outra loja (fase 5): frete congelado na moeda do destino na cotação
+     * (o que o cliente paga). Ausente na BR; `null` antes da cotação.
+     */
+    freightCharge?: AdminPackageFreightCharge | null;
+    /** Outra loja: diferença de frete a pagar após trocar a linha por uma mais cara. */
+    freightDifferenceCharge?: { currency: string; amountMinor: string } | null;
+    /** Outra loja, só no detalhe: cobranças do frete com os estornos. */
+    freightCharges?: AdminStoreFreightCharge[];
+}
+
+export interface AdminPackageFreightCharge {
+    currency: string;
+    amountMinor: string;
+    /** Cotação efetiva congelada (yuan → moeda), já com a margem cambial. */
+    cnyRate: string;
+    quotedAt: string;
+    payableUntil: string;
+}
+
+/** Cobrança do frete de outra loja (A7) como o painel a vê. */
+export interface AdminStoreFreightCharge {
+    chargeId: string;
+    purpose?: 'FREIGHT' | 'FREIGHT_DIFFERENCE';
+    /** PENDING, PAID, SETTLING, SETTLED, REFUND, FAILED, CANCELLED. */
+    status: string;
+    method: 'PIX' | 'CARD';
+    currency: string;
+    amountMinor: string;
+    baseAmountMinor: string;
+    installmentFeeMinor: string;
+    installments: number;
+    failureReason: string | null;
+    createdAt: string;
+    paidAt: string | null;
+    refundedMinor: string;
+    refunds: Array<{
+        id: string;
+        /** FREIGHT, LATE_PAYMENT, SETTLEMENT_FAILED… */
+        reason: string;
+        /** PENDING, SUCCEEDED, FAILED. */
+        status: string;
+        currency: string;
+        amountMinor: string;
+        failureReason: string | null;
+        createdAt: string;
+        completedAt: string | null;
+    }>;
 }
 
 /** Ação da equipe no pacote (`GET /packages/:id/history`). */
@@ -1010,8 +1085,48 @@ export interface AdminSetting {
     key: string;
     type: 'INTEGER' | 'DECIMAL';
     value: string;
+    /**
+     * `STORE`: o valor é o padrão da empresa e cada loja pode ter o seu
+     * (`GET /settings/store`, fase 5 E6). Ausente em backend antigo = empresa.
+     */
+    scope?: 'COMPANY' | 'STORE';
     description: string | null;
     updatedAt: string;
+}
+
+/** Chave de loja em `GET /settings/store`: `value` é o que vale na loja. */
+export interface AdminStoreSetting {
+    key: string;
+    type: 'INTEGER' | 'DECIMAL';
+    value: string;
+    companyValue: string;
+    /** Valor próprio da loja; nulo = usa o da empresa. */
+    storeValue: string | null;
+    description: string | null;
+    updatedAt: string;
+}
+
+/** Loja na matriz de acessos (`/admin-store-access`, fase 5 E5). */
+export interface AdminStoreAccessStore {
+    id: number;
+    slug: string;
+    name: string;
+    isActive: boolean;
+}
+
+export interface AdminStoreAccess {
+    admin: AdminAccount;
+    /** SUPERADMIN da conta: acessa todas as lojas sem acesso por loja. */
+    allStores: boolean;
+    stores: Array<AdminStoreAccessStore & { role: string }>;
+}
+
+export interface AdminStoreAccessMatrix {
+    stores: AdminStoreAccessStore[];
+    data: AdminStoreAccess[];
+    page: number;
+    limit: number;
+    total: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -1226,6 +1341,16 @@ export type PaymentFxMode = 'BRL' | 'LOCKED';
 /** `GET /payment-methods`: a chave de um meio de pagamento da recarga. */
 export interface AdminPaymentMethod {
     method: PaymentMethod;
+    /** Loja do contexto (`x-admin-store`, fase 5). Backend anterior não manda. */
+    storeId?: number;
+    /**
+     * Fora da BR (fase 5, A10b): onde o meio vale. Nulo = todos os países /
+     * moedas da loja. Na BR, nulos (país e moeda seguem as regras de hoje).
+     */
+    countries?: string[] | null;
+    currencies?: string[] | null;
+    /** Teto de parcelas do cartão fora da BR; na BR, 1 (vale `topup_card_max_installments`). */
+    maxInstallments?: number;
     accessMode: PaymentMethodAccessMode;
     updatedAt: string;
     /** O sentido da lista depende do modo: liberados em ONLY_LISTED, bloqueados em EXCEPT_LISTED. */
@@ -1248,6 +1373,17 @@ export interface AdminPaymentMethod {
     availableProviders: string[];
     /** A rota aponta para um provedor desligado: o meio some para os clientes. */
     providerUnavailable: boolean;
+    /**
+     * Provedores entre os quais este meio desta loja alterna agora (ligados,
+     * com credencial e que cobram o meio aqui). Backend anterior a 20/12/2026
+     * não manda: aí vale `availableProviders`.
+     */
+    selectableProviders?: string[];
+    /**
+     * Regra de 20/12/2026: este é o último meio ativo da loja e não pode ser
+     * desligado (o backend recusa).
+     */
+    lastActiveMethod?: boolean;
     /** Só no Pix. Backend anterior ao modo de câmbio não manda. */
     fxMode?: PaymentFxMode | null;
     /** Provedores ligados que travam o câmbio do Pix; vazio = o modo não tem efeito. */
@@ -1342,6 +1478,16 @@ export function lineTotalMinor(unitAmountMinor: string, quantity: number) {
 export function money(minor: string | number, currency = 'BRL') {
     const locale = currency === 'CNY' ? 'zh-CN' : 'pt-BR';
     return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(Number(minor) / 100);
+}
+
+/**
+ * Valor na menor unidade de qualquer moeda, com as casas dela (JPY sem
+ * centavos, USD com dois). `money` supõe sempre duas casas.
+ */
+export function moneyInCurrency(minor: string | number, currency: string) {
+    const format = new Intl.NumberFormat('pt-BR', { style: 'currency', currency });
+    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
+    return format.format(Number(minor) / 10 ** digits);
 }
 
 export function brl(minor: string | number) {

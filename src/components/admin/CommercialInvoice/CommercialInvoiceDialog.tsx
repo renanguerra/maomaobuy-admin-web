@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/admin/Alert';
 import { SkeletonCards } from '@/components/admin/Skeleton';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
@@ -15,14 +16,26 @@ import {
     buildCommercialInvoiceFile,
     DEFAULT_SHIPPER,
     HIMAO_SHIPPER,
+    invoiceDocument,
     invoiceFileName,
-    invoiceIncludesFreight,
     invoiceItemsTotalCents,
     XLSX_MIME_TYPE,
     type CommercialInvoice,
-    type InvoiceModel,
     type InvoiceParty,
 } from './commercial-invoice';
+import {
+    INVOICE_FIELD_GROUPS,
+    INVOICE_FIELDS,
+    INVOICE_PRESETS,
+    isPreset,
+    matchingPreset,
+    orderedFields,
+    presetFields,
+    storedFields,
+    type InvoiceFieldKey,
+    type InvoicePreset,
+} from './invoice-fields';
+import { storePrintHandoff } from './print-handoff';
 
 const FORM_ID = 'commercial-invoice-form';
 const SHIPPER_STORAGE_KEY = 'maomaobuy.invoice.shipper';
@@ -35,11 +48,18 @@ interface CommercialInvoiceDialogProps {
     onAttach: (file: File) => Promise<void>;
 }
 
+/** `GET/PUT /invoice-settings`: o conjunto padrão da loja do contexto. */
+interface InvoiceSettingsResponse {
+    store: { id: number; slug: string };
+    settings: { preset: string | null; fields: string[] } | null;
+}
+
 interface ItemForm {
     description: string;
     chineseName: string;
     hsCode: string;
     brand: string;
+    model: string;
     material: string;
     purpose: string;
     electricMagnetic: string;
@@ -47,10 +67,13 @@ interface ItemForm {
     unitValueUsd: string;
 }
 
-type ShipperMode = 'DEFAULT' | 'HIMAO' | 'NONE' | 'CUSTOM';
+type ShipperMode = 'SELLER' | 'DEFAULT' | 'HIMAO' | 'NONE' | 'CUSTOM';
 
 /** De onde vêm os itens: o que foi declarado à Westlink ou o cadastro atual dos produtos. */
 type ItemsSource = 'WESTLINK' | 'PRODUCTS';
+
+/** O que o botão de enviar faz. */
+type SubmitMode = 'DOWNLOAD' | 'ATTACH' | 'PDF';
 
 /** Uma linha do invoice, venha do cadastro ou da declaração já feita na Westlink. */
 interface InvoiceRow {
@@ -66,6 +89,33 @@ interface InvoiceRow {
 type RememberedProduct = Omit<ItemForm, 'unitValueUsd'>;
 
 const EMPTY_SHIPPER: InvoiceParty = { company: '', address: '', postalCode: '', attention: '', phone: '' };
+
+type CamelKey<K extends string> = K extends `${infer Head}.${infer Tail}` ? `${Head}${Capitalize<Tail>}` : K;
+
+/** `shipper.company` → `shipperCompany`: chave do texto do campo no dicionário. */
+function fieldMessage<K extends InvoiceFieldKey>(key: K): CamelKey<K> {
+    return key.replace(/\.(\w)/, (_, letter: string) => letter.toUpperCase()) as CamelKey<K>;
+}
+
+/**
+ * Pacote de loja fora da BR (fase 5, A10b): o exportador é a empresa
+ * vendedora que a API manda em `seller`. Sem ela (BR), o de hoje.
+ */
+function sellerShipper(seller: NonNullable<AdminPackage['seller']>): InvoiceParty {
+    const name =
+        seller.tradeName && seller.tradeName !== seller.legalName
+            ? `${seller.legalName} (${seller.tradeName})`
+            : seller.legalName;
+    return {
+        company: name,
+        address:
+            [seller.address, seller.registration ? `Reg. ${seller.registration}` : null].filter(Boolean).join(' · ') ||
+            seller.countryCode,
+        postalCode: '',
+        attention: seller.email,
+        phone: '',
+    };
+}
 
 function readStored<T>(key: string, fallback: T): T {
     try {
@@ -98,6 +148,7 @@ function itemFormFrom(item: CarrierDraftItem, remembered: Record<string, Remembe
         chineseName: item.chineseName || known?.chineseName || '',
         hsCode: item.hsCode || known?.hsCode || '',
         brand: item.brand || known?.brand || '',
+        model: known?.model ?? '',
         material: item.material || known?.material || '',
         purpose: item.purpose || known?.purpose || '',
         electricMagnetic: electricMagneticLabel(item.electricMagnetic) ?? known?.electricMagnetic ?? 'No',
@@ -143,6 +194,7 @@ function westlinkForms(
             chineseName: item.chineseName,
             hsCode: item.hsCode ?? '',
             brand: base?.brand ?? '',
+            model: base?.model ?? '',
             material: base?.material ?? '',
             purpose: base?.purpose ?? '',
             electricMagnetic: base?.electricMagnetic ?? 'No',
@@ -173,10 +225,11 @@ function toCents(value: string): number {
 }
 
 /**
- * Monta o commercial invoice do pacote. Vem preenchido com o destinatário, os
- * valores pagos em dólar e os dados de invoice do cadastro de cada produto
- * (nomes, HS, marca, material, uso); o que faltar a equipe completa aqui, e
- * fica lembrado neste navegador. Baixa ou anexa a planilha.
+ * Monta o commercial invoice padrão do pacote (site ou B2B). Vem preenchido
+ * com o destinatário, os valores pagos em dólar e os dados de invoice do
+ * cadastro de cada produto; os campos que entram partem do conjunto padrão
+ * da loja e podem mudar aqui. Baixa a planilha, abre o PDF ou anexa a
+ * planilha ao pacote. O que a equipe completa fica lembrado neste navegador.
  * Montado só enquanto aberto.
  */
 export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialInvoiceDialogProps) {
@@ -186,8 +239,12 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
     const [itemsSource, setItemsSource] = useState<ItemsSource>('PRODUCTS');
     const [rows, setRows] = useState<InvoiceRow[]>([]);
     const [loadError, setLoadError] = useState<string>();
-    const [model, setModel] = useState<InvoiceModel>('DETAILED');
-    const [shipperMode, setShipperMode] = useState<ShipperMode>('DEFAULT');
+    const [fields, setFields] = useState<Set<InvoiceFieldKey>>(() => presetFields('DETAILED'));
+    const [savedFields, setSavedFields] = useState<string>('');
+    const [savingDefault, setSavingDefault] = useState(false);
+    const [defaultMessage, setDefaultMessage] = useState<{ tone: 'success' | 'danger'; text: string }>();
+    const sellerParty = pkg.seller ? sellerShipper(pkg.seller) : null;
+    const [shipperMode, setShipperMode] = useState<ShipperMode>(pkg.seller ? 'SELLER' : 'DEFAULT');
     const [customShipper, setCustomShipper] = useState<InvoiceParty>(EMPTY_SHIPPER);
     const [items, setItems] = useState<ItemForm[]>([]);
     const [stateRegistration, setStateRegistration] = useState('');
@@ -196,21 +253,32 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
     const [freightUsd, setFreightUsd] = useState('');
     const [reasonForExport, setReasonForExport] = useState('Commercial sale');
     const [waybillNumber, setWaybillNumber] = useState(pkg.trackingCode ?? '');
-    const [attachOnSubmit, setAttachOnSubmit] = useState(false);
+    const [submitMode, setSubmitMode] = useState<SubmitMode>('DOWNLOAD');
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string>();
+
+    const has = (key: InvoiceFieldKey) => fields.has(key);
+    const preset = matchingPreset(fields);
 
     useEffect(() => {
         Promise.all([
             api<CarrierDraft>(`/packages/${pkg.id}/carrier-shipments/draft`),
             // Sem envio na Westlink (ou sem acesso) o invoice segue pelo cadastro.
             api<CarrierShipment[]>(`/packages/${pkg.id}/carrier-shipments`).catch(() => []),
+            // Sem o padrão (API antiga), o conjunto completo da base.
+            api<InvoiceSettingsResponse>('/invoice-settings').catch(() => null),
         ])
-            .then(([loaded, shipments]) => {
+            .then(([loaded, shipments, settings]) => {
                 // O invoice repete a declaração em dólar: só a da Westlink serve (a
                 // da 3CQ é em reais e segue o pedido dela).
                 const shipment =
                     shipments.find((entry) => entry.status === 'CREATED' && entry.provider === 'WESTLINK') ?? null;
+                const initial = storedFields(settings?.settings ?? null);
+                setFields(initial);
+                setSavedFields(orderedFields(initial).join(','));
+                // A Miyu Express tem a HiMao cadastrada como cliente; pacote com
+                // vendedora (fora da BR) continua com ela.
+                if (settings?.settings?.preset === 'MIYU' && !pkg.seller) setShipperMode('HIMAO');
                 setDraft(loaded);
                 setWestlink(shipment);
                 setCustomShipper(readStored(SHIPPER_STORAGE_KEY, EMPTY_SHIPPER));
@@ -220,7 +288,7 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                     setFreightUsd((Number(pkg.shippingAmountMinor) / loaded.usdToCnyRate / 100).toFixed(2));
             })
             .catch((err) => setLoadError(err instanceof ApiError ? err.message : t('common.errors.generic')));
-    }, [pkg.id, pkg.shippingAmountMinor, t]);
+    }, [pkg.id, pkg.seller, pkg.shippingAmountMinor, t]);
 
     function applySource(source: ItemsSource, loaded: CarrierDraft, shipment: CarrierShipment | null) {
         const remembered = readStored<Record<string, RememberedProduct>>(PRODUCTS_STORAGE_KEY, {});
@@ -235,6 +303,41 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
         setItems(loaded.items.map((item) => itemFormFrom(item, remembered)));
     }
 
+    function choosePreset(next: InvoicePreset) {
+        setFields(presetFields(next));
+        if (next === 'MIYU' && !sellerParty) setShipperMode('HIMAO');
+    }
+
+    function toggleField(key: InvoiceFieldKey, checked: boolean) {
+        setFields((current) => {
+            const next = new Set(current);
+            if (checked) next.add(key);
+            else next.delete(key);
+            return next;
+        });
+    }
+
+    async function saveDefault() {
+        setSavingDefault(true);
+        setDefaultMessage(undefined);
+        try {
+            const ordered = orderedFields(fields);
+            await api<InvoiceSettingsResponse>('/invoice-settings', {
+                method: 'PUT',
+                body: JSON.stringify({ preset: preset && isPreset(preset) ? preset : null, fields: ordered }),
+            });
+            setSavedFields(ordered.join(','));
+            setDefaultMessage({ tone: 'success', text: t('packages.detail.invoice.defaultSaved') });
+        } catch (err) {
+            setDefaultMessage({
+                tone: 'danger',
+                text: err instanceof ApiError ? err.message : t('common.errors.generic'),
+            });
+        } finally {
+            setSavingDefault(false);
+        }
+    }
+
     const itemsTotalCents = useMemo(
         () =>
             invoiceItemsTotalCents(
@@ -246,11 +349,17 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
         [items, rows],
     );
     const paidTotalCents = useMemo(
-        () => (draft?.items ?? []).reduce((total, item) => total + item.quantity * item.unitDeclaredUsdCents, 0),
+        () =>
+            (draft?.items ?? []).reduce(
+                (total, item) => total + BigInt(item.quantity) * BigInt(item.unitDeclaredUsdCents),
+                BigInt(0),
+            ),
         [draft],
     );
+    const freightCents = has('freight') ? BigInt(toCents(freightUsd || '0')) : BigInt(0);
 
     function selectedShipper(): InvoiceParty {
+        if (shipperMode === 'SELLER' && sellerParty) return sellerParty;
         if (shipperMode === 'DEFAULT') return DEFAULT_SHIPPER;
         if (shipperMode === 'HIMAO') return HIMAO_SHIPPER;
         return shipperMode === 'CUSTOM' ? customShipper : EMPTY_SHIPPER;
@@ -279,6 +388,8 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                 chineseName: items[index].chineseName.trim(),
                 description: items[index].description.trim(),
                 brand: items[index].brand.trim(),
+                model: items[index].model.trim(),
+                photoUrl: '',
                 electricMagnetic: items[index].electricMagnetic.trim(),
                 hsCode: items[index].hsCode.trim(),
                 purpose: items[index].purpose.trim(),
@@ -295,7 +406,7 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                       ? `By Express (${pkg.carrier})`
                       : 'By Express',
             terms: terms.trim(),
-            freightCents: invoiceIncludesFreight(model) ? toCents(freightUsd) : 0,
+            freightCents: toCents(freightUsd || '0'),
             reasonForExport: reasonForExport.trim(),
         };
     }
@@ -307,12 +418,14 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
             const item = row.source;
             // Da Westlink só se aprende o que ela não pediu: o resto já está no envio.
             if (!item?.productId || row.locked) return;
-            const { description, chineseName, hsCode, brand, material, purpose, electricMagnetic } = items[index];
+            const { description, chineseName, hsCode, brand, model, material, purpose, electricMagnetic } =
+                items[index];
             remembered[item.productId] = {
                 description,
                 chineseName,
                 hsCode,
                 brand,
+                model,
                 material,
                 purpose,
                 electricMagnetic,
@@ -327,10 +440,20 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
         setSubmitting(true);
         setError(undefined);
         try {
-            const blob = await buildCommercialInvoiceFile(buildInvoice(), model);
-            const fileName = invoiceFileName(pkg.packageCode);
+            const doc = invoiceDocument(buildInvoice(), fields);
             rememberEntries();
-            if (attachOnSubmit) {
+            if (submitMode === 'PDF') {
+                const key = storePrintHandoff({
+                    doc,
+                    fileTitle: `Commercial Invoice ${pkg.packageCode}`,
+                    backHref: `/admin/pacotes/${pkg.id}`,
+                });
+                window.open(`/impressao/invoice?chave=${key}`, '_blank');
+                return;
+            }
+            const blob = await buildCommercialInvoiceFile(doc);
+            const fileName = invoiceFileName(pkg.packageCode);
+            if (submitMode === 'ATTACH') {
                 await onAttach(new File([blob], fileName, { type: XLSX_MIME_TYPE }));
                 onClose();
                 return;
@@ -350,6 +473,7 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
 
     const setShipperField = (name: keyof InvoiceParty) => (event: { target: { value: string } }) =>
         setCustomShipper((current) => ({ ...current, [name]: event.target.value }));
+    const changedFromDefault = orderedFields(fields).join(',') !== savedFields;
 
     return (
         <Modal
@@ -367,8 +491,8 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                     <Button
                         disabled={!draft}
                         form={FORM_ID}
-                        loading={submitting && !attachOnSubmit}
-                        onClick={() => setAttachOnSubmit(false)}
+                        loading={submitting && submitMode === 'DOWNLOAD'}
+                        onClick={() => setSubmitMode('DOWNLOAD')}
                         type="submit"
                         variant="secondary"
                     >
@@ -377,8 +501,18 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                     <Button
                         disabled={!draft}
                         form={FORM_ID}
-                        loading={submitting && attachOnSubmit}
-                        onClick={() => setAttachOnSubmit(true)}
+                        loading={submitting && submitMode === 'PDF'}
+                        onClick={() => setSubmitMode('PDF')}
+                        type="submit"
+                        variant="secondary"
+                    >
+                        {t('packages.detail.invoice.pdf')}
+                    </Button>
+                    <Button
+                        disabled={!draft}
+                        form={FORM_ID}
+                        loading={submitting && submitMode === 'ATTACH'}
+                        onClick={() => setSubmitMode('ATTACH')}
                         type="submit"
                     >
                         {t('packages.detail.invoice.attach')}
@@ -415,24 +549,83 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                         />
                     )}
 
-                    <Select
-                        hint={t(`packages.detail.invoice.modelHint${model}`)}
-                        label={t('packages.detail.invoice.model')}
-                        name="invoiceModel"
-                        onChange={(event) => {
-                            const next = event.target.value as InvoiceModel;
-                            setModel(next);
-                            // A Miyu Express tem a HiMao cadastrada como cliente.
-                            if (next === 'MIYU') setShipperMode('HIMAO');
-                        }}
-                        options={[
-                            { value: 'DETAILED', label: t('packages.detail.invoice.modelDETAILED') },
-                            { value: 'SIMPLE', label: t('packages.detail.invoice.modelSIMPLE') },
-                            { value: 'ABC_LEO', label: t('packages.detail.invoice.modelABC_LEO') },
-                            { value: 'MIYU', label: t('packages.detail.invoice.modelMIYU') },
-                        ]}
-                        value={model}
-                    />
+                    <fieldset className="m-0 grid gap-3 border-0 p-0">
+                        <legend className="mb-2 text-sm font-semibold text-ink dark:text-night-text">
+                            {t('packages.detail.invoice.fieldsTitle')}
+                        </legend>
+                        <Select
+                            hint={t(`packages.detail.invoice.presetHint${preset ?? 'CUSTOM'}`)}
+                            label={t('packages.detail.invoice.preset')}
+                            name="invoicePreset"
+                            onChange={(event) => {
+                                if (isPreset(event.target.value)) choosePreset(event.target.value);
+                            }}
+                            options={[
+                                ...INVOICE_PRESETS.map((value) => ({
+                                    value,
+                                    label: t(`packages.detail.invoice.preset${value}`),
+                                })),
+                                ...(preset
+                                    ? []
+                                    : [{ value: 'CUSTOM', label: t('packages.detail.invoice.presetCUSTOM') }]),
+                            ]}
+                            value={preset ?? 'CUSTOM'}
+                        />
+                        <details className="rounded-lg border border-line p-3 dark:border-night-line">
+                            <summary className="cursor-pointer text-sm font-semibold text-ink dark:text-night-text">
+                                {t('packages.detail.invoice.fieldsToggle', { count: fields.size })}
+                            </summary>
+                            <div className="mt-3 grid gap-4">
+                                {INVOICE_FIELD_GROUPS.map((group) => (
+                                    <div className="grid gap-2" key={group}>
+                                        <p className="m-0 text-xs font-semibold tracking-wide text-muted uppercase dark:text-night-muted">
+                                            {t(`packages.detail.invoice.fieldGroups.${group}`)}
+                                        </p>
+                                        <div className="grid gap-2 sm:grid-cols-2">
+                                            {INVOICE_FIELDS.filter((field) => field.group === group).map((field) => (
+                                                <Checkbox
+                                                    checked={fields.has(field.key)}
+                                                    description={
+                                                        field.origin === 'DETAILED'
+                                                            ? undefined
+                                                            : t(`packages.detail.invoice.fieldOrigin${field.origin}`)
+                                                    }
+                                                    key={field.key}
+                                                    label={t(
+                                                        `packages.detail.invoice.fields.${fieldMessage(field.key)}`,
+                                                    )}
+                                                    name={`invoiceField-${field.key}`}
+                                                    onChange={(event) => toggleField(field.key, event.target.checked)}
+                                                />
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </details>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <Button
+                                disabled={!changedFromDefault}
+                                loading={savingDefault}
+                                onClick={saveDefault}
+                                size="small"
+                                type="button"
+                                variant="ghost"
+                            >
+                                {t('packages.detail.invoice.saveDefault')}
+                            </Button>
+                            <span className="text-xs text-muted dark:text-night-muted">
+                                {changedFromDefault
+                                    ? t('packages.detail.invoice.defaultChanged')
+                                    : t('packages.detail.invoice.defaultCurrent')}
+                            </span>
+                        </div>
+                        {defaultMessage && (
+                            <Alert tone={defaultMessage.tone}>
+                                <p>{defaultMessage.text}</p>
+                            </Alert>
+                        )}
+                    </fieldset>
 
                     <fieldset className="m-0 grid gap-3 border-0 p-0 sm:grid-cols-6">
                         <legend className="mb-2 text-sm font-semibold text-ink dark:text-night-text">
@@ -445,6 +638,16 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                             name="shipperMode"
                             onChange={(event) => setShipperMode(event.target.value as ShipperMode)}
                             options={[
+                                ...(sellerParty
+                                    ? [
+                                          {
+                                              value: 'SELLER',
+                                              label: t('packages.detail.invoice.shipperSeller', {
+                                                  name: sellerParty.company,
+                                              }),
+                                          },
+                                      ]
+                                    : []),
                                 { value: 'DEFAULT', label: DEFAULT_SHIPPER.company },
                                 { value: 'HIMAO', label: HIMAO_SHIPPER.company },
                                 { value: 'NONE', label: t('packages.detail.invoice.shipperNone') },
@@ -452,6 +655,11 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                             ]}
                             value={shipperMode}
                         />
+                        {shipperMode === 'SELLER' && sellerParty && (
+                            <p className="m-0 text-xs leading-relaxed text-muted sm:col-span-6 dark:text-night-muted">
+                                {sellerParty.address} · {sellerParty.attention}
+                            </p>
+                        )}
                         {shipperMode === 'DEFAULT' && (
                             <p className="m-0 text-xs leading-relaxed text-muted sm:col-span-6 dark:text-night-muted">
                                 {DEFAULT_SHIPPER.address}
@@ -478,27 +686,29 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                                     required
                                     value={customShipper.address}
                                 />
-                                {model !== 'SIMPLE' && (
-                                    <>
-                                        <Input
-                                            fieldClassName="sm:col-span-2"
-                                            label={t('packages.detail.invoice.postalCode')}
-                                            onChange={setShipperField('postalCode')}
-                                            value={customShipper.postalCode}
-                                        />
-                                        <Input
-                                            fieldClassName="sm:col-span-3"
-                                            label={t('packages.detail.invoice.attention')}
-                                            onChange={setShipperField('attention')}
-                                            value={customShipper.attention}
-                                        />
-                                        <Input
-                                            fieldClassName="sm:col-span-3"
-                                            label={t('packages.detail.invoice.phone')}
-                                            onChange={setShipperField('phone')}
-                                            value={customShipper.phone}
-                                        />
-                                    </>
+                                {has('shipper.postalCode') && (
+                                    <Input
+                                        fieldClassName="sm:col-span-2"
+                                        label={t('packages.detail.invoice.postalCode')}
+                                        onChange={setShipperField('postalCode')}
+                                        value={customShipper.postalCode}
+                                    />
+                                )}
+                                {has('shipper.attention') && (
+                                    <Input
+                                        fieldClassName="sm:col-span-3"
+                                        label={t('packages.detail.invoice.attention')}
+                                        onChange={setShipperField('attention')}
+                                        value={customShipper.attention}
+                                    />
+                                )}
+                                {has('shipper.phone') && (
+                                    <Input
+                                        fieldClassName="sm:col-span-3"
+                                        label={t('packages.detail.invoice.phone')}
+                                        onChange={setShipperField('phone')}
+                                        value={customShipper.phone}
+                                    />
                                 )}
                             </>
                         )}
@@ -508,27 +718,33 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                         <legend className="mb-2 text-sm font-semibold text-ink dark:text-night-text">
                             {t('packages.detail.invoice.shipment')}
                         </legend>
-                        <Input
-                            fieldClassName="sm:col-span-3"
-                            label={t('packages.detail.invoice.waybill')}
-                            onChange={(event) => setWaybillNumber(event.target.value)}
-                            value={waybillNumber}
-                        />
-                        <Input
-                            fieldClassName="sm:col-span-3"
-                            hint={t('packages.detail.invoice.stateRegistrationHint')}
-                            label={t('packages.detail.invoice.stateRegistration')}
-                            onChange={(event) => setStateRegistration(event.target.value)}
-                            value={stateRegistration}
-                        />
-                        <Input
-                            fieldClassName="sm:col-span-2"
-                            label={t('packages.detail.invoice.terms')}
-                            onChange={(event) => setTerms(event.target.value)}
-                            required
-                            value={terms}
-                        />
-                        {model !== 'SIMPLE' && (
+                        {has('waybill') && (
+                            <Input
+                                fieldClassName="sm:col-span-3"
+                                label={t('packages.detail.invoice.waybill')}
+                                onChange={(event) => setWaybillNumber(event.target.value)}
+                                value={waybillNumber}
+                            />
+                        )}
+                        {has('consignee.stateRegistration') && (
+                            <Input
+                                fieldClassName="sm:col-span-3"
+                                hint={t('packages.detail.invoice.stateRegistrationHint')}
+                                label={t('packages.detail.invoice.stateRegistration')}
+                                onChange={(event) => setStateRegistration(event.target.value)}
+                                value={stateRegistration}
+                            />
+                        )}
+                        {has('terms') && (
+                            <Input
+                                fieldClassName="sm:col-span-2"
+                                label={t('packages.detail.invoice.terms')}
+                                onChange={(event) => setTerms(event.target.value)}
+                                required
+                                value={terms}
+                            />
+                        )}
+                        {has('numberOfUnits') && (
                             <Input
                                 fieldClassName="sm:col-span-2"
                                 inputMode="numeric"
@@ -540,7 +756,7 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                                 value={numberOfUnits}
                             />
                         )}
-                        {invoiceIncludesFreight(model) && (
+                        {has('freight') && (
                             <Input
                                 fieldClassName="sm:col-span-2"
                                 inputMode="decimal"
@@ -554,13 +770,15 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                                 value={freightUsd}
                             />
                         )}
-                        <Input
-                            fieldClassName="sm:col-span-6"
-                            label={t('packages.detail.invoice.reason')}
-                            onChange={(event) => setReasonForExport(event.target.value)}
-                            required
-                            value={reasonForExport}
-                        />
+                        {has('reasonForExport') && (
+                            <Input
+                                fieldClassName="sm:col-span-6"
+                                label={t('packages.detail.invoice.reason')}
+                                onChange={(event) => setReasonForExport(event.target.value)}
+                                required
+                                value={reasonForExport}
+                            />
+                        )}
                     </fieldset>
 
                     <fieldset className="m-0 grid gap-3 border-0 p-0">
@@ -574,10 +792,10 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                         )}
                         {rows.map((row, index) => (
                             <InvoiceItemFields
+                                fields={fields}
                                 form={items[index]}
                                 key={row.key}
                                 row={row}
-                                model={model}
                                 onChange={(next) =>
                                     setItems((current) =>
                                         current.map((entry, position) => (position === index ? next : entry)),
@@ -587,17 +805,15 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
                         ))}
                         <p className="m-0 text-right text-sm font-semibold text-ink dark:text-night-text">
                             {t('packages.detail.invoice.total', {
-                                amount: usd(
-                                    itemsTotalCents + (invoiceIncludesFreight(model) ? toCents(freightUsd) : 0),
-                                ),
+                                amount: usd(Number(itemsTotalCents + freightCents)),
                             })}
                         </p>
                         {itemsSource === 'PRODUCTS' && itemsTotalCents < paidTotalCents && (
                             <Alert tone="warning">
                                 <p>
                                     {t('packages.detail.invoice.belowPaid', {
-                                        declared: usd(itemsTotalCents),
-                                        paid: usd(paidTotalCents),
+                                        declared: usd(Number(itemsTotalCents)),
+                                        paid: usd(Number(paidTotalCents)),
                                     })}
                                 </p>
                             </Alert>
@@ -618,17 +834,18 @@ export function CommercialInvoiceDialog({ pkg, onClose, onAttach }: CommercialIn
 function InvoiceItemFields({
     row,
     form,
-    model,
+    fields,
     onChange,
 }: {
     row: InvoiceRow;
     form: ItemForm;
-    model: InvoiceModel;
+    fields: ReadonlySet<InvoiceFieldKey>;
     onChange: (next: ItemForm) => void;
 }) {
     const { t } = useTranslation();
     const set = (name: keyof ItemForm) => (event: { target: { value: string } }) =>
         onChange({ ...form, [name]: event.target.value });
+    const has = (key: InvoiceFieldKey) => fields.has(key);
 
     return (
         <div className="grid gap-3 rounded-lg border border-line p-3 dark:border-night-line">
@@ -649,7 +866,7 @@ function InvoiceItemFields({
                     required
                     value={form.description}
                 />
-                {(model === 'DETAILED' || model === 'MIYU') && (
+                {has('item.chineseName') && (
                     <Input
                         fieldClassName="sm:col-span-3"
                         label={t('carrier.create.chineseName')}
@@ -660,17 +877,19 @@ function InvoiceItemFields({
                         value={form.chineseName}
                     />
                 )}
-                <Input
-                    fieldClassName="sm:col-span-2"
-                    inputMode="numeric"
-                    label={t('carrier.create.hsCode')}
-                    readOnly={row.locked}
-                    onChange={set('hsCode')}
-                    pattern="\d{4,12}"
-                    required
-                    value={form.hsCode}
-                />
-                {model === 'MIYU' && (
+                {has('item.hsCode') && (
+                    <Input
+                        fieldClassName="sm:col-span-2"
+                        inputMode="numeric"
+                        label={t('carrier.create.hsCode')}
+                        readOnly={row.locked}
+                        onChange={set('hsCode')}
+                        pattern="\d{4,12}"
+                        required
+                        value={form.hsCode}
+                    />
+                )}
+                {has('item.brand') && (
                     <Input
                         fieldClassName="sm:col-span-2"
                         label={t('packages.detail.invoice.brand')}
@@ -679,40 +898,43 @@ function InvoiceItemFields({
                         value={form.brand}
                     />
                 )}
-                {model === 'DETAILED' && (
-                    <>
-                        <Input
-                            fieldClassName="sm:col-span-2"
-                            label={t('packages.detail.invoice.brand')}
-                            onChange={set('brand')}
-                            required
-                            value={form.brand}
-                        />
-                        <Input
-                            fieldClassName="sm:col-span-2"
-                            label={t('packages.detail.invoice.electricMagnetic')}
-                            onChange={set('electricMagnetic')}
-                            required
-                            value={form.electricMagnetic}
-                        />
-                    </>
+                {has('item.model') && (
+                    <Input
+                        fieldClassName="sm:col-span-2"
+                        label={t('packages.detail.invoice.model')}
+                        onChange={set('model')}
+                        value={form.model}
+                    />
                 )}
-                <Input
-                    fieldClassName="sm:col-span-2"
-                    label={t('packages.detail.invoice.material')}
-                    onChange={set('material')}
-                    placeholder="Paper"
-                    required
-                    value={form.material}
-                />
-                <Input
-                    fieldClassName="sm:col-span-2"
-                    label={t('packages.detail.invoice.purpose')}
-                    onChange={set('purpose')}
-                    placeholder="Collectible card game"
-                    required
-                    value={form.purpose}
-                />
+                {has('item.electricMagnetic') && (
+                    <Input
+                        fieldClassName="sm:col-span-2"
+                        label={t('packages.detail.invoice.electricMagnetic')}
+                        onChange={set('electricMagnetic')}
+                        required
+                        value={form.electricMagnetic}
+                    />
+                )}
+                {has('item.material') && (
+                    <Input
+                        fieldClassName="sm:col-span-2"
+                        label={t('packages.detail.invoice.material')}
+                        onChange={set('material')}
+                        placeholder="Paper"
+                        required
+                        value={form.material}
+                    />
+                )}
+                {has('item.purpose') && (
+                    <Input
+                        fieldClassName="sm:col-span-2"
+                        label={t('packages.detail.invoice.purpose')}
+                        onChange={set('purpose')}
+                        placeholder="Collectible card game"
+                        required
+                        value={form.purpose}
+                    />
+                )}
                 <Input
                     fieldClassName="sm:col-span-2"
                     inputMode="decimal"
