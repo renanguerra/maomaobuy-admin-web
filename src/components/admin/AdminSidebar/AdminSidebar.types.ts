@@ -53,6 +53,22 @@ export type CompanyAreaKey = 'companyHome' | 'company' | 'registry' | 'logistics
 /** Sufixos válidos em `sidebar.areas.*`. `fromCompany` é o grupo "Da empresa" do menu da loja. */
 export type MenuAreaKey = StoreAreaKey | CompanyAreaKey | 'fromCompany';
 
+/**
+ * Item do menu que reúne várias telas como abas (sufixos de `sidebar.hubs.*`).
+ * Cada tela segue com a própria chave (papel, recurso, só-BR e fixados valem
+ * por tela); o menu mostra um item só e a tela mostra as abas.
+ */
+export type HubKey =
+    | 'orders'
+    | 'catalog'
+    | 'showcase'
+    | 'customers'
+    | 'finance'
+    | 'b2b'
+    | 'companyStores'
+    | 'registry'
+    | 'people';
+
 /** Em que contexto a tela vive: na loja do endereço ou na empresa. */
 export type MenuScope = 'store' | 'company';
 

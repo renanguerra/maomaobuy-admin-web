@@ -1,5 +1,6 @@
 import {
     BadgePercent,
+    PanelsTopLeft,
     Building2,
     Boxes,
     ChartColumn,
@@ -34,8 +35,17 @@ import {
     Users,
     Wallet,
     Warehouse,
+    type LucideIcon,
 } from 'lucide-react';
-import type { CheckedMenuArea, MenuArea, MenuAreaKey, MenuItem, MenuItemKey, MenuScope } from './AdminSidebar.types';
+import type {
+    CheckedMenuArea,
+    HubKey,
+    MenuArea,
+    MenuAreaKey,
+    MenuItem,
+    MenuItemKey,
+    MenuScope,
+} from './AdminSidebar.types';
 import { canSeeMenuItem, DAILY_COMPANY_ITEMS } from './roles';
 
 /**
@@ -201,6 +211,63 @@ const DECLARED_AREAS = [
 ] satisfies readonly CheckedMenuArea[];
 
 export const MENU_AREAS: readonly MenuArea[] = DECLARED_AREAS;
+
+/**
+ * Menu enxuto (etapa 1, 21/12/2026): telas do mesmo assunto viram um item só
+ * no menu e abas na tela (`HubTabs`). A tela continua com a chave e o endereço
+ * de antes; o grupo só muda como se chega a ela. Quem vê só uma das telas do
+ * grupo continua vendo o item dela, sem abas.
+ */
+interface MenuHub {
+    key: HubKey;
+    icon: LucideIcon;
+    members: readonly MenuItemKey[];
+}
+
+const MENU_HUBS: readonly MenuHub[] = [
+    { key: 'orders', icon: ClipboardList, members: ['orders', 'productRequests'] },
+    { key: 'catalog', icon: Package, members: ['products', 'boxes', 'coinShop', 'checkoutAddons'] },
+    { key: 'showcase', icon: PanelsTopLeft, members: ['sale', 'categories', 'storefrontFeedbacks', 'siteNotices'] },
+    { key: 'customers', icon: Users, members: ['users', 'influencers', 'coupons', 'emails'] },
+    { key: 'finance', icon: Wallet, members: ['profit', 'topUps', 'finance'] },
+    { key: 'b2b', icon: Handshake, members: ['b2bQuotes', 'b2bReceivables', 'wholesale'] },
+    { key: 'companyStores', icon: Store, members: ['storeSettings', 'sellers'] },
+    { key: 'registry', icon: Contact, members: ['suppliers', 'maoVitrine'] },
+    { key: 'people', icon: ShieldCheck, members: ['admins', 'storeAccess'] },
+];
+
+/** Uma linha do menu: uma tela só, ou um grupo de telas (abas) com 2 ou mais visíveis. */
+export interface MenuEntry {
+    /** Chave do grupo; nula quando é uma tela só. */
+    hub: HubKey | null;
+    icon: LucideIcon;
+    /** Telas visíveis, na ordem das abas. */
+    items: MenuItem[];
+}
+
+/**
+ * Linhas do menu a partir das áreas já filtradas (papel, recurso e loja). O
+ * grupo fica na posição da primeira tela dele; grupo com uma tela visível só
+ * vira essa tela.
+ */
+export function menuEntries(areas: readonly MenuArea[]): MenuEntry[] {
+    const items = areas.flatMap((area) => area.items);
+    const seen = new Set<HubKey>();
+    return items.flatMap((item): MenuEntry[] => {
+        const hub = MENU_HUBS.find((candidate) => candidate.members.includes(item.key));
+        if (!hub) return [{ hub: null, icon: item.icon, items: [item] }];
+        if (seen.has(hub.key)) return [];
+        seen.add(hub.key);
+        const members = hub.members.flatMap((key) => items.filter((candidate) => candidate.key === key));
+        if (members.length < 2) return [{ hub: null, icon: item.icon, items: [item] }];
+        return [{ hub: hub.key, icon: hub.icon, items: members }];
+    });
+}
+
+/** O grupo cuja aba é esta tela exata (`/admin/produtos`, não `/admin/produtos/12`); nulo sem abas. */
+export function hubEntryOfPath(entries: readonly MenuEntry[], logicalPath: string): MenuEntry | null {
+    return entries.find((entry) => entry.hub && entry.items.some((item) => item.href === logicalPath)) ?? null;
+}
 
 /** Área do rodapé de cada contexto: troca a barra inteira e tem "voltar". */
 export const FOOTER_AREA: Readonly<Record<MenuScope, MenuAreaKey>> = {

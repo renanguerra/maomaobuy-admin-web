@@ -10,6 +10,7 @@ import { DataTable, type DataTableColumn } from '@/components/admin/DataTable';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { PackagesTabs } from '@/components/admin/PackagesTabs';
 import { PageHeader } from '@/components/admin/PageHeader';
+import { StartQueueButton } from '@/components/admin/QueueFocus';
 import { Pagination } from '@/components/admin/Pagination';
 import { SectionCard } from '@/components/admin/SectionCard';
 import { packageStatusTone, StatusPill } from '@/components/admin/StatusPill';
@@ -272,7 +273,21 @@ export function PackagesListPage() {
     return (
         <div className="grid gap-6">
             <PackagesTabs />
-            <PageHeader description={t('packages.list.description')} title={t('packages.list.title')} />
+            <PageHeader
+                actions={
+                    tab !== 'all' && status === '' && search === '' ? (
+                        <StartQueueButton
+                            firstId={rows[0]?.id}
+                            kind="pacotes"
+                            label={t(`packages.list.tabs.${tab}`)}
+                            listHref={`/admin/pacotes?fila=${tab}`}
+                            statuses={statuses}
+                        />
+                    ) : undefined
+                }
+                description={t('packages.list.description')}
+                title={t('packages.list.title')}
+            />
 
             {error && (
                 <Alert tone="danger" title={t('common.errors.loadTitle')}>

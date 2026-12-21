@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
     ArrowLeft,
     ArrowUpRight,
-    ChevronDown,
+    Building2,
     ChevronRight,
     LoaderCircle,
     LogOut,
@@ -27,7 +27,8 @@ import {
 } from '@/services/admin/panel-prefs';
 import { clearPendingCounts, usePendingCounts, type MenuBadgeCount } from '@/services/admin/pending-counts';
 import { logoutAdminAccount, useAdminAccountAuth } from '@/services/auth/admin-account-auth';
-import type { MenuArea, MenuAreaKey, MenuItem } from './AdminSidebar.types';
+import type { MenuItem } from './AdminSidebar.types';
+import { canSeeMenuItem } from './roles';
 import {
     areaOfPath,
     dailyCompanyItems,
@@ -36,7 +37,9 @@ import {
     initials,
     isCompanyPath,
     isMenuItemActive,
+    menuEntries,
     visibleAreas,
+    type MenuEntry,
 } from './menu';
 import { useAdminStore, useIsBrStore } from '@/components/admin/StoreContext';
 import { storeHref } from '@/services/admin/store-paths';
@@ -56,8 +59,9 @@ export interface AdminSidebarProps {
  *
  * Dois contextos (19/12/2026): a loja do endereço e a Empresa. Cada um mostra
  * só as suas áreas; o que a loja usa da empresa no dia a dia fica no grupo
- * "Da empresa", marcado, porque o clique sai da loja. As áreas ficam sempre à
- * vista e abrem no lugar; a da tela atual já vem aberta. Os ajustes de cada
+ * "Da empresa", marcado, porque o clique sai da loja. O menu é uma lista só
+ * (menu enxuto, 21/12/2026): telas do mesmo assunto são um item e viram abas
+ * na tela (`HubTabs`). Os ajustes de cada
  * contexto trocam a barra inteira, porque se entra lá de vez em quando e fica
  * um tempo.
  */
@@ -80,13 +84,6 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
     const footerKey = FOOTER_AREA[scope];
     const currentArea = areaOfPath(logicalPath);
     const inSettings = currentArea === footerKey;
-    // Abrir ou fechar uma área à mão vale até a próxima troca de área.
-    const [manual, setManual] = useState<{ area: MenuAreaKey; open: Partial<Record<MenuAreaKey, boolean>> }>({
-        area: currentArea,
-        open: {},
-    });
-    const manualOpen = manual.area === currentArea ? manual.open : {};
-
     useEffect(() => {
         // "Voltar" leva à última tela de trabalho da loja (nem ajustes, nem empresa).
         if (!inSettings && !inCompany) rememberWorkHref(`${pathname}${window.location.search}`);
@@ -110,7 +107,7 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
     const areas = visibleAreas(admin?.role, store?.features ?? null, isBr, stores?.length ?? 0).filter(
         (area) => area.scope === scope,
     );
-    const workAreas = areas.filter((area) => area.key !== footerKey);
+    const entries = menuEntries(areas.filter((area) => area.key !== footerKey));
     const settingsArea = areas.find((area) => area.key === footerKey);
     const fromCompany = inCompany ? [] : dailyCompanyItems(admin?.role);
     // Fixado só aparece no contexto dele (um fixado da loja não serve na empresa).
@@ -125,8 +122,8 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
         return (item.badge && counts?.[item.badge]) || { count: 0, overdue: 0 };
     }
 
-    function areaBadge(area: MenuArea): MenuBadgeCount {
-        return area.items.reduce(
+    function entryBadge(entry: MenuEntry): MenuBadgeCount {
+        return entry.items.reduce(
             (sum, item) => {
                 const badge = badgeOf(item);
                 return { count: sum.count + badge.count, overdue: sum.overdue + badge.overdue };
@@ -154,6 +151,29 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
                 pinLabel={t(pinned ? 'sidebar.unpin' : 'sidebar.pin', { item: label })}
                 onNavigate={onNavigate}
                 onTogglePin={() => toggle(item.key)}
+            />
+        );
+    }
+
+    function renderEntry(entry: MenuEntry) {
+        if (!entry.hub) return renderItem(entry.items[0]);
+        const first = entry.items[0];
+        return (
+            <MenuLink
+                active={entry.items.some((item) => isMenuItemActive(item, logicalPath))}
+                badge={entryBadge(entry)}
+                href={storeHref(slug, first.href)}
+                item={{ ...first, icon: entry.icon }}
+                leavesStore={!inCompany && isCompanyPath(first.href)}
+                leavesStoreLabel={t('sidebar.leavesStore')}
+                key={entry.hub}
+                label={t(`sidebar.hubs.${entry.hub}`)}
+                pendingLabel={t('sidebar.pendingAria')}
+                pinned={false}
+                canPin={false}
+                pinLabel=""
+                onNavigate={onNavigate}
+                onTogglePin={() => undefined}
             />
         );
     }
@@ -239,38 +259,7 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
                                 <ul className="m-0 grid list-none gap-0.5 p-0">{pinnedItems.map(renderItem)}</ul>
                             </section>
                         )}
-                        {workAreas.map((area) => {
-                            // Início da empresa: um item só, sem cabeçalho de área.
-                            if (area.key === 'companyHome')
-                                return (
-                                    <ul className="m-0 mb-1 grid list-none gap-0.5 p-0" key={area.key}>
-                                        {area.items.map(renderItem)}
-                                    </ul>
-                                );
-                            const open = manualOpen[area.key] ?? area.key === currentArea;
-                            return (
-                                <AreaSection
-                                    area={area}
-                                    badge={areaBadge(area)}
-                                    current={area.key === currentArea}
-                                    key={area.key}
-                                    label={t(`sidebar.areas.${area.key}`)}
-                                    open={open}
-                                    pendingLabel={t('sidebar.pendingAria')}
-                                    onToggle={() =>
-                                        setManual((current) => ({
-                                            area: currentArea,
-                                            open: {
-                                                ...(current.area === currentArea ? current.open : {}),
-                                                [area.key]: !open,
-                                            },
-                                        }))
-                                    }
-                                >
-                                    {area.items.map(renderItem)}
-                                </AreaSection>
-                            );
-                        })}
+                        <ul className="m-0 grid list-none gap-0.5 p-0">{entries.map(renderEntry)}</ul>
                         {fromCompany.length > 0 && (
                             <section className="mt-2 border-t border-white/12 pt-2">
                                 <h2 className="mt-0 mb-1.5 px-2.5 text-xs font-semibold text-white/70">
@@ -285,6 +274,17 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
 
             {!inSettings && settingsArea && (
                 <div className="shrink-0 border-t border-white/12 px-2.5 py-1.5">
+                    {!inCompany && canSeeMenuItem(admin?.role, 'storeSettings') && (
+                        <Link
+                            className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold text-white/80 no-underline transition hover:bg-white/8 hover:text-white"
+                            href="/admin/empresa"
+                            onClick={onNavigate}
+                        >
+                            <Building2 className="h-4.5 w-4.5 shrink-0" aria-hidden={true} />
+                            <span className="flex-1">{t('sidebar.company')}</span>
+                            <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        </Link>
+                    )}
                     <Link
                         className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold text-white/80 no-underline transition hover:bg-white/8 hover:text-white"
                         href={storeHref(slug, settingsArea.items[0].href)}
@@ -331,58 +331,6 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
                 </div>
             </div>
         </div>
-    );
-}
-
-function AreaSection({
-    area,
-    label,
-    open,
-    current,
-    badge,
-    pendingLabel,
-    onToggle,
-    children,
-}: {
-    area: MenuArea;
-    label: string;
-    open: boolean;
-    current: boolean;
-    badge: MenuBadgeCount;
-    pendingLabel: string;
-    onToggle: () => void;
-    children: ReactNode;
-}) {
-    const Icon = area.icon;
-    // A barra existe duas vezes na página (fixa e gaveta): id próprio em cada uma.
-    const panelId = useId();
-
-    return (
-        <section>
-            <h2 className="m-0">
-                <button
-                    className={`flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 pointer-coarse:min-h-11 bg-transparent px-2.5 text-left text-sm font-bold transition hover:bg-white/8 ${
-                        current ? 'text-white' : 'text-white/80'
-                    }`}
-                    type="button"
-                    aria-controls={panelId}
-                    aria-expanded={open}
-                    onClick={onToggle}
-                >
-                    <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden={true} />
-                    <span className="flex-1 truncate">{label}</span>
-                    {/* Aberta, cada item mostra o seu selo; o da área seria o mesmo número duas vezes. */}
-                    {!open && <CountBadge badge={badge} pendingLabel={pendingLabel} />}
-                    <ChevronDown
-                        className={`h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? '' : '-rotate-90'}`}
-                        aria-hidden="true"
-                    />
-                </button>
-            </h2>
-            <ul className="m-0 mb-1 grid list-none gap-px p-0 pl-3" hidden={!open} id={panelId}>
-                {children}
-            </ul>
-        </section>
     );
 }
 

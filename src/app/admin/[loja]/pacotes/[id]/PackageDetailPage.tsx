@@ -229,6 +229,22 @@ const TRACKING_NEXT_STEP: Record<string, { status: string; labelKey: MessageKey 
     OUT_FOR_DELIVERY: { status: 'DELIVERED', labelKey: 'packages.detail.actions.markDelivered' },
 };
 
+/** Status com texto de "próximo passo" (quem tem a vez e o que fazer). */
+const NEXT_STEP_STATUSES = [
+    'DRAFT',
+    'AWAITING_APPROVAL',
+    'AWAITING_FREIGHT_QUOTE',
+    'AWAITING_FREIGHT_PAYMENT',
+    'AWAITING_FREIGHT_DIFFERENCE',
+    'READY_FOR_DISPATCH',
+    'SHIPPED',
+    'IN_TRANSIT',
+    'CUSTOMS',
+    'OUT_FOR_DELIVERY',
+    'EXCEPTION',
+] as const;
+type NextStepStatus = (typeof NEXT_STEP_STATUSES)[number];
+
 export function PackageDetailPage() {
     const { t } = useTranslation();
     const { notify } = useToast();
@@ -836,6 +852,12 @@ export function PackageDetailPage() {
 
             <PageNotices
                 notices={[
+                    (NEXT_STEP_STATUSES as readonly string[]).includes(pkg.status) && {
+                        key: 'next-step',
+                        tone: 'info',
+                        title: t('packages.detail.nextStep.title'),
+                        body: t(`packages.detail.nextStep.${pkg.status as NextStepStatus}`),
+                    },
                     pkg.replacedByPackage && {
                         key: 'replaced',
                         tone: 'danger',
