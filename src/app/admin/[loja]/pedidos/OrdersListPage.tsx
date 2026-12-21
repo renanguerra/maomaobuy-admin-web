@@ -9,6 +9,7 @@ import { Alert } from '@/components/admin/Alert';
 import { DataTable, type DataTableColumn } from '@/components/admin/DataTable';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { PageHeader } from '@/components/admin/PageHeader';
+import { StartQueueButton } from '@/components/admin/QueueFocus';
 import { Pagination } from '@/components/admin/Pagination';
 import { SectionCard } from '@/components/admin/SectionCard';
 import { orderStatusTone, StatusPill } from '@/components/admin/StatusPill';
@@ -249,15 +250,26 @@ export function OrdersListPage() {
         <div className="grid gap-6">
             <PageHeader
                 actions={
-                    // Pedido montado pela equipe só existe na BR (fase 5).
-                    isBr ? (
-                        <ButtonLink
-                            href="/admin/pedidos/novo"
-                            leadingIcon={<ClipboardPlus className="h-4 w-4" aria-hidden="true" />}
-                        >
-                            {t('orders.create.newButton')}
-                        </ButtonLink>
-                    ) : undefined
+                    <>
+                        {tab !== 'all' && status === '' && search === '' && (
+                            <StartQueueButton
+                                firstId={result?.data[0]?.id}
+                                kind="pedidos"
+                                label={t(`orders.list.tabs.${tab}`)}
+                                listHref={`/admin/pedidos?fila=${tab}`}
+                                statuses={statuses}
+                            />
+                        )}
+                        {/* Pedido montado pela equipe só existe na BR (fase 5). */}
+                        {isBr && (
+                            <ButtonLink
+                                href="/admin/pedidos/novo"
+                                leadingIcon={<ClipboardPlus className="h-4 w-4" aria-hidden="true" />}
+                            >
+                                {t('orders.create.newButton')}
+                            </ButtonLink>
+                        )}
+                    </>
                 }
                 description={t('orders.list.description')}
                 title={t('orders.list.title')}

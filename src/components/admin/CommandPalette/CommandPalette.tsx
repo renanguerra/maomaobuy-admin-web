@@ -57,6 +57,7 @@ const REMOTE_DELAY_MS = 300;
 const REMOTE_LIMIT = 5;
 const REMOTE_KEYS: readonly RemoteKey[] = ['orders', 'packages', 'customers', 'products'];
 const LOCAL_LIMIT = 6;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Duas letras casam com quase toda chave técnica. */
 const MIN_SETTINGS_LENGTH = 3;
 
@@ -222,6 +223,30 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 title: t('palette.actions.newSupplier'),
                 transient: true,
             });
+        if (canSeeMenuItem(role, 'freight'))
+            actions.push({
+                href: '/admin/empresa/frete/simular',
+                icon: Plus,
+                title: t('palette.actions.simulateFreight'),
+                transient: true,
+            });
+        if (isBr && canSeeMenuItem(role, 'coupons'))
+            actions.push({
+                href: '/admin/cupons',
+                icon: Plus,
+                title: t('palette.actions.newCoupon'),
+                transient: true,
+            });
+        // Código colado (id do pedido, pacote ou cliente): abre direto, sem
+        // depender da busca por texto.
+        const pastedId = UUID.test(term) ? term.toLowerCase() : null;
+        const idEntries: PaletteEntry[] = pastedId
+            ? [
+                  { href: `/admin/pedidos/${pastedId}`, icon: ClipboardList, title: t('palette.actions.openOrderId'), meta: pastedId.slice(0, 8), transient: true },
+                  { href: `/admin/pacotes/${pastedId}`, icon: Boxes, title: t('palette.actions.openPackageId'), meta: pastedId.slice(0, 8), transient: true },
+                  { href: `/admin/usuarios/${pastedId}`, icon: Users, title: t('palette.actions.openCustomerId'), meta: pastedId.slice(0, 8), transient: true },
+              ]
+            : [];
         // Trocar de loja leva à mesma tela na outra loja, como o seletor.
         const storeSwitches: PaletteEntry[] = (stores ?? [])
             .filter((store) => store.slug !== slug)
@@ -256,6 +281,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             entries
                 .filter((entry) => normalize(`${entry.title} ${entry.meta ?? ''}`).includes(needle))
                 .slice(0, LOCAL_LIMIT);
+        if (idEntries.length > 0) return [{ key: 'actions', entries: idEntries }];
         return [
             { key: 'screens', entries: matching(screens) },
             { key: 'stores', entries: matching(storeSwitches) },

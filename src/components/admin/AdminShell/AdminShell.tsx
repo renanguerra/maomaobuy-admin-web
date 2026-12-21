@@ -5,6 +5,8 @@ import Image from 'next/image';
 import { Menu, Search, X } from 'lucide-react';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { CommandPalette } from '@/components/admin/CommandPalette';
+import { HubTabs } from '@/components/admin/HubTabs';
+import { QueueFocusBar } from '@/components/admin/QueueFocus';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { Alert } from '@/components/admin/Alert';
 import { isInactiveStore, StoreBadge, useAdminStore } from '@/components/admin/StoreContext';
@@ -119,6 +121,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
                                 <p>{t('stores.inactiveBody')}</p>
                             </Alert>
                         )}
+                        <QueueFocusBar />
+                        <HubTabs />
                         {children}
                     </div>
                 </main>
