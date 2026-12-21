@@ -2819,6 +2819,20 @@ export const ptBR = {
             cardFeesDialogTitle: 'Taxas do cartão em {{provider}}',
             cardFeesDialogDescription: 'Vale para a próxima cotação desta loja.',
         },
+        providerFees: {
+            title: 'Taxas do provedor {{provider}}',
+            description:
+                'O que {{provider}} cobra desta conta: taxa do cartão em cada número de parcelas, fixo por cobrança e câmbio da liquidação. São exigidas antes de apontar um meio para este provedor. Vazio tira a taxa. O provedor que cobra a BR não aparece aqui: as taxas dele mudam em Configurações.',
+            missing: 'Faltam {{count}} taxas para usar o cartão deste provedor.',
+            cardTitle: 'Cartão, por parcela',
+            fixed: 'Fixo do cartão',
+            fixedHint: 'Por cobrança, em reais.',
+            settlement: 'Câmbio da liquidação',
+            settlementHint: 'Spread do provedor ao converter para CNY.',
+            problem: 'Valor inválido: taxas de 0 a 99,99% e fixo de 0 a R$ 1.000.',
+            dialogTitle: 'Taxas de {{provider}}',
+            dialogDescription: 'Vale para a próxima cotação de toda loja que usa este provedor.',
+        },
     },
     sale: {
         title: 'Destaques',

@@ -2728,6 +2728,20 @@ export const zhHans: Messages = {
             cardFeesDialogTitle: '{{provider}} 的银行卡费率',
             cardFeesDialogDescription: '对本店铺的下一次报价生效。',
         },
+        providerFees: {
+            title: '{{provider}} 服务商费率',
+            description:
+                '{{provider}} 向本账户收取的费用：各分期数的卡费率、每笔固定费用及结算汇兑。将支付方式指向该服务商前必须填写。留空即删除该费率。巴西使用的服务商不在此显示，其费率在“配置”中修改。',
+            missing: '使用该服务商的银行卡还缺少 {{count}} 项费率。',
+            cardTitle: '银行卡（按分期）',
+            fixed: '银行卡固定费用',
+            fixedHint: '每笔，单位雷亚尔。',
+            settlement: '结算汇兑',
+            settlementHint: '服务商兑换为人民币时的点差。',
+            problem: '数值无效：费率 0 到 99.99%，固定费用 0 到 R$ 1,000。',
+            dialogTitle: '{{provider}} 费率',
+            dialogDescription: '对所有使用该服务商的店铺的下一次报价生效。',
+        },
     },
     sale: {
         title: '精选',
