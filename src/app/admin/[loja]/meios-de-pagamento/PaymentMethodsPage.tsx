@@ -17,6 +17,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
 import { useAdminAccountAuth } from '@/services/auth/admin-account-auth';
+import { FEE_PROVIDERS, ProviderFeesCard } from './ProviderFeesCard';
 import {
     PAYMENT_METHOD_ACCESS_MODES,
     cny,
@@ -207,6 +208,8 @@ export function PaymentMethodsPage() {
                     }
                 />
             ))}
+
+            {methods && FEE_PROVIDERS.map((provider) => <ProviderFeesCard key={provider} provider={provider} />)}
         </div>
     );
 }
