@@ -442,33 +442,31 @@ function DraftEditor({
                     type="datetime-local"
                     value={validUntil}
                 />
-                <>
-                    <CurrencyInput
-                        currency="CNY"
-                        hint={t('b2bQuotes.draft.depositHint')}
-                        label={t('b2bQuotes.draft.deposit')}
-                        minor={deposit}
-                        onMinorChange={setDeposit}
-                    />
+                <CurrencyInput
+                    currency="CNY"
+                    hint={t('b2bQuotes.draft.depositHint')}
+                    label={t('b2bQuotes.draft.deposit')}
+                    minor={deposit}
+                    onMinorChange={setDeposit}
+                />
+                <Input
+                    label={deposit !== '0' ? t('b2bQuotes.draft.depositDays') : t('b2bQuotes.draft.paymentDays')}
+                    max={60}
+                    min={1}
+                    onChange={(event) => setDepositDays(event.target.value)}
+                    type="number"
+                    value={depositDays}
+                />
+                {deposit !== '0' && (
                     <Input
-                        label={deposit !== '0' ? t('b2bQuotes.draft.depositDays') : t('b2bQuotes.draft.paymentDays')}
-                        max={60}
+                        label={t('b2bQuotes.draft.balanceDays')}
+                        max={180}
                         min={1}
-                        onChange={(event) => setDepositDays(event.target.value)}
+                        onChange={(event) => setBalanceDays(event.target.value)}
                         type="number"
-                        value={depositDays}
+                        value={balanceDays}
                     />
-                    {deposit !== '0' && (
-                        <Input
-                            label={t('b2bQuotes.draft.balanceDays')}
-                            max={180}
-                            min={1}
-                            onChange={(event) => setBalanceDays(event.target.value)}
-                            type="number"
-                            value={balanceDays}
-                        />
-                    )}
-                </>
+                )}
                 <CurrencyInput
                     currency="CNY"
                     hint={t('b2bQuotes.draft.freightHint')}
