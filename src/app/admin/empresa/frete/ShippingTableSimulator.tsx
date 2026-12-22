@@ -6,6 +6,7 @@ import { Alert } from '@/components/admin/Alert';
 import { SectionCard } from '@/components/admin/SectionCard';
 import { StatusPill } from '@/components/admin/StatusPill';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { useTranslation } from '@/i18n/LanguageProvider';
@@ -15,7 +16,8 @@ import { yuan, type ShippingSimulation } from '@/types/shipping-table';
 
 /**
  * Simula um volume na tabela inteira: o que cada modalidade ativa mostraria
- * no site e o custo de cada linha (inclusive inativas e de uso interno).
+ * no site e o custo de cada linha ativa (inclusive de uso interno). As
+ * inativas entram só com a opção marcada (padrão: não, 22/12/2026).
  */
 export function ShippingTableSimulator({ modalityNames }: { modalityNames: Map<string, string> }) {
     const { t } = useTranslation();
@@ -24,11 +26,22 @@ export function ShippingTableSimulator({ modalityNames }: { modalityNames: Map<s
     const [result, setResult] = useState<ShippingSimulation>();
     const [error, setError] = useState<string>();
     const [busy, setBusy] = useState(false);
+    const [includeInactive, setIncludeInactive] = useState(false);
 
     const mm = (value: string) => Math.max(0, Math.round((Number.parseFloat(value.replace(',', '.')) || 0) * 10));
 
-    async function submit(event: FormEvent) {
+    function submit(event: FormEvent) {
         event.preventDefault();
+        void simulate(includeInactive);
+    }
+
+    /** Trocar a opção depois de simular refaz a simulação com ela. */
+    function toggleInactive(checked: boolean) {
+        setIncludeInactive(checked);
+        if (result) void simulate(checked);
+    }
+
+    async function simulate(withInactive: boolean) {
         setBusy(true);
         setError(undefined);
         try {
@@ -41,6 +54,7 @@ export function ShippingTableSimulator({ modalityNames }: { modalityNames: Map<s
                         widthMillimeters: mm(form.width),
                         heightMillimeters: mm(form.height),
                         cargoType,
+                        includeInactive: withInactive,
                     }),
                 }),
             );
@@ -77,6 +91,14 @@ export function ShippingTableSimulator({ modalityNames }: { modalityNames: Map<s
                     {t('shippingTable.simulator.submit')}
                 </Button>
             </form>
+            <div className="mt-3">
+                <Checkbox
+                    checked={includeInactive}
+                    disabled={busy}
+                    label={t('shippingTable.simulator.includeInactive')}
+                    onChange={(event) => toggleInactive(event.target.checked)}
+                />
+            </div>
 
             {error && (
                 <div className="mt-4">

@@ -4476,6 +4476,7 @@ export const zhHans: Messages = {
             submit: '模拟',
             site: '网站显示',
             allLines: '所有渠道',
+            includeInactive: '包含已停用的渠道',
             cost: '成本',
             customer: '客户支付',
             chargeable: '计费重量',
@@ -4599,6 +4600,7 @@ export const zhHans: Messages = {
             apiOff: '对接未启用：以下仅为价格表计算结果。',
             chargeable: '计费重：{{weight}}',
             rejected: '不适用',
+            outsideTable: '价格表外',
             use: '使用此成本',
             details: '渠道详情',
             breakdown: '费用明细',
@@ -4616,6 +4618,11 @@ export const zhHans: Messages = {
             city: '城市',
             declared: '申报价值',
             submit: '试算',
+            country: '国家',
+            postalCodeAbroad: '邮编',
+            stateAbroad: '州/省',
+            abroadHint:
+                '巴西以外的国家：直接通过 API 报价 Westlink 账户中服务该国的渠道。这些渠道不在运费表中，成本为 API 报价，“客户支付”为成本加当前加价。',
         },
         label: {
             title: 'LTSD 标签',

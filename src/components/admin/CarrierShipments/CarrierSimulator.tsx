@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Calculator } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
 import { SectionCard } from '@/components/admin/SectionCard';
+import { countryLabel } from '@/app/admin/empresa/company-shared';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -25,6 +26,10 @@ type ParcelField = (typeof PARCEL_FIELDS)[number]['name'];
  * Simula o frete sem pacote: medidas, destino e valor declarado digitados à
  * mão, nas mesmas linhas e pelo mesmo cálculo da cotação do pacote. Nada é
  * gravado — serve para responder "quanto fica?" antes de existir caixa.
+ *
+ * O país é o Brasil por padrão; os outros vêm das linhas da conta Westlink
+ * (`/carrier-shipments/simulation-countries`) e são cotados direto na API,
+ * fora da tabela de frete (22/12/2026).
  */
 export function CarrierSimulator() {
     const { t } = useTranslation();
@@ -35,6 +40,15 @@ export function CarrierSimulator() {
         heightMillimeters: '',
     });
     const [destination, setDestination] = useState({ postalCode: '', state: '', city: '' });
+    const [country, setCountry] = useState('BR');
+    const [countries, setCountries] = useState<string[]>(['BR']);
+    const abroad = country !== 'BR';
+
+    useEffect(() => {
+        api<{ countries: string[] }>('/carrier-shipments/simulation-countries')
+            .then((loaded) => loaded.countries.length > 0 && setCountries(loaded.countries))
+            .catch(() => undefined);
+    }, []);
     const [declaredValue, setDeclaredValue] = useState('');
     const [cargoType, setCargoType] = useState<CarrierCargoType>('GENERAL');
     const [quote, setQuote] = useState<CarrierQuote>();
@@ -48,7 +62,9 @@ export function CarrierSimulator() {
     const declaredMinor = Math.round(Number(declaredValue.replace(',', '.')) * 100);
     const valid =
         Object.values(numbers).every((value) => Number.isInteger(value) && value > 0) &&
-        destination.postalCode.replace(/\D/g, '').length === 8 &&
+        (abroad
+            ? destination.postalCode.trim().length > 0
+            : destination.postalCode.replace(/\D/g, '').length === 8) &&
         destination.state.trim().length > 0 &&
         destination.city.trim().length > 0 &&
         Number.isFinite(declaredMinor) &&
@@ -68,9 +84,9 @@ export function CarrierSimulator() {
                         cargoType,
                         withApi: true,
                         destination: {
-                            countryCode: 'BR',
+                            countryCode: country,
                             postalCode: destination.postalCode,
-                            state: destination.state.trim().toUpperCase(),
+                            state: abroad ? destination.state.trim() : destination.state.trim().toUpperCase(),
                             city: destination.city.trim(),
                         },
                         declaredValueMinor: String(declaredMinor),
@@ -108,26 +124,37 @@ export function CarrierSimulator() {
                         />
                     ))}
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_5rem_minmax(0,1.5fr)]">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)]">
+                    <Select
+                        fieldClassName="col-span-2 sm:col-span-1"
+                        label={t('carrier.simulator.country')}
+                        name="country"
+                        onChange={(event) => {
+                            setCountry(event.target.value);
+                            setQuote(undefined);
+                        }}
+                        options={countries.map((code) => ({ value: code, label: `${countryLabel(code)} (${code})` }))}
+                        value={country}
+                    />
                     <Input
                         autoComplete="postal-code"
-                        inputMode="numeric"
-                        label={t('carrier.simulator.postalCode')}
-                        maxLength={9}
+                        inputMode={abroad ? 'text' : 'numeric'}
+                        label={t(abroad ? 'carrier.simulator.postalCodeAbroad' : 'carrier.simulator.postalCode')}
+                        maxLength={abroad ? 20 : 9}
                         name="postalCode"
                         onChange={(event) =>
                             setDestination((current) => ({ ...current, postalCode: event.target.value }))
                         }
-                        placeholder="01310-100"
+                        placeholder={abroad ? '' : '01310-100'}
                         required
                         value={destination.postalCode}
                     />
                     <Input
-                        label={t('carrier.simulator.state')}
-                        maxLength={2}
+                        label={t(abroad ? 'carrier.simulator.stateAbroad' : 'carrier.simulator.state')}
+                        maxLength={abroad ? 60 : 2}
                         name="state"
                         onChange={(event) => setDestination((current) => ({ ...current, state: event.target.value }))}
-                        placeholder="SP"
+                        placeholder={abroad ? '' : 'SP'}
                         required
                         value={destination.state}
                     />
@@ -136,11 +163,12 @@ export function CarrierSimulator() {
                         label={t('carrier.simulator.city')}
                         name="city"
                         onChange={(event) => setDestination((current) => ({ ...current, city: event.target.value }))}
-                        placeholder="São Paulo"
+                        placeholder={abroad ? '' : 'São Paulo'}
                         required
                         value={destination.city}
                     />
                 </div>
+                {abroad && <p className="m-0 text-xs text-muted dark:text-night-muted">{t('carrier.simulator.abroadHint')}</p>}
                 <div className="flex flex-wrap items-end gap-3">
                     <Input
                         fieldClassName="min-w-40 flex-1"
