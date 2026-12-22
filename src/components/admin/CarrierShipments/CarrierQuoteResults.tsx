@@ -78,7 +78,10 @@ function QuoteLine({
     onUse?: () => void;
 }) {
     const { t } = useTranslation();
-    const rejected = !line.table;
+    // Linha da conta fora da tabela (outro país) não é recusa: só não tem
+    // preço de tabela, vale a API.
+    const outside = line.outsideTable === true;
+    const rejected = !line.table && !outside;
 
     return (
         <li
@@ -95,8 +98,17 @@ function QuoteLine({
                         <strong className="mm-data text-sm text-ink dark:text-night-text">{line.channelCode}</strong>
                         <span className="text-sm text-ink dark:text-night-text">{line.channelName}</span>
                         {channel && <CarrierChannelBadges channel={channel} />}
+                        {outside && <StatusPill tone="neutral">{t('carrier.quote.outsideTable')}</StatusPill>}
                     </div>
-                    {rejected ? (
+                    {outside ? (
+                        line.api?.chargeableWeight != null && (
+                            <p className="m-0 text-xs text-muted dark:text-night-muted">
+                                {t('carrier.quote.chargeable', {
+                                    weight: `${line.api.chargeableWeight} ${(line.api.weightUnit ?? 'kg').toLowerCase()}`,
+                                })}
+                            </p>
+                        )
+                    ) : rejected ? (
                         <p className="m-0 text-xs text-origin-700 dark:text-night-coral">
                             {t('carrier.quote.rejected')}: {line.tableRejection}
                         </p>
@@ -111,7 +123,10 @@ function QuoteLine({
 
                 {!rejected && (
                     <div className="flex flex-wrap items-center gap-4">
-                        <Price label={t('carrier.quote.table')} value={cny(line.table!.amountMinor)} />
+                        <Price
+                            label={t('carrier.quote.table')}
+                            value={line.table ? cny(line.table.amountMinor) : t('common.dash')}
+                        />
                         <Price
                             label={t('carrier.quote.api')}
                             value={

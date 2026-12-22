@@ -4622,6 +4622,7 @@ export const ptBR = {
             submit: 'Simular',
             site: 'No site',
             allLines: 'Todas as linhas',
+            includeInactive: 'Incluir linhas inativas',
             cost: 'Custo',
             customer: 'Cliente paga',
             chargeable: 'Peso cobrado',
@@ -4746,6 +4747,7 @@ export const ptBR = {
             apiOff: 'As integrações estão desligadas: os valores abaixo são só da tabela.',
             chargeable: 'Peso cobrado: {{weight}}',
             rejected: 'Não serve',
+            outsideTable: 'Fora da tabela',
             use: 'Usar este custo',
             details: 'Detalhes da linha',
             breakdown: 'Como chegou nesse valor',
@@ -4763,6 +4765,11 @@ export const ptBR = {
             city: 'Cidade',
             declared: 'Valor declarado',
             submit: 'Simular',
+            country: 'País',
+            postalCodeAbroad: 'Código postal',
+            stateAbroad: 'Estado ou província',
+            abroadHint:
+                'Fora do Brasil a simulação cota direto, na API, as linhas da conta Westlink que atendem o país. Elas não estão na tabela de frete: o custo é o da API e "Cliente paga" é ele mais a margem atual.',
         },
         label: {
             title: 'Etiqueta da LTSD',

@@ -110,6 +110,8 @@ export interface CarrierQuoteLine {
     apiCostAmountMinor?: string | null;
     /** Linha que cobra o imposto junto com o frete (3CQ), na cotação de um pacote. */
     taxEstimate?: CarrierTaxEstimate | null;
+    /** Linha da conta fora da tabela, cotada só pela API (simulação de outro país). */
+    outsideTable?: boolean;
 }
 
 export interface CarrierQuote {
