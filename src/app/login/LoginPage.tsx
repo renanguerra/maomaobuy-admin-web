@@ -26,8 +26,8 @@ export function LoginPage() {
         setSubmitting(true);
         setError(undefined);
         try {
-            const admin = await loginAdminAccount(String(data.get('email') ?? ''), String(data.get('password') ?? ''));
-            router.replace(homeHref(admin.role));
+            await loginAdminAccount(String(data.get('email') ?? ''), String(data.get('password') ?? ''));
+            router.replace(homeHref());
         } catch (err) {
             setError(err instanceof ApiError ? err.message : t('login.genericError'));
         } finally {

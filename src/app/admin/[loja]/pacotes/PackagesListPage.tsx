@@ -8,7 +8,6 @@ import { Alert } from '@/components/admin/Alert';
 import { CopyButton } from '@/components/admin/CopyButton';
 import { DataTable, type DataTableColumn } from '@/components/admin/DataTable';
 import { EmptyState } from '@/components/admin/EmptyState';
-import { PackagesTabs } from '@/components/admin/PackagesTabs';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { StartQueueButton } from '@/components/admin/QueueFocus';
 import { Pagination } from '@/components/admin/Pagination';
@@ -272,7 +271,6 @@ export function PackagesListPage() {
 
     return (
         <div className="grid gap-6">
-            <PackagesTabs />
             <PageHeader
                 actions={
                     tab !== 'all' && status === '' && search === '' ? (

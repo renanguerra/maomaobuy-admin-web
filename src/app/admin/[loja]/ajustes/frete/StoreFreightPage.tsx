@@ -9,7 +9,7 @@ import { SectionCard } from '@/components/admin/SectionCard';
 import { SkeletonCards } from '@/components/admin/Skeleton';
 import { StatusPill } from '@/components/admin/StatusPill';
 import { BR_STORE_ID, useAdminStore } from '@/components/admin/StoreContext';
-import { canSeeMenuItem } from '@/components/admin/AdminSidebar/roles';
+import { canWrite as roleCanWrite } from '@/components/admin/AdminSidebar/roles';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
@@ -43,7 +43,7 @@ export function StoreFreightPage() {
     const [modalities, setModalities] = useState<ShippingModality[]>();
     const [error, setError] = useState(false);
     const [pendingId, setPendingId] = useState<string>();
-    const canWrite = canSeeMenuItem(admin?.role, 'storeFreight');
+    const canWrite = roleCanWrite(admin?.role, 'storeFreight');
     const storeId = current?.id;
     const storeName = current?.name ?? '';
 

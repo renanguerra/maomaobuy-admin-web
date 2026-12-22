@@ -1,31 +1,31 @@
 import {
+    ArrowDownToLine,
     BadgePercent,
-    PanelsTopLeft,
-    Building2,
     Boxes,
+    Building2,
     ChartColumn,
     ClipboardList,
     Coins,
-    Gift,
-    HandCoins,
-    KeyRound,
-    Handshake,
-    EyeOff,
     Contact,
     CreditCard,
+    EyeOff,
+    Gift,
+    HandCoins,
+    Handshake,
+    House,
+    KeyRound,
     Landmark,
     LayoutDashboard,
     Mail,
     Megaphone,
     MessageSquareQuote,
-    ArrowDownToLine,
     Package,
     PackageOpen,
     PackageSearch,
     Settings,
-    SlidersHorizontal,
     ShieldCheck,
     ShoppingBasket,
+    SlidersHorizontal,
     Star,
     Store,
     Tags,
@@ -34,258 +34,213 @@ import {
     Undo2,
     Users,
     Wallet,
-    Warehouse,
     type LucideIcon,
 } from 'lucide-react';
-import type {
-    CheckedMenuArea,
-    HubKey,
-    MenuArea,
-    MenuAreaKey,
-    MenuItem,
-    MenuItemKey,
-    MenuScope,
-} from './AdminSidebar.types';
-import { canSeeMenuItem, DAILY_COMPANY_ITEMS } from './roles';
+import type { HubKey, MenuItem, MenuItemKey, MenuScope } from './AdminSidebar.types';
+import { canSeeMenuItem } from './roles';
 
 /**
- * Menu do painel em dois contextos (estudo de navegação, 19/12/2026):
+ * Menu do painel (novo painel, 22/12/2026, artifact "Novo painel admin").
  *
- * - **Loja** (`/admin/<loja>/…`): o que muda de loja para loja, por assunto.
- *   Recurso desligado tira o item (e a área, se ficar vazia).
- * - **Empresa** (`/admin/empresa/…`): o que serve a todas as lojas (dado sem
- *   `store_id`, rota `@CompanyScope()`).
+ * - **Loja**: uma lista só, igual para todo mundo, com o dia a dia inteiro.
+ *   Frete e Fornecedores moram em `/admin/empresa/…` (servem a todas as
+ *   lojas), mas aparecem aqui porque são uso diário; a tela deles abre com o
+ *   menu da loja.
+ * - **Ajustes da loja**: a engrenagem do rodapé, telas em abas; o menu não troca.
+ * - **Empresa**: cadastros que quase nunca mudam, abertos pelo menu da conta.
  *
- * Tela nova: ver "Regra para tela nova" no `CLAUDE.md`. Dois níveis e nada
- * mais — assunto dentro de uma tela vira aba, e aba nunca mistura contexto.
+ * Tela nova: ver "Regra para tela nova" no `CLAUDE.md`. Assunto de uma linha
+ * que já existe vira aba dela (membro do grupo), nunca linha nova.
  */
-const DECLARED_AREAS = [
-    {
-        key: 'operations',
-        scope: 'store',
-        icon: Warehouse,
-        items: [
-            { key: 'dashboard', href: '/admin', icon: LayoutDashboard },
-            { key: 'orders', href: '/admin/pedidos', icon: ClipboardList, badge: 'orders' },
-            {
-                key: 'packages',
-                href: '/admin/pacotes',
-                icon: Boxes,
-                badge: 'packages',
-                // "Sem pacote" é aba de Pacotes (26/11/2026).
-                also: ['/admin/sem-pacote'],
-            },
-            { key: 'unpacked', href: '/admin/sem-pacote', icon: PackageOpen },
-            {
-                key: 'productRequests',
-                href: '/admin/pedidos-de-produto',
-                icon: PackageSearch,
-                badge: 'productRequests',
-            },
-        ],
+const ITEMS: Readonly<Record<MenuItemKey, MenuItem>> = {
+    dashboard: { key: 'dashboard', href: '/admin', icon: House },
+    orders: { key: 'orders', href: '/admin/pedidos', icon: ClipboardList, badge: 'orders' },
+    productRequests: {
+        key: 'productRequests',
+        href: '/admin/pedidos-de-produto',
+        icon: PackageSearch,
+        badge: 'productRequests',
     },
-    {
-        // Atacado da loja: portal B2B (`b2b`) e cadastro de lojistas (`wholesale`).
-        key: 'b2b',
-        scope: 'store',
-        icon: Handshake,
-        items: [
-            { key: 'b2bQuotes', href: '/admin/b2b', icon: Handshake },
-            // "Sinais e saldos": antes só tinha link dentro da fila.
-            { key: 'b2bReceivables', href: '/admin/b2b/a-receber', icon: HandCoins },
-            { key: 'wholesale', href: '/admin/lojistas', icon: Store },
-        ],
-    },
-    {
-        key: 'store',
-        scope: 'store',
-        icon: Package,
-        items: [
-            { key: 'products', href: '/admin/produtos', icon: Package },
-            { key: 'boxes', href: '/admin/boxes', icon: Gift },
-            { key: 'sale', href: '/admin/destaques', icon: BadgePercent },
-            { key: 'coinShop', href: '/admin/coin-shop', icon: Coins },
-            { key: 'checkoutAddons', href: '/admin/leve-junto', icon: ShoppingBasket },
-            { key: 'categories', href: '/admin/categorias', icon: Tags },
-            { key: 'storefrontFeedbacks', href: '/admin/vitrine/feedbacks', icon: MessageSquareQuote },
-            { key: 'siteNotices', href: '/admin/avisos', icon: Megaphone },
-        ],
-    },
-    {
-        key: 'customers',
-        scope: 'store',
-        icon: Users,
-        items: [
-            { key: 'users', href: '/admin/usuarios', icon: Users },
-            { key: 'influencers', href: '/admin/influencers', icon: Star },
-            { key: 'coupons', href: '/admin/cupons', icon: TicketPercent },
-            { key: 'emails', href: '/admin/emails', icon: Mail },
-        ],
-    },
-    {
-        key: 'finance',
-        scope: 'store',
-        icon: Wallet,
-        items: [
-            { key: 'profit', href: '/admin/lucro', icon: ChartColumn },
-            { key: 'topUps', href: '/admin/recargas', icon: ArrowDownToLine },
-            { key: 'finance', href: '/admin/financeiro', icon: Undo2, badge: 'finance' },
-        ],
-    },
-    {
-        // Ajustes da loja: troca a barra inteira (entra-se de vez em quando).
-        // Configurações da loja = chaves com escopo de loja (E6, `GET /settings/store`).
-        key: 'settings',
-        scope: 'store',
-        icon: Settings,
-        items: [
-            { key: 'paymentMethods', href: '/admin/meios-de-pagamento', icon: CreditCard },
-            { key: 'storeSettingValues', href: '/admin/ajustes', icon: SlidersHorizontal },
-            // Frete da loja (19/12/2026): quais modalidades a loja oferece. Linhas,
-            // preços e transportadoras são da empresa (Logística).
-            { key: 'storeFreight', href: '/admin/ajustes/frete', icon: Truck },
-        ],
-    },
-    {
-        key: 'companyHome',
-        scope: 'company',
-        icon: Building2,
-        items: [{ key: 'storesOverview', href: '/admin/empresa', icon: LayoutDashboard }],
-    },
-    {
-        // Cadastros da empresa (fase 5, A10b): só SUPERADMIN (`roles.ts`).
-        key: 'company',
-        scope: 'company',
-        icon: Store,
-        items: [
-            { key: 'storeSettings', href: '/admin/empresa/lojas', icon: Store },
-            { key: 'sellers', href: '/admin/empresa/vendedoras', icon: Landmark },
-        ],
-    },
-    {
-        key: 'registry',
-        scope: 'company',
-        icon: Contact,
-        items: [
-            { key: 'suppliers', href: '/admin/empresa/fornecedores', icon: Contact },
-            { key: 'maoVitrine', href: '/admin/empresa/maovitrine', icon: EyeOff },
-        ],
-    },
-    {
-        key: 'logistics',
-        scope: 'company',
+    b2bQuotes: { key: 'b2bQuotes', href: '/admin/b2b', icon: Handshake },
+    packages: { key: 'packages', href: '/admin/pacotes', icon: Boxes, badge: 'packages' },
+    unpacked: { key: 'unpacked', href: '/admin/sem-pacote', icon: PackageOpen },
+    users: { key: 'users', href: '/admin/usuarios', icon: Users },
+    wholesale: { key: 'wholesale', href: '/admin/lojistas', icon: Store },
+    influencers: { key: 'influencers', href: '/admin/influencers', icon: Star },
+    emails: { key: 'emails', href: '/admin/emails', icon: Mail },
+    products: { key: 'products', href: '/admin/produtos', icon: Package },
+    boxes: { key: 'boxes', href: '/admin/boxes', icon: Gift },
+    coinShop: { key: 'coinShop', href: '/admin/coin-shop', icon: Coins },
+    checkoutAddons: { key: 'checkoutAddons', href: '/admin/leve-junto', icon: ShoppingBasket },
+    categories: { key: 'categories', href: '/admin/categorias', icon: Tags },
+    suppliers: { key: 'suppliers', href: '/admin/empresa/fornecedores', icon: Contact },
+    sale: { key: 'sale', href: '/admin/destaques', icon: BadgePercent },
+    siteNotices: { key: 'siteNotices', href: '/admin/avisos', icon: Megaphone },
+    storefrontFeedbacks: { key: 'storefrontFeedbacks', href: '/admin/vitrine/feedbacks', icon: MessageSquareQuote },
+    coupons: { key: 'coupons', href: '/admin/cupons', icon: TicketPercent },
+    freight: {
+        key: 'freight',
+        href: '/admin/empresa/frete',
         icon: Truck,
-        items: [
-            {
-                key: 'freight',
-                href: '/admin/empresa/frete',
-                icon: Truck,
-                also: ['/admin/empresa/embalagens', '/admin/empresa/transportadoras'],
-            },
-        ],
+        also: ['/admin/empresa/embalagens', '/admin/empresa/transportadoras'],
     },
-    {
-        key: 'people',
-        scope: 'company',
-        icon: ShieldCheck,
-        items: [
-            { key: 'admins', href: '/admin/empresa/administradores', icon: ShieldCheck },
-            // Papel de cada admin em cada loja (E5, `/admin-store-access`).
-            { key: 'storeAccess', href: '/admin/empresa/acessos', icon: KeyRound },
-        ],
-    },
-    {
-        // Ajustes gerais: todas as chaves; nas de loja, o valor é o padrão da empresa.
-        key: 'companySettings',
-        scope: 'company',
+    profit: { key: 'profit', href: '/admin/lucro', icon: ChartColumn },
+    finance: { key: 'finance', href: '/admin/financeiro', icon: Undo2, badge: 'finance' },
+    topUps: { key: 'topUps', href: '/admin/recargas', icon: ArrowDownToLine },
+    b2bReceivables: { key: 'b2bReceivables', href: '/admin/b2b/a-receber', icon: HandCoins },
+    paymentMethods: { key: 'paymentMethods', href: '/admin/meios-de-pagamento', icon: CreditCard },
+    storeFreight: { key: 'storeFreight', href: '/admin/ajustes/frete', icon: Truck },
+    storeSettingValues: { key: 'storeSettingValues', href: '/admin/ajustes', icon: SlidersHorizontal },
+    storesOverview: { key: 'storesOverview', href: '/admin/empresa', icon: LayoutDashboard },
+    storeSettings: { key: 'storeSettings', href: '/admin/empresa/lojas', icon: Store },
+    sellers: { key: 'sellers', href: '/admin/empresa/vendedoras', icon: Landmark },
+    admins: { key: 'admins', href: '/admin/empresa/administradores', icon: ShieldCheck },
+    storeAccess: { key: 'storeAccess', href: '/admin/empresa/acessos', icon: KeyRound },
+    maoVitrine: { key: 'maoVitrine', href: '/admin/empresa/maovitrine', icon: EyeOff },
+    settings: {
+        key: 'settings',
+        href: '/admin/empresa/configuracoes',
         icon: Settings,
-        items: [
-            {
-                key: 'settings',
-                href: '/admin/empresa/configuracoes',
-                icon: Settings,
-                also: ['/admin/empresa/servicos-adicionais'],
-            },
-        ],
+        also: ['/admin/empresa/servicos-adicionais'],
     },
-] satisfies readonly CheckedMenuArea[];
+    // Fora do menu enquanto não há serviço (14/11/2026): o link fica em Configurações.
+    optionalServices: { key: 'optionalServices', href: '/admin/empresa/servicos-adicionais', icon: Settings },
+};
 
-export const MENU_AREAS: readonly MenuArea[] = DECLARED_AREAS;
-
-/**
- * Menu enxuto (etapa 1, 21/12/2026): telas do mesmo assunto viram um item só
- * no menu e abas na tela (`HubTabs`). A tela continua com a chave e o endereço
- * de antes; o grupo só muda como se chega a ela. Quem vê só uma das telas do
- * grupo continua vendo o item dela, sem abas.
- */
-interface MenuHub {
+interface MenuGroup {
     key: HubKey;
     icon: LucideIcon;
     members: readonly MenuItemKey[];
 }
 
-const MENU_HUBS: readonly MenuHub[] = [
-    { key: 'orders', icon: ClipboardList, members: ['orders', 'productRequests'] },
-    { key: 'catalog', icon: Package, members: ['products', 'boxes', 'coinShop', 'checkoutAddons'] },
-    { key: 'showcase', icon: PanelsTopLeft, members: ['sale', 'categories', 'storefrontFeedbacks', 'siteNotices'] },
-    { key: 'customers', icon: Users, members: ['users', 'influencers', 'coupons', 'emails'] },
-    { key: 'finance', icon: Wallet, members: ['profit', 'topUps', 'finance'] },
-    { key: 'b2b', icon: Handshake, members: ['b2bQuotes', 'b2bReceivables', 'wholesale'] },
-    { key: 'companyStores', icon: Store, members: ['storeSettings', 'sellers'] },
-    { key: 'registry', icon: Contact, members: ['suppliers', 'maoVitrine'] },
-    { key: 'people', icon: ShieldCheck, members: ['admins', 'storeAccess'] },
+/** Menu da loja, na ordem da barra. As abas seguem a ordem de `members`. */
+const STORE_GROUPS: readonly MenuGroup[] = [
+    { key: 'home', icon: House, members: ['dashboard'] },
+    { key: 'orders', icon: ClipboardList, members: ['orders', 'productRequests', 'b2bQuotes'] },
+    { key: 'shipments', icon: Boxes, members: ['packages', 'unpacked'] },
+    { key: 'customers', icon: Users, members: ['users', 'wholesale', 'influencers', 'emails'] },
+    {
+        key: 'catalog',
+        icon: Package,
+        members: ['products', 'boxes', 'coinShop', 'checkoutAddons', 'categories', 'suppliers'],
+    },
+    { key: 'promotion', icon: Megaphone, members: ['sale', 'siteNotices', 'storefrontFeedbacks', 'coupons'] },
+    { key: 'freight', icon: Truck, members: ['freight'] },
+    { key: 'finance', icon: Wallet, members: ['profit', 'finance', 'topUps', 'b2bReceivables'] },
 ];
 
-/** Uma linha do menu: uma tela só, ou um grupo de telas (abas) com 2 ou mais visíveis. */
+/** Engrenagem do rodapé da loja: uma linha, telas em abas. */
+const STORE_SETTINGS_GROUP: MenuGroup = {
+    key: 'storeSettings',
+    icon: Settings,
+    members: ['paymentMethods', 'storeFreight', 'storeSettingValues'],
+};
+
+/** Menu da Empresa (aberto pelo menu da conta). */
+const COMPANY_GROUPS: readonly MenuGroup[] = [
+    { key: 'companyHome', icon: LayoutDashboard, members: ['storesOverview'] },
+    { key: 'companyStores', icon: Building2, members: ['storeSettings', 'sellers'] },
+    { key: 'people', icon: ShieldCheck, members: ['admins', 'storeAccess'] },
+    { key: 'maoVitrine', icon: EyeOff, members: ['maoVitrine'] },
+    { key: 'companySettings', icon: Settings, members: ['settings'] },
+];
+
+const ALL_ITEMS = Object.values(ITEMS);
+
+/** Uma linha do menu já filtrada: a tela só, ou um grupo de telas (abas) com 2 ou mais visíveis. */
 export interface MenuEntry {
-    /** Chave do grupo; nula quando é uma tela só. */
-    hub: HubKey | null;
+    hub: HubKey;
     icon: LucideIcon;
     /** Telas visíveis, na ordem das abas. */
     items: MenuItem[];
 }
 
+/** O que decide se uma tela aparece, além do papel. */
+export interface MenuContext {
+    role: string | undefined;
+    /** Recursos da loja; nulo (lojas carregando, tela da empresa) não esconde nada. */
+    features: Record<string, boolean> | null;
+    isBr: boolean;
+    storeCount: number;
+}
+
 /**
- * Linhas do menu a partir das áreas já filtradas (papel, recurso e loja). O
- * grupo fica na posição da primeira tela dele; grupo com uma tela visível só
- * vira essa tela.
+ * Item que só existe em loja com o recurso ligado (fase 1, "B2B por loja").
+ * Sem recurso aqui = item de toda loja.
  */
-export function menuEntries(areas: readonly MenuArea[]): MenuEntry[] {
-    const items = areas.flatMap((area) => area.items);
-    const seen = new Set<HubKey>();
-    return items.flatMap((item): MenuEntry[] => {
-        const hub = MENU_HUBS.find((candidate) => candidate.members.includes(item.key));
-        if (!hub) return [{ hub: null, icon: item.icon, items: [item] }];
-        if (seen.has(hub.key)) return [];
-        seen.add(hub.key);
-        const members = hub.members.flatMap((key) => items.filter((candidate) => candidate.key === key));
-        if (members.length < 2) return [{ hub: null, icon: item.icon, items: [item] }];
-        return [{ hub: hub.key, icon: hub.icon, items: members }];
+const ITEM_FEATURE: Partial<Record<MenuItemKey, string>> = {
+    coinShop: 'coinShop',
+    influencers: 'influencers',
+    wholesale: 'wholesale',
+    topUps: 'wallet',
+    // Reembolsos e carteira só existem na loja com carteira (E1: fora dela o backend responde vazio/404).
+    finance: 'wallet',
+    productRequests: 'productRequests',
+    b2bQuotes: 'b2b',
+    b2bReceivables: 'b2b',
+};
+
+/**
+ * Telas que só existem na loja BR (fase 5): cupom e pedido montado pela equipe
+ * (`POST /orders/for-user` responde 404 nas outras lojas). Box e "Leve junto"
+ * também são da BR (fase 4, A3: fora da BR só produto de loja entra em listing).
+ */
+const BR_ONLY_ITEMS: ReadonlySet<MenuItemKey> = new Set<MenuItemKey>(['coupons', 'boxes', 'checkoutAddons']);
+const BR_ONLY_PATHS = ['/admin/cupons', '/admin/pedidos/novo', '/admin/boxes', '/admin/leve-junto'];
+
+export function itemHasFeature(key: MenuItemKey, features: Record<string, boolean> | null): boolean {
+    const feature = ITEM_FEATURE[key];
+    return !feature || !features || features[feature] === true;
+}
+
+function isVisible(item: MenuItem, context: MenuContext): boolean {
+    return (
+        canSeeMenuItem(context.role, item.key) &&
+        itemHasFeature(item.key, context.features) &&
+        (context.isBr || !BR_ONLY_ITEMS.has(item.key)) &&
+        // Visão das lojas só serve a quem cuida de mais de uma.
+        (item.key !== 'storesOverview' || context.storeCount > 1)
+    );
+}
+
+function entriesOf(groups: readonly MenuGroup[], context: MenuContext): MenuEntry[] {
+    return groups.flatMap((group): MenuEntry[] => {
+        const items = group.members.map((key) => ITEMS[key]).filter((item) => isVisible(item, context));
+        return items.length > 0 ? [{ hub: group.key, icon: group.icon, items }] : [];
     });
+}
+
+/** Linhas do menu de um contexto. */
+export function menuEntries(scope: MenuScope, context: MenuContext): MenuEntry[] {
+    return entriesOf(scope === 'store' ? STORE_GROUPS : COMPANY_GROUPS, context);
+}
+
+/** Ajustes da loja (engrenagem do rodapé); nulo se nenhuma tela é visível. */
+export function storeSettingsEntry(context: MenuContext): MenuEntry | null {
+    return entriesOf([STORE_SETTINGS_GROUP], context)[0] ?? null;
+}
+
+/** Todas as linhas (loja, ajustes e empresa), para as abas e a busca. */
+export function allMenuEntries(context: MenuContext): MenuEntry[] {
+    return entriesOf([...STORE_GROUPS, STORE_SETTINGS_GROUP, ...COMPANY_GROUPS], context);
 }
 
 /** O grupo cuja aba é esta tela exata (`/admin/produtos`, não `/admin/produtos/12`); nulo sem abas. */
 export function hubEntryOfPath(entries: readonly MenuEntry[], logicalPath: string): MenuEntry | null {
-    return entries.find((entry) => entry.hub && entry.items.some((item) => item.href === logicalPath)) ?? null;
+    return (
+        entries.find((entry) => entry.items.length > 1 && entry.items.some((item) => item.href === logicalPath)) ??
+        null
+    );
 }
 
-/** Área do rodapé de cada contexto: troca a barra inteira e tem "voltar". */
-export const FOOTER_AREA: Readonly<Record<MenuScope, MenuAreaKey>> = {
-    store: 'settings',
-    company: 'companySettings',
-};
+/** Telas visíveis (busca geral). */
+export function visibleItems(context: MenuContext): MenuItem[] {
+    return allMenuEntries(context).flatMap((entry) => entry.items);
+}
 
-const ALL_ITEMS = MENU_AREAS.flatMap((area) => area.items);
-
-/** Por onde cada papel começa, depois do login e ao clicar na marca. */
-const HOME_BY_ROLE: Readonly<Record<string, string>> = {
-    CATALOG: '/admin/produtos',
-    SUPPORT: '/admin/usuarios',
-    FINANCE: '/admin/lucro',
-};
-
-export function homeHref(role: string | undefined) {
-    return HOME_BY_ROLE[role ?? ''] ?? '/admin';
+/** Por onde todo mundo começa, depois do login e ao clicar na marca: o Início. */
+export function homeHref(): string {
+    return '/admin';
 }
 
 /** Início da loja e da empresa: só na rota exata. */
@@ -313,40 +268,35 @@ export function isMenuItemActive(item: MenuItem, pathname: string) {
     return own > 0 && !ALL_ITEMS.some((other) => other !== item && matchLength(other, pathname) > own);
 }
 
-/** A área da tela atual; endereço fora do menu fica em Operação (ou no início da empresa). */
-export function areaOfPath(pathname: string): MenuAreaKey {
-    const found = MENU_AREAS.find((area) => area.items.some((item) => isMenuItemActive(item, pathname)))?.key;
-    return found ?? (isCompanyPath(pathname) ? 'companyHome' : 'operations');
+export function isMenuEntryActive(entry: MenuEntry, pathname: string) {
+    return entry.items.some((item) => isMenuItemActive(item, pathname));
 }
 
-/** Tela da empresa (`/admin/empresa/…`). */
+/** Tela da empresa (`/admin/empresa/…`), inclusive Frete e Fornecedores. */
 export function isCompanyPath(pathname: string): boolean {
     return pathname === '/admin/empresa' || pathname.startsWith('/admin/empresa/');
 }
 
 /**
- * Item que só existe em loja com o recurso ligado (fase 1, "B2B por loja").
- * Sem recurso aqui = item de toda loja.
+ * Telas da empresa de uso diário (Frete, Transportadoras, Embalagens,
+ * Fornecedores): abrem com o menu da loja, e a tela diz que vale para todas
+ * as lojas.
  */
-const ITEM_FEATURE: Partial<Record<MenuItemKey, string>> = {
-    coinShop: 'coinShop',
-    influencers: 'influencers',
-    wholesale: 'wholesale',
-    topUps: 'wallet',
-    // Reembolsos e carteira só existem na loja com carteira (E1: fora dela o backend responde vazio/404).
-    finance: 'wallet',
-    productRequests: 'productRequests',
-    b2bQuotes: 'b2b',
-    b2bReceivables: 'b2b',
-};
+const SHARED_PATHS = [
+    '/admin/empresa/frete',
+    '/admin/empresa/transportadoras',
+    '/admin/empresa/embalagens',
+    '/admin/empresa/fornecedores',
+];
 
-/**
- * Telas que só existem na loja BR (fase 5): cupom e pedido montado pela equipe
- * (`POST /orders/for-user` responde 404 nas outras lojas). Box e "Leve junto"
- * também são da BR (fase 4, A3: fora da BR só produto de loja entra em listing).
- */
-const BR_ONLY_ITEMS: ReadonlySet<MenuItemKey> = new Set<MenuItemKey>(['coupons', 'boxes', 'checkoutAddons']);
-const BR_ONLY_PATHS = ['/admin/cupons', '/admin/pedidos/novo', '/admin/boxes', '/admin/leve-junto'];
+export function isSharedPath(pathname: string): boolean {
+    return SHARED_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
+/** Que menu a tela usa: o da loja (inclusive Frete e Fornecedores) ou o da Empresa. */
+export function menuScopeOfPath(pathname: string): MenuScope {
+    return isCompanyPath(pathname) && !isSharedPath(pathname) ? 'company' : 'store';
+}
 
 /** Caminho (sem a loja) de tela só da BR. */
 export function isBrOnlyPath(logicalPath: string): boolean {
@@ -355,8 +305,8 @@ export function isBrOnlyPath(logicalPath: string): boolean {
 
 /**
  * Recurso que a tela do caminho exige (caminho sem a loja, `/admin/coin-shop/1`).
- * Vale o item do menu de caminho mais longo que cobre o endereço; tela fora
- * do menu ou sem recurso = nulo.
+ * Vale o item de caminho mais longo que cobre o endereço; tela fora do menu
+ * ou sem recurso = nulo.
  */
 export function featureOfPath(logicalPath: string): string | null {
     let best: MenuItem | null = null;
@@ -367,51 +317,8 @@ export function featureOfPath(logicalPath: string): string | null {
     return best ? (ITEM_FEATURE[best.key] ?? null) : null;
 }
 
-export function itemHasFeature(key: MenuItemKey, features: Record<string, boolean> | null): boolean {
-    const feature = ITEM_FEATURE[key];
-    return !feature || !features || features[feature] === true;
-}
-
-/**
- * Áreas com o que o papel alcança e a loja tem; área sem nenhum item some.
- * `features` nulo (tela da empresa, lojas ainda carregando) não esconde nada.
- * `isBr` falso tira as telas que só existem na BR.
- */
-export function visibleAreas(
-    role: string | undefined,
-    features: Record<string, boolean> | null = null,
-    isBr = true,
-    storeCount = 1,
-): MenuArea[] {
-    return MENU_AREAS.map((area) => ({
-        ...area,
-        items: area.items.filter(
-            (item) =>
-                canSeeMenuItem(role, item.key) &&
-                itemHasFeature(item.key, features) &&
-                (isBr || !BR_ONLY_ITEMS.has(item.key)) &&
-                // Visão das lojas só serve a quem cuida de mais de uma.
-                (item.key !== 'storesOverview' || storeCount > 1),
-        ),
-    })).filter((area) => area.items.length > 0);
-}
-
-/**
- * Telas da empresa do dia a dia do papel (grupo "Da empresa" do menu da
- * loja). Quem abre o contexto Empresa pelo seletor (SUPERADMIN) não precisa
- * do atalho.
- */
-export function dailyCompanyItems(role: string | undefined): MenuItem[] {
-    if (canSeeMenuItem(role, 'storeSettings')) return [];
-    return ALL_ITEMS.filter((item) => DAILY_COMPANY_ITEMS.includes(item.key) && canSeeMenuItem(role, item.key));
-}
-
-export function visibleItems(role: string | undefined): MenuItem[] {
-    return ALL_ITEMS.filter((item) => canSeeMenuItem(role, item.key));
-}
-
 export function isMenuItemKey(value: string): value is MenuItemKey {
-    return ALL_ITEMS.some((item) => item.key === value);
+    return value in ITEMS;
 }
 
 /** Iniciais do admin logado para o avatar do rodapé. */

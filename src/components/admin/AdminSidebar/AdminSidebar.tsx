@@ -1,49 +1,29 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-    ArrowLeft,
-    ArrowUpRight,
-    Building2,
-    ChevronRight,
-    LoaderCircle,
-    LogOut,
-    Pin,
-    PinOff,
-    Search,
-} from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Building2, ChevronUp, LoaderCircle, LogOut, Search } from 'lucide-react';
+import { isInactiveStore, useAdminStore, useIsBrStore } from '@/components/admin/StoreContext';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useTranslation } from '@/i18n/LanguageProvider';
-import {
-    clearRecentEntries,
-    getWorkHref,
-    MAX_PINS,
-    rememberWorkHref,
-    usePinnedItems,
-} from '@/services/admin/panel-prefs';
+import { clearRecentEntries, getWorkHref, rememberWorkHref } from '@/services/admin/panel-prefs';
 import { clearPendingCounts, usePendingCounts, type MenuBadgeCount } from '@/services/admin/pending-counts';
+import { storeHref } from '@/services/admin/store-paths';
 import { logoutAdminAccount, useAdminAccountAuth } from '@/services/auth/admin-account-auth';
 import type { MenuItem } from './AdminSidebar.types';
-import { canSeeMenuItem } from './roles';
 import {
-    areaOfPath,
-    dailyCompanyItems,
-    FOOTER_AREA,
     homeHref,
     initials,
-    isCompanyPath,
-    isMenuItemActive,
+    isMenuEntryActive,
     menuEntries,
-    visibleAreas,
+    menuScopeOfPath,
+    storeSettingsEntry,
+    type MenuContext,
     type MenuEntry,
 } from './menu';
-import { useAdminStore, useIsBrStore } from '@/components/admin/StoreContext';
-import { storeHref } from '@/services/admin/store-paths';
-import { StoreSwitcher } from './StoreSwitcher';
 
 export interface AdminSidebarProps {
     /** Chamado ao navegar — fecha a gaveta no celular. */
@@ -53,127 +33,66 @@ export interface AdminSidebarProps {
 }
 
 /**
- * Navegação do painel. O mesmo componente serve à barra fixa do desktop e à
- * gaveta do celular, então o estado de "onde estou" nunca diverge entre os
- * dois tamanhos de tela.
+ * Navegação do painel (novo painel, 22/12/2026). O mesmo componente serve à
+ * barra fixa do desktop e à gaveta do celular.
  *
- * Dois contextos (19/12/2026): a loja do endereço e a Empresa. Cada um mostra
- * só as suas áreas; o que a loja usa da empresa no dia a dia fica no grupo
- * "Da empresa", marcado, porque o clique sai da loja. O menu é uma lista só
- * (menu enxuto, 21/12/2026): telas do mesmo assunto são um item e viram abas
- * na tela (`HubTabs`). Os ajustes de cada
- * contexto trocam a barra inteira, porque se entra lá de vez em quando e fica
- * um tempo.
+ * Uma lista só, igual para todo mundo: o dia a dia da loja, com Frete e
+ * Fornecedores. Ajustes da loja é a engrenagem do rodapé e não troca a barra.
+ * Trocar de loja e entrar na Empresa ficam no menu da conta (avatar), de
+ * propósito um passo mais longe: quase nunca se faz.
  */
 export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
     const pathname = usePathname();
-    const router = useRouter();
     const { t } = useTranslation();
-    // O menu compara com o caminho sem a loja (`/admin/pedidos`) e monta os
-    // links com a loja do endereço (fase 1, A10a).
     const { current: store, stores, logicalPath, lastStore } = useAdminStore();
-    const slug = store?.slug ?? null;
+    // Frete e Fornecedores moram na empresa, mas abrem com o menu da loja.
+    const menuStore = store ?? lastStore;
+    const slug = menuStore?.slug ?? null;
     const isBr = useIsBrStore();
     const { admin } = useAdminAccountAuth();
     const { counts } = usePendingCounts();
-    const { pins, toggle } = usePinnedItems(admin?.id);
-    const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-    const scope = isCompanyPath(logicalPath) ? 'company' : 'store';
+    const scope = menuScopeOfPath(logicalPath);
     const inCompany = scope === 'company';
-    const footerKey = FOOTER_AREA[scope];
-    const currentArea = areaOfPath(logicalPath);
-    const inSettings = currentArea === footerKey;
+    const context: MenuContext = {
+        role: admin?.role,
+        features: menuStore?.features ?? null,
+        isBr,
+        storeCount: stores?.length ?? 0,
+    };
+    const entries = menuEntries(scope, context);
+    const settings = inCompany ? null : storeSettingsEntry(context);
+    const companyEntries = menuEntries('company', context);
+
     useEffect(() => {
-        // "Voltar" leva à última tela de trabalho da loja (nem ajustes, nem empresa).
-        if (!inSettings && !inCompany) rememberWorkHref(`${pathname}${window.location.search}`);
-    }, [inCompany, inSettings, pathname]);
+        // "Voltar para a loja" (na Empresa) leva à última tela da loja.
+        if (!inCompany) rememberWorkHref(`${pathname}${window.location.search}`);
+    }, [inCompany, pathname]);
 
-    async function logout() {
-        setIsLoggingOut(true);
-        try {
-            clearRecentEntries(admin?.id);
-            await logoutAdminAccount();
-            clearPendingCounts();
-            router.replace('/login');
-            router.refresh();
-        } finally {
-            setIsLoggingOut(false);
-        }
-    }
+    const home = storeHref(slug, homeHref());
+    const backHref = getWorkHref() ?? (lastStore ? `/admin/${lastStore.slug}` : '/admin');
 
-    const name = admin?.name ?? t('sidebar.accountFallback');
-    const home = storeHref(slug, homeHref(admin?.role));
-    const areas = visibleAreas(admin?.role, store?.features ?? null, isBr, stores?.length ?? 0).filter(
-        (area) => area.scope === scope,
-    );
-    const entries = menuEntries(areas.filter((area) => area.key !== footerKey));
-    const settingsArea = areas.find((area) => area.key === footerKey);
-    const fromCompany = inCompany ? [] : dailyCompanyItems(admin?.role);
-    // Fixado só aparece no contexto dele (um fixado da loja não serve na empresa).
-    const pinnable = [...areas.flatMap((area) => area.items), ...fromCompany];
-    const pinnedItems = pins.flatMap((pin) => {
-        const item = pinnable.find((candidate) => candidate.key === pin);
-        return item ? [item] : [];
-    });
-    const backHref = inCompany ? (getWorkHref() ?? (lastStore ? `/admin/${lastStore.slug}` : '/admin')) : null;
-
-    function badgeOf(item: MenuItem): MenuBadgeCount {
-        return (item.badge && counts?.[item.badge]) || { count: 0, overdue: 0 };
-    }
-
-    function entryBadge(entry: MenuEntry): MenuBadgeCount {
+    function badgeOf(entry: MenuEntry): MenuBadgeCount {
         return entry.items.reduce(
-            (sum, item) => {
-                const badge = badgeOf(item);
+            (sum, item: MenuItem) => {
+                const badge = (item.badge && counts?.[item.badge]) || { count: 0, overdue: 0 };
                 return { count: sum.count + badge.count, overdue: sum.overdue + badge.overdue };
             },
             { count: 0, overdue: 0 },
         );
     }
 
-    function renderItem(item: MenuItem) {
-        const label = t(`sidebar.items.${item.key}`);
-        const pinned = pins.includes(item.key);
-        return (
-            <MenuLink
-                active={isMenuItemActive(item, logicalPath)}
-                badge={badgeOf(item)}
-                href={storeHref(slug, item.href)}
-                item={item}
-                leavesStore={!inCompany && isCompanyPath(item.href)}
-                leavesStoreLabel={t('sidebar.leavesStore')}
-                key={item.key}
-                label={label}
-                pendingLabel={t('sidebar.pendingAria')}
-                pinned={pinned}
-                canPin={pinned || pins.length < MAX_PINS}
-                pinLabel={t(pinned ? 'sidebar.unpin' : 'sidebar.pin', { item: label })}
-                onNavigate={onNavigate}
-                onTogglePin={() => toggle(item.key)}
-            />
-        );
-    }
-
     function renderEntry(entry: MenuEntry) {
-        if (!entry.hub) return renderItem(entry.items[0]);
-        const first = entry.items[0];
         return (
             <MenuLink
-                active={entry.items.some((item) => isMenuItemActive(item, logicalPath))}
-                badge={entryBadge(entry)}
-                href={storeHref(slug, first.href)}
-                item={{ ...first, icon: entry.icon }}
-                leavesStore={!inCompany && isCompanyPath(first.href)}
-                leavesStoreLabel={t('sidebar.leavesStore')}
+                active={isMenuEntryActive(entry, logicalPath)}
+                badge={badgeOf(entry)}
+                href={storeHref(slug, entry.items[0].href)}
+                icon={entry.icon}
                 key={entry.hub}
                 label={t(`sidebar.hubs.${entry.hub}`)}
                 pendingLabel={t('sidebar.pendingAria')}
-                pinned={false}
-                canPin={false}
-                pinLabel=""
                 onNavigate={onNavigate}
-                onTogglePin={() => undefined}
             />
         );
     }
@@ -182,7 +101,7 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
         <div className="flex h-full min-h-0 flex-col bg-brand-800 text-white dark:bg-night-deep">
             <Link
                 className="flex items-center gap-3 px-4 pt-3 pb-2.5 text-inherit no-underline"
-                href={home}
+                href={inCompany ? '/admin/empresa' : home}
                 onClick={onNavigate}
             >
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white p-1.5 shadow-sm">
@@ -195,13 +114,26 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
                         width={40}
                     />
                 </span>
-                <span className="min-w-0">
-                    <strong className="block truncate text-sm">{t('sidebar.brandName')}</strong>
-                    <span className="mt-0.5 block truncate text-xs text-white/70">{t('sidebar.brandTagline')}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                    {!inCompany && menuStore && (
+                        <span
+                            aria-hidden="true"
+                            className="h-8 w-1.5 shrink-0 rounded-full"
+                            style={{ background: menuStore.brandColor }}
+                        />
+                    )}
+                    <span className="min-w-0">
+                        <strong className="block truncate text-sm">
+                            {inCompany ? t('stores.company') : (menuStore?.name ?? t('sidebar.brandName'))}
+                        </strong>
+                        <span className="mt-0.5 block truncate text-xs text-white/70">
+                            {!inCompany && isInactiveStore(menuStore)
+                                ? t('stores.inactive')
+                                : t('sidebar.brandTagline')}
+                        </span>
+                    </span>
                 </span>
             </Link>
-
-            <StoreSwitcher onNavigate={onNavigate} />
 
             <div className="px-2.5 pb-2.5">
                 <button
@@ -217,119 +149,174 @@ export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
                 </button>
             </div>
 
-            <nav
-                className="mm-scroll-x min-h-0 flex-1 overflow-y-auto px-2.5 pb-3"
-                aria-label={t('sidebar.areasLabel')}
-            >
-                {inSettings && settingsArea ? (
-                    <>
-                        <Link
-                            className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold text-white/80 no-underline transition hover:bg-white/8 hover:text-white"
-                            href={inCompany ? '/admin/empresa' : (getWorkHref() ?? home)}
-                        >
-                            <ArrowLeft className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
-                            {t(inCompany ? 'sidebar.backToCompany' : 'sidebar.backToPanel')}
-                        </Link>
-                        <h2 className="mt-4 mb-1.5 px-2.5 text-sm font-bold text-white">
-                            {t(`sidebar.areas.${footerKey}`)}
-                        </h2>
-                        <ul className="m-0 grid list-none gap-0.5 p-0">{settingsArea.items.map(renderItem)}</ul>
-                    </>
-                ) : (
-                    <>
-                        {backHref && (
-                            <Link
-                                className="mb-2 flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold text-white/80 no-underline transition hover:bg-white/8 hover:text-white"
-                                href={backHref}
-                                onClick={onNavigate}
-                            >
-                                <ArrowLeft className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
-                                <span className="truncate">
-                                    {lastStore
-                                        ? t('sidebar.backToStore', { store: lastStore.name })
-                                        : t('sidebar.backToAnyStore')}
-                                </span>
-                            </Link>
-                        )}
-                        {pinnedItems.length > 0 && (
-                            <section className="mb-2">
-                                <h2 className="mt-0 mb-1.5 px-2.5 text-xs font-semibold text-white/70">
-                                    {t('sidebar.pinned')}
-                                </h2>
-                                <ul className="m-0 grid list-none gap-0.5 p-0">{pinnedItems.map(renderItem)}</ul>
-                            </section>
-                        )}
-                        <ul className="m-0 grid list-none gap-0.5 p-0">{entries.map(renderEntry)}</ul>
-                        {fromCompany.length > 0 && (
-                            <section className="mt-2 border-t border-white/12 pt-2">
-                                <h2 className="mt-0 mb-1.5 px-2.5 text-xs font-semibold text-white/70">
-                                    {t('sidebar.areas.fromCompany')}
-                                </h2>
-                                <ul className="m-0 grid list-none gap-0.5 p-0">{fromCompany.map(renderItem)}</ul>
-                            </section>
-                        )}
-                    </>
+            <nav className="mm-scroll-x min-h-0 flex-1 overflow-y-auto px-2.5 pb-3" aria-label={t('sidebar.areasLabel')}>
+                {inCompany && (
+                    <Link
+                        className="mb-2 flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold text-white/80 no-underline transition hover:bg-white/8 hover:text-white"
+                        href={backHref}
+                        onClick={onNavigate}
+                    >
+                        <ArrowLeft className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                            {lastStore
+                                ? t('sidebar.backToStore', { store: lastStore.name })
+                                : t('sidebar.backToAnyStore')}
+                        </span>
+                    </Link>
                 )}
+                <ul className="m-0 grid list-none gap-0.5 p-0">{entries.map(renderEntry)}</ul>
             </nav>
 
-            {!inSettings && settingsArea && (
+            {settings && (
                 <div className="shrink-0 border-t border-white/12 px-2.5 py-1.5">
-                    {!inCompany && canSeeMenuItem(admin?.role, 'storeSettings') && (
-                        <Link
-                            className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold text-white/80 no-underline transition hover:bg-white/8 hover:text-white"
-                            href="/admin/empresa"
-                            onClick={onNavigate}
-                        >
-                            <Building2 className="h-4.5 w-4.5 shrink-0" aria-hidden={true} />
-                            <span className="flex-1">{t('sidebar.company')}</span>
-                            <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        </Link>
-                    )}
-                    <Link
-                        className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold text-white/80 no-underline transition hover:bg-white/8 hover:text-white"
-                        href={storeHref(slug, settingsArea.items[0].href)}
-                    >
-                        <settingsArea.icon className="h-4.5 w-4.5 shrink-0" aria-hidden={true} />
-                        <span className="flex-1">{t(`sidebar.areas.${footerKey}`)}</span>
-                        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    </Link>
+                    <ul className="m-0 grid list-none p-0">{renderEntry(settings)}</ul>
                 </div>
             )}
 
-            <div className="shrink-0 border-t border-white/12 p-2.5">
-                <div className="flex items-center gap-2.5 px-1.5 py-1">
-                    <span
-                        className="mm-display grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/15 text-xs font-bold"
-                        aria-hidden="true"
-                    >
-                        {initials(name)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                        <strong className="block truncate text-sm">{name}</strong>
-                        <span className="block truncate text-xs text-white/70">{admin?.email ?? t('common.dash')}</span>
-                    </div>
-                </div>
+            <AccountMenu
+                canOpenCompany={companyEntries.length > 0}
+                companyHref={companyEntries[0]?.items[0].href ?? '/admin/empresa'}
+                inCompany={inCompany}
+                onNavigate={onNavigate}
+            />
+        </div>
+    );
+}
 
-                <div className="mt-1 flex items-center gap-2">
-                    <ThemeToggle variant="inverted" />
-                    <LanguageSwitcher className="min-w-0 flex-1" variant="inverted" />
+/**
+ * Menu da conta (avatar no rodapé): trocar de loja (só com mais de uma),
+ * Empresa (só com alguma tela dela visível), tema, idioma e sair.
+ */
+function AccountMenu({
+    canOpenCompany,
+    companyHref,
+    inCompany,
+    onNavigate,
+}: {
+    canOpenCompany: boolean;
+    companyHref: string;
+    inCompany: boolean;
+    onNavigate?: () => void;
+}) {
+    const { t } = useTranslation();
+    const router = useRouter();
+    const panelId = useId();
+    const { admin } = useAdminAccountAuth();
+    const { current, stores, logicalPath } = useAdminStore();
+    const [open, setOpen] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const name = admin?.name ?? t('sidebar.accountFallback');
+    const otherStores = (stores ?? []).filter((store) => store.slug !== current?.slug);
+    const showStores = (stores?.length ?? 0) > 1;
+
+    async function logout() {
+        setIsLoggingOut(true);
+        try {
+            clearRecentEntries(admin?.id);
+            await logoutAdminAccount();
+            clearPendingCounts();
+            router.replace('/login');
+            router.refresh();
+        } finally {
+            setIsLoggingOut(false);
+        }
+    }
+
+    function go() {
+        setOpen(false);
+        onNavigate?.();
+    }
+
+    const rowClass =
+        'flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold text-white/80 no-underline transition hover:bg-white/8 hover:text-white';
+
+    return (
+        <div className="shrink-0 border-t border-white/12 p-2.5">
+            {open && (
+                <div className="mb-2 grid gap-0.5 border-b border-white/12 pb-2" id={panelId}>
+                    {showStores && (
+                        <section aria-label={t('sidebar.switchStore')}>
+                            <h2 className="mt-0 mb-1 flex items-center gap-1.5 px-2.5 text-xs font-semibold text-white/70">
+                                <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                {t('sidebar.switchStore')}
+                            </h2>
+                            <ul className="m-0 grid list-none gap-0.5 p-0">
+                                {otherStores.map((store) => (
+                                    <li key={store.slug}>
+                                        <Link
+                                            className={rowClass}
+                                            href={
+                                                current && !inCompany
+                                                    ? storeHref(store.slug, logicalPath)
+                                                    : `/admin/${store.slug}`
+                                            }
+                                            onClick={go}
+                                        >
+                                            <span
+                                                aria-hidden="true"
+                                                className="h-4 w-1.5 shrink-0 rounded-full"
+                                                style={{ background: store.brandColor }}
+                                            />
+                                            <span className="flex-1 truncate">
+                                                {isInactiveStore(store)
+                                                    ? t('stores.inactiveOption', { store: store.name })
+                                                    : store.name}
+                                            </span>
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
+                    {canOpenCompany && !inCompany && (
+                        <Link className={rowClass} href={companyHref} onClick={go}>
+                            <Building2 className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+                            <span className="flex-1">{t('sidebar.company')}</span>
+                        </Link>
+                    )}
+                    <div className="mt-1 flex items-center gap-2 px-1">
+                        <ThemeToggle variant="inverted" />
+                        <LanguageSwitcher className="min-w-0 flex-1" variant="inverted" />
+                    </div>
                     <button
-                        className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-white/20 bg-white/10 transition hover:bg-white/18 disabled:cursor-not-allowed disabled:opacity-60"
+                        className={`${rowClass} cursor-pointer border-0 bg-transparent text-left disabled:cursor-not-allowed disabled:opacity-60`}
                         type="button"
                         onClick={logout}
                         disabled={isLoggingOut}
                         aria-busy={isLoggingOut}
-                        title={t('sidebar.signOut')}
                     >
                         {isLoggingOut ? (
-                            <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                            <LoaderCircle className="h-4.5 w-4.5 shrink-0 animate-spin" aria-hidden="true" />
                         ) : (
-                            <LogOut className="h-4 w-4" aria-hidden="true" />
+                            <LogOut className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
                         )}
-                        <span className="sr-only">{isLoggingOut ? t('sidebar.signingOut') : t('sidebar.signOut')}</span>
+                        <span className="flex-1">{isLoggingOut ? t('sidebar.signingOut') : t('sidebar.signOut')}</span>
                     </button>
                 </div>
-            </div>
+            )}
+
+            <button
+                aria-controls={panelId}
+                aria-expanded={open}
+                className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-1.5 py-1 text-left text-white transition hover:bg-white/8"
+                type="button"
+                onClick={() => setOpen((value) => !value)}
+            >
+                <span
+                    className="mm-display grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/15 text-xs font-bold"
+                    aria-hidden="true"
+                >
+                    {initials(name)}
+                </span>
+                <span className="min-w-0 flex-1">
+                    <strong className="block truncate text-sm">{name}</strong>
+                    <span className="block truncate text-xs text-white/70">{t('sidebar.accountMenu')}</span>
+                </span>
+                <ChevronUp
+                    className={`h-4 w-4 shrink-0 text-white/70 transition ${open ? '' : 'rotate-180'}`}
+                    aria-hidden="true"
+                />
+            </button>
         </div>
     );
 }
@@ -349,44 +336,28 @@ function CountBadge({ badge, pendingLabel }: { badge: MenuBadgeCount; pendingLab
 }
 
 function MenuLink({
-    item,
+    icon: Icon,
     href,
-    leavesStore,
-    leavesStoreLabel,
     label,
     active,
     badge,
     pendingLabel,
-    pinned,
-    canPin,
-    pinLabel,
     onNavigate,
-    onTogglePin,
 }: {
-    item: MenuItem;
+    icon: MenuEntry['icon'];
     /** Endereço já com a loja. */
     href: string;
-    /** Tela da empresa no menu da loja: marcada, porque o clique sai da loja. */
-    leavesStore: boolean;
-    leavesStoreLabel: string;
     label: string;
     active: boolean;
     /** Parte de `count` que passou do prazo deixa o selo vermelho. */
     badge: MenuBadgeCount;
     pendingLabel: string;
-    pinned: boolean;
-    canPin: boolean;
-    pinLabel: string;
     onNavigate?: () => void;
-    onTogglePin: () => void;
 }) {
-    const Icon = item.icon;
-    const PinIcon = pinned ? PinOff : Pin;
-
     return (
-        <li className="group relative">
+        <li>
             <Link
-                className={`flex min-h-9 items-center gap-2.5 rounded-lg pr-9 pointer-coarse:min-h-11 pl-2.5 text-sm font-semibold no-underline transition ${
+                className={`flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold no-underline transition pointer-coarse:min-h-11 ${
                     active ? 'bg-white/15 text-white' : 'text-white/70 hover:bg-white/8 hover:text-white'
                 }`}
                 href={href}
@@ -394,25 +365,9 @@ function MenuLink({
                 onClick={onNavigate}
             >
                 <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden={true} />
-                <span className="flex-1 truncate">
-                    {label}
-                    {leavesStore && <span className="sr-only"> ({leavesStoreLabel})</span>}
-                </span>
-                {leavesStore && <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-white/60" aria-hidden="true" />}
+                <span className="flex-1 truncate">{label}</span>
                 <CountBadge badge={badge} pendingLabel={pendingLabel} />
             </Link>
-            {canPin && (
-                <button
-                    className="absolute top-1/2 right-1 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-white/70 opacity-0 transition group-hover:opacity-100 hover:bg-white/15 hover:text-white focus-visible:opacity-100 pointer-coarse:opacity-60"
-                    type="button"
-                    aria-label={pinLabel}
-                    aria-pressed={pinned}
-                    title={pinLabel}
-                    onClick={onTogglePin}
-                >
-                    <PinIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-            )}
         </li>
     );
 }
