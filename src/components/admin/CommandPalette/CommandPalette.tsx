@@ -1,6 +1,6 @@
 'use client';
 
-import { useAdminStore, useIsBrStore } from '@/components/admin/StoreContext';
+import { useAdminStore, useMenuStore } from '@/components/admin/StoreContext';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -18,8 +18,8 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { describeSetting, KNOWN_SETTING_KEYS } from '@/app/admin/empresa/configuracoes/settings-catalog';
-import { isCompanyPath, visibleAreas } from '@/components/admin/AdminSidebar/menu';
-import { canSeeMenuItem } from '@/components/admin/AdminSidebar/roles';
+import { isCompanyPath, isSharedPath, visibleItems } from '@/components/admin/AdminSidebar/menu';
+import { canSeeMenuItem, canWrite } from '@/components/admin/AdminSidebar/roles';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { normalize } from '@/services/admin/normalize';
 import { rememberEntry, useRecentEntries, type RecentEntry } from '@/services/admin/panel-prefs';
@@ -68,10 +68,11 @@ const MIN_SETTINGS_LENGTH = 3;
  */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
     const { t } = useTranslation();
-    const isBr = useIsBrStore();
-    const { stores, current, logicalPath } = useAdminStore();
-    const slug = current?.slug ?? null;
-    const features = current?.features ?? null;
+    const { isBr } = useMenuStore();
+    const { stores, current, lastStore, logicalPath } = useAdminStore();
+    // Em Frete ou Fornecedores (telas da empresa no menu da loja), a última loja.
+    const slug = (current ?? lastStore)?.slug ?? null;
+    const features = (current ?? lastStore)?.features ?? null;
     const router = useRouter();
     const { admin } = useAdminAccountAuth();
     const role = admin?.role;
@@ -179,34 +180,24 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         // As mesmas telas do menu (papel, recursos da loja e "só BR"), dos dois
         // contextos; as da empresa dizem que são da empresa.
         const companyMeta = t('stores.company');
-        const items = visibleAreas(role, features, isBr, stores?.length ?? 0).flatMap((area) => area.items);
+        const items = visibleItems({ role, features, isBr, storeCount: stores?.length ?? 0 });
         const screens: PaletteEntry[] = items.map((item) => ({
             href: item.href,
             icon: item.icon,
             title: t(`sidebar.items.${item.key}`),
-            meta: isCompanyPath(item.href) ? companyMeta : undefined,
+            meta: isCompanyPath(item.href) && !isSharedPath(item.href) ? companyMeta : undefined,
         }));
         // As abas de Frete também são telas que se procura pelo nome.
         if (canSeeMenuItem(role, 'freight'))
             screens.push(
-                {
-                    href: '/admin/empresa/embalagens',
-                    icon: Boxes,
-                    title: t('freightTabs.shippingBoxes'),
-                    meta: companyMeta,
-                },
-                {
-                    href: '/admin/empresa/transportadoras',
-                    icon: Boxes,
-                    title: t('freightTabs.carriers'),
-                    meta: companyMeta,
-                },
+                { href: '/admin/empresa/embalagens', icon: Boxes, title: t('freightTabs.shippingBoxes') },
+                { href: '/admin/empresa/transportadoras', icon: Boxes, title: t('freightTabs.carriers') },
             );
         // Pedido montado pela equipe só existe na BR (fase 5).
         const actions: PaletteEntry[] = isBr
             ? [{ href: '/admin/pedidos/novo', icon: Plus, title: t('palette.actions.newOrder'), transient: true }]
             : [];
-        if (canSeeMenuItem(role, 'products'))
+        if (canWrite(role, 'products'))
             actions.push(
                 { href: '/admin/produtos/novo', icon: Plus, title: t('palette.actions.newProduct'), transient: true },
                 {
@@ -216,7 +207,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                     transient: true,
                 },
             );
-        if (canSeeMenuItem(role, 'suppliers'))
+        if (canWrite(role, 'suppliers'))
             actions.push({
                 href: '/admin/empresa/fornecedores/novo',
                 icon: Plus,
@@ -230,7 +221,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 title: t('palette.actions.simulateFreight'),
                 transient: true,
             });
-        if (isBr && canSeeMenuItem(role, 'coupons'))
+        if (isBr && canWrite(role, 'coupons'))
             actions.push({
                 href: '/admin/cupons',
                 icon: Plus,

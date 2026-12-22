@@ -26,7 +26,11 @@ import { cny, formatDate, type AdminWallet } from '@/types/api';
  * Também é por aqui que o financeiro credita quem pagou por fora da
  * plataforma: vira uma recarga confirmada no backend, com recibo e extrato.
  */
-export function UserWalletCard({ userId }: { userId: string }) {
+/**
+ * `openCredit`: chega do Início ("Creditar pagamento", `?acao=creditar`) e
+ * abre o diálogo de crédito uma vez, assim que a carteira carrega ativa.
+ */
+export function UserWalletCard({ userId, openCredit = false }: { userId: string; openCredit?: boolean }) {
     const { t } = useTranslation();
     const { notify } = useToast();
     const [wallet, setWallet] = useState<AdminWallet>();
@@ -52,6 +56,13 @@ export function UserWalletCard({ userId }: { userId: string }) {
     useEffect(() => {
         load();
     }, [load]);
+
+    // Ajuste de estado durante a renderização (padrão do React): abre uma vez só.
+    const [autoOpened, setAutoOpened] = useState(false);
+    if (openCredit && !autoOpened && canCredit && wallet && wallet.status !== 'LOCKED') {
+        setAutoOpened(true);
+        setCreditKey(crypto.randomUUID());
+    }
 
     async function unlock(values: { totpCode: string; reason: string }) {
         try {

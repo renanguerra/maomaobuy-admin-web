@@ -2,13 +2,9 @@ import type { MenuItemKey } from './AdminSidebar.types';
 
 /**
  * Espelho das restrições de escrita do backend (`@Roles` nos controllers do
- * `apps/admin`). Leitura é aberta a todo admin, mas mostrar no menu uma área
- * em que a pessoa só vai tomar 403 ao clicar em qualquer botão é pior do que
- * escondê-la. `SUPERADMIN` vê tudo; quem não está listado aqui é porque a
- * área é balcão comum (pedidos, itens sem pacote, painel).
- *
- * `emails` é a exceção: ninguém escreve lá, mas a tela responde "o cliente
- * foi avisado?", que é pergunta de atendimento.
+ * `apps/admin`). Leitura é aberta a todo admin. Quem não está listado aqui é
+ * balcão comum (pedidos, itens sem pacote, painel). Lista vazia = só o
+ * `SUPERADMIN`, inclusive para ler.
  */
 const WRITE_ROLES: Partial<Record<MenuItemKey, readonly string[]>> = {
     packages: ['WAREHOUSE'],
@@ -50,18 +46,22 @@ const WRITE_ROLES: Partial<Record<MenuItemKey, readonly string[]>> = {
 };
 
 /**
- * Telas da empresa que um papel usa no dia a dia, além de quem escreve nelas:
- * aparecem no grupo "Da empresa" do menu da loja (marcadas, porque o clique
- * sai da loja). O resto da empresa fica no contexto Empresa.
+ * Quem pode escrever na tela (espelho dos `@Roles` do backend): decide
+ * botões e ações rápidas, não o menu. `SUPERADMIN` escreve em tudo.
  */
-export const DAILY_COMPANY_ITEMS: readonly MenuItemKey[] = ['suppliers', 'freight'];
-
-export function canSeeMenuItem(role: string | undefined, key: MenuItemKey): boolean {
-    // "Sem pacote" é aba de Pacotes; vira item próprio só para quem não vê
-    // Pacotes no menu (é balcão comum: o atendimento lembra o cliente).
-    if (key === 'unpacked') return !canSeeMenuItem(role, 'packages');
+export function canWrite(role: string | undefined, key: MenuItemKey): boolean {
     if (role === 'SUPERADMIN') return true;
     const allowed = WRITE_ROLES[key];
     if (!allowed) return true;
     return role !== undefined && allowed.includes(role);
+}
+
+/**
+ * O menu é igual para todo mundo (novo painel, 22/12/2026: uma ou duas
+ * pessoas tocam o fluxo inteiro). Só some a tela que o backend reserva ao
+ * `SUPERADMIN` (lista vazia acima), porque nela qualquer outro só leria 403.
+ */
+export function canSeeMenuItem(role: string | undefined, key: MenuItemKey): boolean {
+    if (role === 'SUPERADMIN') return true;
+    return WRITE_ROLES[key]?.length !== 0;
 }

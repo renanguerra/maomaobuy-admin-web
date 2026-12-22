@@ -72,10 +72,13 @@ export function UserDetailPage() {
     const [user, setUser] = useState<AdminUser>();
     const [error, setError] = useState<string>();
     // `?acao=pacote` chega da tela "Sem pacote": abre direto o "Montar pacote".
+    // `?acao=creditar` chega do Início: abre a aba Saldo com o crédito manual.
     const searchParams = useSearchParams();
     const [dialog, setDialog] = useState<DialogKind>(searchParams.get('acao') === 'pacote' ? 'create-package' : null);
     // `?aba=` guarda a aba no endereço: voltar de um pedido cai na mesma.
-    const [tab, setTab] = useState<UserTab>(() => userTabOf(searchParams.get('aba')));
+    const [tab, setTab] = useState<UserTab>(() =>
+        searchParams.get('acao') === 'creditar' ? 'saldo' : userTabOf(searchParams.get('aba')),
+    );
     // `?de=` diz de que pedido, pacote ou encomenda se veio.
     const origin = returnLink(searchParams.get('de'));
     const backHref = origin?.href ?? '/admin/usuarios';
@@ -396,7 +399,7 @@ export function UserDetailPage() {
                         label: t('customers.tabs.balance'),
                         content: (
                             <>
-                                <UserWalletCard userId={user.id} />
+                                <UserWalletCard openCredit={searchParams.get('acao') === 'creditar'} userId={user.id} />
                                 <UserCoinsCard userId={user.id} />
                             </>
                         ),

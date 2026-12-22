@@ -3,8 +3,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
 /**
- * Preferências da pessoa neste navegador: telas fixadas e últimos acessos da
- * busca. Conveniência, não dado — navegador sem armazenamento só perde o
+ * Preferências da pessoa neste navegador: últimos acessos da busca. Conveniência, não dado — navegador sem armazenamento só perde o
  * atalho. Os últimos acessos levam nome de cliente, por isso ficam na sessão
  * do navegador e saem no logout.
  */
@@ -66,29 +65,6 @@ function useStoredList(area: Area, key: string) {
     return useSyncExternalStore(subscribe, getSnapshot, () => EMPTY);
 }
 
-export const MAX_PINS = 6;
-const pinsKey = (adminId: string) => `mm-admin-pins:${adminId}`;
-
-function pinsOf(stored: readonly unknown[]): string[] {
-    return stored.filter((value): value is string => typeof value === 'string').slice(0, MAX_PINS);
-}
-
-/** Telas fixadas, pela chave do item de menu. */
-export function usePinnedItems(adminId: string | undefined) {
-    const key = pinsKey(adminId ?? '');
-    const pins = pinsOf(useStoredList('local', key));
-
-    function toggle(item: string) {
-        if (!adminId) return;
-        // Lê o guardado agora: dois cliques seguidos não podem perder o primeiro.
-        const current = pinsOf(readList('local', key));
-        const next = current.includes(item) ? current.filter((pin) => pin !== item) : [...current, item];
-        if (next.length <= MAX_PINS) writeList('local', key, next);
-    }
-
-    return { pins, toggle };
-}
-
 export interface RecentEntry {
     href: string;
     title: string;
@@ -130,7 +106,7 @@ export function clearRecentEntries(adminId: string | undefined) {
 
 let lastWorkHref: string | undefined;
 
-/** Última tela fora de Ajustes, para onde o "Voltar ao painel" leva. */
+/** Última tela da loja, para onde o "Voltar para a loja" da Empresa leva. */
 export function rememberWorkHref(href: string) {
     lastWorkHref = href;
 }

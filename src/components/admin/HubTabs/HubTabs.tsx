@@ -1,24 +1,29 @@
 'use client';
 
-import { menuEntries, hubEntryOfPath, visibleAreas } from '@/components/admin/AdminSidebar/menu';
+import { allMenuEntries, hubEntryOfPath } from '@/components/admin/AdminSidebar/menu';
 import { RouteTabs } from '@/components/admin/RouteTabs';
-import { useAdminStore, useIsBrStore } from '@/components/admin/StoreContext';
+import { useAdminStore, useMenuStore } from '@/components/admin/StoreContext';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { useAdminAccountAuth } from '@/services/auth/admin-account-auth';
 
 /**
- * Abas das telas que o menu reúne num item só (Produtos, Vitrine do site,
- * Clientes…). Aparecem na lista de cada tela do grupo, não nas de detalhe, e
- * só com as telas que o papel e a loja alcançam: a mesma regra do menu.
+ * Abas das linhas do menu que reúnem várias telas (Pedidos, Envios, Produtos,
+ * Divulgação…). Aparecem na lista de cada tela do grupo, não nas de detalhe,
+ * e só com as telas que a loja alcança: a mesma regra do menu.
  */
 export function HubTabs() {
     const { t } = useTranslation();
     const { admin } = useAdminAccountAuth();
-    const { current: store, stores, logicalPath } = useAdminStore();
-    const isBr = useIsBrStore();
-    const areas = visibleAreas(admin?.role, store?.features ?? null, isBr, stores?.length ?? 0);
-    const entry = hubEntryOfPath(menuEntries(areas), logicalPath);
-    if (!entry?.hub) return null;
+    const { stores, logicalPath } = useAdminStore();
+    const { store, isBr } = useMenuStore();
+    const entries = allMenuEntries({
+        role: admin?.role,
+        features: store?.features ?? null,
+        isBr,
+        storeCount: stores?.length ?? 0,
+    });
+    const entry = hubEntryOfPath(entries, logicalPath);
+    if (!entry) return null;
 
     return (
         <div className="mb-4">

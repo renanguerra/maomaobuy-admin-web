@@ -33,7 +33,10 @@ interface StoreContextValue {
     slug: string | null;
     /** Caminho sem a loja (`/admin/pedidos/1`), para comparar com o menu. */
     logicalPath: string;
-    /** Última loja aberta nesta aba (para o "Voltar" das telas da empresa). */
+    /**
+     * Última loja aberta (nesta aba ou, depois de recarregar, a do cookie; sem
+     * nenhuma, a primeira): "Voltar" da Empresa e menu de Frete e Fornecedores.
+     */
     lastStore: AdminStore | null;
     failed: boolean;
 }
@@ -59,8 +62,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const { store: slug, path: logicalPath } = parseAdminPath(pathname);
     const current = useMemo(() => stores?.find((store) => store.slug === slug) ?? null, [stores, slug]);
     // Ajuste de estado durante a renderização (padrão do React): sem efeito extra.
-    const [lastStore, setLastStore] = useState<AdminStore | null>(null);
-    if (current && current !== lastStore) setLastStore(current);
+    const [openedStore, setOpenedStore] = useState<AdminStore | null>(null);
+    if (current && current !== openedStore) setOpenedStore(current);
+    // Recarregar em Frete ou Fornecedores (telas da empresa com o menu da loja)
+    // não perde a loja: vale a do cookie e, sem ele, a primeira. `stores` só
+    // existe no navegador, então ler o cookie aqui não diverge do servidor.
+    const lastStore = useMemo(() => {
+        if (openedStore) return openedStore;
+        if (!stores?.length) return null;
+        const saved = document.cookie.match(new RegExp(`(?:^|; )${LAST_STORE_COOKIE}=([^;]*)`))?.[1];
+        return stores.find((store) => store.slug === saved) ?? stores[0];
+    }, [openedStore, stores]);
 
     // Última loja aberta: é para onde vão os links antigos sem página de origem.
     useEffect(() => {
@@ -95,4 +107,15 @@ export function useIsBrStore(): boolean {
 export function useStoreFeature(feature: string): boolean {
     const { current } = useAdminStore();
     return current ? current.features[feature] === true : true;
+}
+
+/**
+ * Loja do menu: a do endereço ou, em Frete e Fornecedores (empresa com o menu
+ * da loja), a última aberta. `isBr` segue essa loja, para o menu da MaoBloom
+ * não ganhar itens só da BR ao abrir uma tela compartilhada.
+ */
+export function useMenuStore(): { store: AdminStore | null; isBr: boolean } {
+    const { current, lastStore } = useAdminStore();
+    const store = current ?? lastStore;
+    return { store, isBr: store ? store.id === BR_STORE_ID : true };
 }

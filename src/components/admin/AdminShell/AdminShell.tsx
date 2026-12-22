@@ -8,6 +8,7 @@ import { CommandPalette } from '@/components/admin/CommandPalette';
 import { HubTabs } from '@/components/admin/HubTabs';
 import { QueueFocusBar } from '@/components/admin/QueueFocus';
 import { useTranslation } from '@/i18n/LanguageProvider';
+import { OPEN_SEARCH_EVENT } from '@/services/admin/open-search';
 import { Alert } from '@/components/admin/Alert';
 import { isInactiveStore, StoreBadge, useAdminStore } from '@/components/admin/StoreContext';
 
@@ -43,6 +44,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
         document.addEventListener('keydown', handleKeyDown);
         return () => document.removeEventListener('keydown', handleKeyDown);
     }, [searchOpen]);
+
+    // O campo de busca do Início abre a mesma busca.
+    useEffect(() => {
+        const open = () => setSearchOpen(true);
+        window.addEventListener(OPEN_SEARCH_EVENT, open);
+        return () => window.removeEventListener(OPEN_SEARCH_EVENT, open);
+    }, []);
 
     useEffect(() => {
         if (!drawerOpen) return;
