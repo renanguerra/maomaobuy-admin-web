@@ -1,6 +1,6 @@
 'use client';
 
-import { useAdminStore, useIsBrStore } from '@/components/admin/StoreContext';
+import { useAdminStore, useMenuStore } from '@/components/admin/StoreContext';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -68,7 +68,7 @@ const MIN_SETTINGS_LENGTH = 3;
  */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
     const { t } = useTranslation();
-    const isBr = useIsBrStore();
+    const { isBr } = useMenuStore();
     const { stores, current, lastStore, logicalPath } = useAdminStore();
     // Em Frete ou Fornecedores (telas da empresa no menu da loja), a última loja.
     const slug = (current ?? lastStore)?.slug ?? null;

@@ -2,7 +2,7 @@
 
 import { allMenuEntries, hubEntryOfPath } from '@/components/admin/AdminSidebar/menu';
 import { RouteTabs } from '@/components/admin/RouteTabs';
-import { useAdminStore, useIsBrStore } from '@/components/admin/StoreContext';
+import { useAdminStore, useMenuStore } from '@/components/admin/StoreContext';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { useAdminAccountAuth } from '@/services/auth/admin-account-auth';
 
@@ -14,9 +14,8 @@ import { useAdminAccountAuth } from '@/services/auth/admin-account-auth';
 export function HubTabs() {
     const { t } = useTranslation();
     const { admin } = useAdminAccountAuth();
-    const { current, lastStore, stores, logicalPath } = useAdminStore();
-    const store = current ?? lastStore;
-    const isBr = useIsBrStore();
+    const { stores, logicalPath } = useAdminStore();
+    const { store, isBr } = useMenuStore();
     const entries = allMenuEntries({
         role: admin?.role,
         features: store?.features ?? null,

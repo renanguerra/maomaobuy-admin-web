@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowLeftRight, Building2, ChevronUp, LoaderCircle, LogOut, Search } from 'lucide-react';
-import { isInactiveStore, useAdminStore, useIsBrStore } from '@/components/admin/StoreContext';
+import { isInactiveStore, useAdminStore, useMenuStore } from '@/components/admin/StoreContext';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useTranslation } from '@/i18n/LanguageProvider';
@@ -44,11 +44,10 @@ export interface AdminSidebarProps {
 export function AdminSidebar({ onNavigate, onSearch }: AdminSidebarProps) {
     const pathname = usePathname();
     const { t } = useTranslation();
-    const { current: store, stores, logicalPath, lastStore } = useAdminStore();
+    const { stores, logicalPath, lastStore } = useAdminStore();
     // Frete e Fornecedores moram na empresa, mas abrem com o menu da loja.
-    const menuStore = store ?? lastStore;
+    const { store: menuStore, isBr } = useMenuStore();
     const slug = menuStore?.slug ?? null;
-    const isBr = useIsBrStore();
     const { admin } = useAdminAccountAuth();
     const { counts } = usePendingCounts();
 
@@ -203,10 +202,11 @@ function AccountMenu({
     const panelId = useId();
     const { admin } = useAdminAccountAuth();
     const { current, stores, logicalPath } = useAdminStore();
+    const { store: menuStore } = useMenuStore();
     const [open, setOpen] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const name = admin?.name ?? t('sidebar.accountFallback');
-    const otherStores = (stores ?? []).filter((store) => store.slug !== current?.slug);
+    const otherStores = (stores ?? []).filter((store) => store.slug !== menuStore?.slug);
     const showStores = (stores?.length ?? 0) > 1;
 
     async function logout() {
