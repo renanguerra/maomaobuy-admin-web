@@ -39,10 +39,10 @@
 
 ## Vitrine da home (14/11/2026)
 
-- Área "Catálogo" (era "Loja"), uma página por assunto:
-  - **Categorias** (`/admin/categorias`): o cadastro de categorias e, embaixo, foto e ordem dos atalhos da home (`CategoriesTab`).
-  - **Feedbacks** (`/admin/vitrine/feedbacks`): posts de unboxing do Instagram.
-  - **Avisos** (`/admin/avisos`).
+- Uma página por assunto (o hub de cada uma está em `menu.ts`):
+  - **Categorias** (`/admin/categorias`, hub Produtos): o cadastro de categorias e, embaixo, foto e ordem dos atalhos da home (`CategoriesTab`).
+  - **Feedbacks** (`/admin/vitrine/feedbacks`, hub Divulgação): posts de unboxing do Instagram.
+  - **Avisos** (`/admin/avisos`, hub Divulgação).
   Tudo fala com `/home/*` no backend.
 - Feedbacks e fotos de categoria gravam sem TOTP desde 26/11/2026 (rotina); avisos do site continuam pedindo. Imagens sobem por PUT presignado (`ImageUploadField`, alvo `BANNER`/`CATEGORY`/`FEEDBACK`) e só valem depois de salvas.
 - Feedback só vai ao site com a autorização do cliente marcada. Banner e prateleiras escolhem só produtos da loja de varejo (o backend recusa CoinShop, "Leve junto" e só atacado).
@@ -55,20 +55,19 @@
 - A regra vem do backend (`AdminRoutineActionDto`); não ligue TOTP no painel em ação cujo DTO não pede, nem desligue onde pede.
 - 08/12/2026: ajuste manual de status do pacote, criar envio e despachar pela transportadora também sem TOTP (com confirmação). Exceções: o ajuste com frete ainda não pago pede TOTP (pode dar o frete por pago); cancelar envio na transportadora continua com TOTP.
 
-## Sale (08/12/2026)
+## Destaques (era Sale, desde 12/12/2026)
 
-- `/admin/sale` (Loja, papel CATALOG): escolhe produto da loja e o preço da sale; o preço atual vira o "antes". Tirar da sale volta ao antes. O site mostra a faixa Sale abaixo da pré-venda.
+- `/admin/<loja>/destaques` (hub Divulgação, papel CATALOG): põe o produto em destaque ou em sale. Na sale, o preço atual vira o "antes"; tirar da sale volta a ele. O site mostra os dois em "Ofertas e destaques". `/sale` redireciona.
 - Lista de produtos tem busca por nome/slug. Invoice: "Gerar invoice" também nas ações do pacote, em qualquer modalidade; anexar ao pacote deixa visível para o cliente.
 
 
-## 3CQ: produtos vinculados (02/12/2026)
+## 3CQ: declaração pela maoVitrine
 
-- A declaração da 3CQ é o produto cadastrado à mão na plataforma dela. O vínculo fica na tela do produto (`ThreeCqProductLinks`, um para todas as variações e, se preciso, um por variação; box não tem, cada produto de dentro tem o seu) e pode ser feito no próprio diálogo de criar envio (`ThreeCqLinkForm`, `components/admin/ThreeCq/ThreeCqLink.tsx`).
-- No diálogo de envio pela 3CQ os nomes, o NCM e o valor vêm do vínculo e são só leitura; só o peso é editado. Item sem vínculo desliga o botão. Os avisos (2 iguais/5 SKUs, CIF acima de US$ 50, preço do SKU diferente do pago, marca) vêm do backend e não bloqueiam.
+- A declaração da 3CQ é o produto da maoVitrine, que o backend espelha lá ao salvar (`POST /vitrine/products/:id/sync-3cq` repete o envio). O produto da loja aponta para um produto da vitrine: na ficha (`ProductVitrineSection`), no `VitrinePicker` dos diálogos de frete e envio, ou em lote. O vínculo manual (`ThreeCqLink.tsx`) só vale para produto que ainda não aponta para a vitrine.
+- No diálogo de envio pela 3CQ os nomes, o NCM e o valor vêm da vitrine e são só leitura; só o peso é editado. Item sem produto da vitrine, ou com ele desativado ou não sincronizado, desliga o botão. Os avisos (2 iguais/5 SKUs, CIF acima de US$ 50, preço do SKU diferente do pago, marca) vêm do backend e não bloqueiam.
 - O cartão Envio desconta do resultado o imposto que a 3CQ debitou do saldo (`threeCq.taxCnyMinor`).
-- Link de venda (`saleUrl`): obrigatório no vínculo (vai em cada item do pedido da 3CQ); pode ser de outro site, como o AliExpress. Vínculo sem link aparece no diálogo de envio já com o formulário aberto e desliga o botão.
 - Imposto cobrado junto com o frete (02/12/2026): linha com modo "Cobrado com o frete (3CQ)" (`WITH_FREIGHT`) avisa na cotação (`FreightQuoteDialog`) que salvar cria o pedido na 3CQ para o imposto exato. O cartão Envio mostra "Impostos de importação" cobrados e o pedido reservado (esperando pagamento, usado ou cancelado); o diálogo de envio avisa que vai despachar a reserva (ou cancelá-la, se a linha for outra). O resultado do frete já fecha: o recebido inclui o imposto cobrado e o imposto debitado lá continua descontado.
-- Definir frete e Trocar linha (03/12/2026): `FreightCarrierPanel` mostra o custo pela tabela e pela API (`/packages/:id/carrier-quotes`, API como padrão enquanto ninguém digita), e na linha `WITH_FREIGHT` os produtos com o SKU vinculado (vincula ali com `ThreeCqLinkForm`) e o resumo frete + imposto estimado = total. Produto sem vínculo, sem link de venda ou linha que recusa o pacote (ex.: só CPF com pacote no CNPJ) desligam o Salvar. Linha com "Só entrega para CPF" (`cpfOnly`) no cadastro de linhas.
+- Definir frete e Trocar linha (03/12/2026): `FreightCarrierPanel` mostra o custo pela tabela e pela API (`/packages/:id/carrier-quotes`, API como padrão enquanto ninguém digita), e na linha `WITH_FREIGHT` os produtos com o SKU da vitrine (escolhido ali mesmo) e o resumo frete + imposto estimado = total. Produto sem vitrine ou linha que recusa o pacote (ex.: só CPF com pacote no CNPJ) desligam o Salvar. Linha com "Só entrega para CPF" (`cpfOnly`) no cadastro de linhas.
 
 ## 3CQ: linhas da declaração e lote da maoVitrine (08/12/2026)
 
