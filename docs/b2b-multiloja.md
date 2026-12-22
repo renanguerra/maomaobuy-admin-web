@@ -2,9 +2,7 @@
 
 Documentação central (decisões, contratos de API, fases): `maomaobuy-backend/docs/b2b-multiloja/`. Aqui fica só o que é do painel.
 
-## Branches
-
-`feature/b2b-multiloja` é a base; cada etapa é `feature/b2b-multiloja-<fase>-<assunto>` com PR para a base.
+> **Situação (23/12/2026):** fases 0–5 na `main`. As seções seguem a ordem em que cada parte entrou. O menu e a página inicial de hoje estão em `CLAUDE.md` ("Áreas do painel").
 
 ## Fase 0: código (SKU) e margem mínima
 
