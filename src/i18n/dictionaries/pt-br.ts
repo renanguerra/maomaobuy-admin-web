@@ -234,7 +234,7 @@ export const ptBR = {
             kind: 'Tipo',
             validUntil: 'Válida até',
             deposit: 'Sinal',
-            depositHint: 'Vazio = pagamento integral.',
+            depositHint: 'Só em pré-venda ou encomenda grande. Vazio = pagamento integral.',
             depositDays: 'Sinal vence em (dias após o aceite)',
             paymentDays: 'Pagamento vence em (dias após o aceite)',
             balanceDays: 'Saldo vence em (dias após o sinal)',

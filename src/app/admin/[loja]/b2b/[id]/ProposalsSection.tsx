@@ -27,7 +27,6 @@ import {
     type ProductVariants,
     type Quote,
     type QuoteDetail,
-    type QuoteKind,
     type QuoteMode,
     type QuoteVersion,
     type VersionOrder,
@@ -302,7 +301,6 @@ function DraftEditor({
 }) {
     const { t } = useTranslation();
     const { notify } = useToast();
-    const [kind, setKind] = useState<QuoteKind>(version.kind);
     const [validUntil, setValidUntil] = useState(toLocalInput(version.validUntil));
     const [deposit, setDeposit] = useState(version.depositMinor ?? '0');
     const [depositDays, setDepositDays] = useState(version.depositDueDays ? String(version.depositDueDays) : '');
@@ -348,14 +346,13 @@ function DraftEditor({
         setLines((current) => [...current, ...added]);
     }
 
-    const firm = kind === 'FIRM';
+    // 22/12/2026: proposta sempre firme; sinal só em pré-venda ou encomenda grande.
     const body = () => ({
-        kind,
+        kind: 'FIRM' as const,
         validUntil: validUntil ? new Date(validUntil).toISOString() : null,
-        // Estimativa não tem sinal nem prazos: os campos ficam escondidos e não vão.
-        depositMinor: firm && deposit !== '0' ? deposit : null,
-        depositDueDays: firm && depositDays ? Number(depositDays) : null,
-        balanceDueDays: firm && deposit !== '0' && balanceDays ? Number(balanceDays) : null,
+        depositMinor: deposit !== '0' ? deposit : null,
+        depositDueDays: depositDays ? Number(depositDays) : null,
+        balanceDueDays: deposit !== '0' && balanceDays ? Number(balanceDays) : null,
         freightEstimateMinor: freight !== '0' ? freight : null,
         terms: terms.trim() || null,
         items: lines.map((line) => ({
@@ -439,52 +436,39 @@ function DraftEditor({
                 <span className="text-sm text-muted">{t(`b2bQuotes.mode.${quote.mode}`)}</span>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-                <Select
-                    label={t('b2bQuotes.draft.kind')}
-                    onChange={(event) => setKind(event.target.value as QuoteKind)}
-                    options={(['FIRM', 'ESTIMATE'] as const).map((value) => ({
-                        value,
-                        label: t(`b2bQuotes.kind.${value}`),
-                    }))}
-                    value={kind}
-                />
                 <Input
                     label={t('b2bQuotes.draft.validUntil')}
                     onChange={(event) => setValidUntil(event.target.value)}
                     type="datetime-local"
                     value={validUntil}
                 />
-                {kind === 'FIRM' && (
-                    <>
-                        <CurrencyInput
-                            currency="CNY"
-                            hint={t('b2bQuotes.draft.depositHint')}
-                            label={t('b2bQuotes.draft.deposit')}
-                            minor={deposit}
-                            onMinorChange={setDeposit}
-                        />
+                <>
+                    <CurrencyInput
+                        currency="CNY"
+                        hint={t('b2bQuotes.draft.depositHint')}
+                        label={t('b2bQuotes.draft.deposit')}
+                        minor={deposit}
+                        onMinorChange={setDeposit}
+                    />
+                    <Input
+                        label={deposit !== '0' ? t('b2bQuotes.draft.depositDays') : t('b2bQuotes.draft.paymentDays')}
+                        max={60}
+                        min={1}
+                        onChange={(event) => setDepositDays(event.target.value)}
+                        type="number"
+                        value={depositDays}
+                    />
+                    {deposit !== '0' && (
                         <Input
-                            label={
-                                deposit !== '0' ? t('b2bQuotes.draft.depositDays') : t('b2bQuotes.draft.paymentDays')
-                            }
-                            max={60}
+                            label={t('b2bQuotes.draft.balanceDays')}
+                            max={180}
                             min={1}
-                            onChange={(event) => setDepositDays(event.target.value)}
+                            onChange={(event) => setBalanceDays(event.target.value)}
                             type="number"
-                            value={depositDays}
+                            value={balanceDays}
                         />
-                        {deposit !== '0' && (
-                            <Input
-                                label={t('b2bQuotes.draft.balanceDays')}
-                                max={180}
-                                min={1}
-                                onChange={(event) => setBalanceDays(event.target.value)}
-                                type="number"
-                                value={balanceDays}
-                            />
-                        )}
-                    </>
-                )}
+                    )}
+                </>
                 <CurrencyInput
                     currency="CNY"
                     hint={t('b2bQuotes.draft.freightHint')}

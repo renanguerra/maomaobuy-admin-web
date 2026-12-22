@@ -231,7 +231,7 @@ export const zhHans: Messages = {
             kind: '类型',
             validUntil: '有效期至',
             deposit: '定金',
-            depositHint: '留空 = 全额付款。',
+            depositHint: '仅用于预售或大额订单。留空 = 全额付款。',
             depositDays: '定金期限（接受后天数）',
             paymentDays: '付款期限（接受后天数）',
             balanceDays: '尾款期限（定金后天数）',
