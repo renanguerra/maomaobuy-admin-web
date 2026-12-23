@@ -22,6 +22,7 @@ import { OrderCostSheetDialog } from '@/components/admin/CostSheets';
 import { ActionDialog } from '@/components/admin/ActionDialog';
 import { Alert } from '@/components/admin/Alert';
 import { BoxContents } from '@/components/admin/BoxContents';
+import { BillingCard } from '@/components/admin/BillingCard';
 import { CustomerCard } from '@/components/admin/CustomerCard';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { ListRow, ListRows } from '@/components/admin/ListRow';
@@ -932,6 +933,18 @@ export function OrderDetailPage() {
                         name={order.userName}
                         userId={order.userId}
                     />
+                    {!order.b2b && (
+                        <BillingCard
+                            orderId={order.id}
+                            payable={
+                                order.status === 'UNPAID' ||
+                                order.status === 'AWAITING_CUSTOMER_APPROVAL' ||
+                                (order.deposit?.balanceDueMinor ?? '0') !== '0'
+                            }
+                            subject={`a compra #${order.id.slice(0, 8).toUpperCase()}`}
+                            userId={order.userId}
+                        />
+                    )}
                     {order.b2b && <B2bPaymentCard b2b={order.b2b} currency={order.currency} orderId={order.id} />}
                     {order.deposit && <DepositCard currency={order.currency} deposit={order.deposit} />}
                     {order.charge && <StoreChargeCard charge={order.charge} />}

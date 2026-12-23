@@ -36,6 +36,7 @@ import { MessageThread } from '@/components/admin/MessageThread';
 import { PageActions, type PageAction } from '@/components/admin/PageActions';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { PageNotices } from '@/components/admin/PageNotices';
+import { BillingCard } from '@/components/admin/BillingCard';
 import { CopyButton } from '@/components/admin/CopyButton';
 import { DeferredSection } from '@/components/admin/DeferredSection';
 import { PackageInternalControl } from '@/components/admin/PackageInternalControl';
@@ -1234,6 +1235,14 @@ export function PackageDetailPage() {
 
                 <div className="grid min-w-0 gap-5">
                     <StoreFreightChargeCard pkg={pkg} />
+                    <BillingCard
+                        packageId={pkg.id}
+                        payable={
+                            pkg.status === 'AWAITING_FREIGHT_PAYMENT' || pkg.status === 'AWAITING_FREIGHT_DIFFERENCE'
+                        }
+                        subject={`o frete do envio ${pkg.packageCode}`}
+                        userId={pkg.userId}
+                    />
                     <SectionCard
                         action={<CopyButton label={t('common.actions.copy')} text={destinationLines(pkg).join('\n')} />}
                         dense
