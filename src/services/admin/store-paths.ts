@@ -28,6 +28,7 @@ export const STORE_SEGMENTS = [
     'pacotes',
     'pedidos',
     'pedidos-de-produto',
+    'pre-vendas',
     'produtos',
     'recargas',
     'sale',

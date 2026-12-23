@@ -52,6 +52,7 @@ import {
     totalUnits,
     type AdminOrder,
     type AdminOrderB2b,
+    type AdminOrderDeposit,
     type AdminOrderItem,
 } from '@/types/api';
 import { NotFoundInStore, useAdminStore } from '@/components/admin/StoreContext';
@@ -245,6 +246,44 @@ function B2bPaymentCard({ orderId, b2b, currency }: { orderId: string; b2b: Admi
                         ))}
                     </ul>
                 </div>
+            )}
+        </SectionCard>
+    );
+}
+
+/** Sinal e restante de uma pré-venda do varejo. */
+function DepositCard({ deposit, currency }: { deposit: AdminOrderDeposit; currency: string }) {
+    const { t } = useTranslation();
+    const open = BigInt(deposit.balanceDueMinor) > BigInt(0);
+    return (
+        <SectionCard dense title={t('orders.detail.deposit.title')}>
+            <SummaryList
+                rows={[
+                    { label: t('orders.detail.deposit.amount'), value: money(deposit.depositAmountMinor, currency) },
+                    { label: t('orders.detail.deposit.paidAt'), value: formatDate(deposit.depositPaidAt) },
+                    ...(open
+                        ? [
+                              {
+                                  label: t('orders.detail.deposit.dueAt'),
+                                  value: deposit.balanceDueAt
+                                      ? formatDate(deposit.balanceDueAt)
+                                      : t('orders.detail.deposit.dueOnArrival', { days: deposit.balanceDueDays }),
+                              },
+                          ]
+                        : []),
+                    {
+                        label: t('orders.detail.deposit.balance'),
+                        value: open ? money(deposit.balanceDueMinor, currency) : t('orders.detail.deposit.nothingDue'),
+                        emphasis: true,
+                    },
+                ]}
+            />
+            {open && (
+                <p className="m-0 mt-2 text-xs text-muted dark:text-night-muted">
+                    {deposit.overdue && deposit.graceEndsAt
+                        ? t('orders.detail.deposit.overdue', { date: formatDate(deposit.graceEndsAt) })
+                        : t('orders.detail.deposit.blocked')}
+                </p>
             )}
         </SectionCard>
     );
@@ -513,11 +552,12 @@ export function OrderDetailPage() {
     // dinheiro volta como estorno no meio de pagamento original.
     const storeCharged = Boolean(order.charge);
     // Cancelar o pedido inteiro devolve só o que ainda não voltou por item.
-    // Pedido B2B com saldo em aberto só pagou o sinal (fase 3).
+    // Pedido com saldo em aberto (B2B ou pré-venda) só pagou o sinal.
     const remainingRefundMinor = order.items
         .reduce(
             (total, item) => total - BigInt(item.refundedAmountMinor ?? '0'),
-            BigInt(order.chargeableTotalAmountMinor) - BigInt(order.b2b?.balanceDueMinor ?? '0'),
+            BigInt(order.chargeableTotalAmountMinor) -
+                BigInt(order.b2b?.balanceDueMinor ?? order.deposit?.balanceDueMinor ?? '0'),
         )
         .toString();
     // Fase 3: saldo vencido, retenção ligada e papel de quem mexe em dinheiro.
@@ -893,6 +933,7 @@ export function OrderDetailPage() {
                         userId={order.userId}
                     />
                     {order.b2b && <B2bPaymentCard b2b={order.b2b} currency={order.currency} orderId={order.id} />}
+                    {order.deposit && <DepositCard currency={order.currency} deposit={order.deposit} />}
                     {order.charge && <StoreChargeCard charge={order.charge} />}
                     {order.seller && <SellerCard seller={order.seller} />}
                     <SectionCard dense title={t('orders.detail.summarySection')}>
