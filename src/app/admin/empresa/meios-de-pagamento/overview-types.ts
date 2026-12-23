@@ -23,7 +23,8 @@ export interface PaymentOverviewUse {
     storeActive: boolean;
     role: 'ALL' | 'PILOT';
     accessMode: 'ENABLED' | 'DISABLED' | 'ONLY_LISTED' | 'EXCEPT_LISTED';
-    passThrough: 'FULL' | 'INSTALLMENTS';
+    /** Cobra na moeda da loja, sem câmbio travado: o total difere da simulação. */
+    foreignStore: boolean;
 }
 
 export interface PaymentOverviewMethod {

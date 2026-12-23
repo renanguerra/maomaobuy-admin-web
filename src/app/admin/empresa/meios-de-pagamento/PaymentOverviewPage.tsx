@@ -381,7 +381,7 @@ function UseRow({ use }: { use: PaymentOverviewUse }) {
             {use.role === 'PILOT' && ` · ${t('paymentOverview.pilot')}`}
             {!use.storeActive && ` · ${t('paymentOverview.storeInactive')}`}
             <span className="block text-xs text-muted dark:text-night-muted">
-                {t(`paymentOverview.passThrough.${use.passThrough}`)}
+                {t(`paymentOverview.passThrough.${use.foreignStore ? 'foreign' : 'brazil'}`)}
             </span>
         </li>
     );

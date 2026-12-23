@@ -1812,7 +1812,7 @@ export const ptBR = {
                 cancelItemStore: {
                     title: 'Cancelar item',
                     description:
-                        '“{{product}}” sai do pedido e a parte dele (preço cobrado × quantidade, mais a fatia dos juros do parcelamento) é estornada no meio de pagamento original. O valor é o congelado no pagamento; os outros itens seguem normalmente. O motivo aparece no histórico do cliente.',
+                        '“{{product}}” sai do pedido e a parte dele (preço cobrado × quantidade, mais a fatia das taxas do pagamento) é estornada no meio de pagamento original. O valor é o congelado no pagamento; os outros itens seguem normalmente. O motivo aparece no histórico do cliente.',
                     confirmLabel: 'Cancelar item e estornar',
                 },
                 cancelRefundStore: {
@@ -2202,7 +2202,7 @@ export const ptBR = {
                 empty: 'Nenhuma cobrança aberta pelo cliente ainda.',
                 purpose: { FREIGHT: 'Frete', FREIGHT_DIFFERENCE: 'Diferença de frete' },
                 method: { PIX: 'Pix', CARD: 'Cartão' },
-                installments: '{{count}}x (juros {{fee}})',
+                installments: '{{count}}x (taxas {{fee}})',
                 cashPayment: 'À vista',
                 status: {
                     PENDING: 'Aguardando pagamento',
@@ -2800,7 +2800,7 @@ export const ptBR = {
             invalid: 'Use um valor de CN¥ 1 a CN¥ 100.000.',
             estimatedNote:
                 'Estimado: o provedor não respondeu com a cotação travada, então falta a margem de câmbio dele, que também é paga pelo cliente.',
-            rule: 'Regra da loja brasileira: recebemos o valor do produto mais a nossa taxa. Processador, câmbio e IOF são somados ao total e aparecem em linhas separadas no checkout. Diferença de centavos é arredondamento.',
+            rule: 'Regra: recebemos o valor do produto mais a nossa taxa. Processador, câmbio e IOF são somados ao total e aparecem em linhas separadas no checkout. Diferença de centavos é arredondamento.',
         },
         columns: {
             method: 'Meio',
@@ -2834,9 +2834,9 @@ export const ptBR = {
         pilot: 'só clientes do piloto',
         storeInactive: 'loja inativa',
         passThrough: {
-            FULL: 'Todas as taxas vão para o cliente, descritas no checkout.',
-            INSTALLMENTS:
-                'A taxa à vista já está no preço dos produtos desta loja; só a diferença das parcelas é somada. A simulação acima não vale para ela.',
+            brazil: 'Todas as taxas vão para o cliente, descritas no checkout.',
+            foreign:
+                'Todas as taxas vão para o cliente, descritas no checkout. Cobra em reais ou dólares, com a margem da loja e sem câmbio travado: o total difere da simulação.',
         },
         providerNotes: {
             ABACATEPAY: 'Pix e cartão em até 12x. Recebe em reais no Brasil; o yuan vai pela Wise.',

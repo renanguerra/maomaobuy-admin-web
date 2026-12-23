@@ -1756,7 +1756,7 @@ export const zhHans: Messages = {
                 cancelItemStore: {
                     title: '取消商品',
                     description:
-                        '“{{product}}”将从订单中移除，其对应金额（收费单价 × 数量，加上分期利息的相应部分）原路退回到原支付方式。金额以付款时锁定的为准；其他商品照常处理。原因会显示在客户的订单记录中。',
+                        '“{{product}}”将从订单中移除，其对应金额（收费单价 × 数量，加上支付费用的相应部分）原路退回到原支付方式。金额以付款时锁定的为准；其他商品照常处理。原因会显示在客户的订单记录中。',
                     confirmLabel: '取消商品并原路退款',
                 },
                 cancelRefundStore: {
@@ -2138,7 +2138,7 @@ export const zhHans: Messages = {
                 empty: '客户尚未发起付款。',
                 purpose: { FREIGHT: '运费', FREIGHT_DIFFERENCE: '运费差额' },
                 method: { PIX: 'Pix', CARD: '银行卡' },
-                installments: '{{count}} 期（利息 {{fee}}）',
+                installments: '{{count}} 期（手续费 {{fee}}）',
                 cashPayment: '一次付清',
                 status: {
                     PENDING: '等待付款',
@@ -2710,7 +2710,7 @@ export const zhHans: Messages = {
             simulate: '计算',
             invalid: '请输入 CN¥ 1 至 CN¥ 100,000 的金额。',
             estimatedNote: '估算：支付商未返回锁定汇率，因此缺少其换汇加价；该部分同样由客户承担。',
-            rule: '巴西店规则：我们收到商品金额加上我们的费率。支付商、换汇和 IOF 计入总额，并在结账页分行列出。几分钱的差异来自四舍五入。',
+            rule: '规则：我们收到商品金额加上我们的费率。支付商、换汇和 IOF 计入总额，并在结账页分行列出。几分钱的差异来自四舍五入。',
         },
         columns: {
             method: '方式',
@@ -2744,8 +2744,9 @@ export const zhHans: Messages = {
         pilot: '仅试点客户',
         storeInactive: '店铺未启用',
         passThrough: {
-            FULL: '所有费用由客户承担，并在结账页列明。',
-            INSTALLMENTS: '一次性付款的费率已包含在该店商品价格中，只加收分期差额。上方模拟不适用于该店。',
+            brazil: '所有费用由客户承担，并在结账页列明。',
+            foreign:
+                '所有费用由客户承担，并在结账页列明。以雷亚尔或美元收款，使用店铺自己的利润率，不锁定汇率：总额与模拟不同。',
         },
         providerNotes: {
             ABACATEPAY: 'Pix 和最多 12 期信用卡。在巴西收雷亚尔，人民币通过 Wise 汇出。',
