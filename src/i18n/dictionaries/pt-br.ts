@@ -2842,6 +2842,7 @@ export const ptBR = {
             ABACATEPAY: 'Pix e cartão em até 12x. Recebe em reais no Brasil; o yuan vai pela Wise.',
             AIRWALLEX: 'Pix e cartão à vista. Conta de Hong Kong.',
             ANTOM: 'Pix e cartão, com parcelas se o contrato liberar. Conta de Hong Kong.',
+            STRIPE: 'Só cartão à vista: a conta de Hong Kong não tem Pix nem parcelas no Brasil.',
         },
     },
     paymentMethods: {
@@ -2955,6 +2956,7 @@ export const ptBR = {
             ABACATEPAY: 'AbacatePay',
             AIRWALLEX: 'Airwallex',
             ANTOM: 'Antom',
+            STRIPE: 'Stripe',
         },
         store: {
             description:

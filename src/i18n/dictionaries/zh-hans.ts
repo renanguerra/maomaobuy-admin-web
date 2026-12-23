@@ -2752,6 +2752,7 @@ export const zhHans: Messages = {
             ABACATEPAY: 'Pix 和最多 12 期信用卡。在巴西收雷亚尔，人民币通过 Wise 汇出。',
             AIRWALLEX: 'Pix 和一次性信用卡。香港账户。',
             ANTOM: 'Pix 和信用卡，合同允许时可分期。香港账户。',
+            STRIPE: '仅一次性信用卡：香港账户在巴西不支持 Pix 和分期。',
         },
     },
     paymentMethods: {
@@ -2860,6 +2861,7 @@ export const zhHans: Messages = {
             ABACATEPAY: 'AbacatePay',
             AIRWALLEX: 'Airwallex',
             ANTOM: 'Antom',
+            STRIPE: 'Stripe',
         },
         store: {
             description:

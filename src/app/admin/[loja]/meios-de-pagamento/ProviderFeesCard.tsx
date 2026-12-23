@@ -21,7 +21,7 @@ export interface ProviderFees {
 }
 
 /** Provedores cujas taxas o painel cadastra (a AbacatePay usa chaves antigas). */
-export const FEE_PROVIDERS = ['ANTOM', 'AIRWALLEX'] as const;
+export const FEE_PROVIDERS = ['ANTOM', 'AIRWALLEX', 'STRIPE'] as const;
 
 const PERCENT = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 

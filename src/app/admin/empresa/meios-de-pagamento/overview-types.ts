@@ -45,7 +45,7 @@ export interface PaymentOverviewMethod {
     simulations: PaymentCostSimulation[];
 }
 
-export type PaymentProviderName = 'ABACATEPAY' | 'AIRWALLEX' | 'ANTOM';
+export type PaymentProviderName = 'ABACATEPAY' | 'AIRWALLEX' | 'ANTOM' | 'STRIPE';
 
 export interface PaymentOverviewProvider {
     provider: PaymentProviderName;
