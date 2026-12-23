@@ -490,7 +490,7 @@ function MethodCard({
 function useProviderLabel() {
     const { t } = useTranslation();
     return (name: string) =>
-        name === 'ABACATEPAY' || name === 'AIRWALLEX' || name === 'ANTOM'
+        name === 'ABACATEPAY' || name === 'AIRWALLEX' || name === 'ANTOM' || name === 'STRIPE'
             ? t(`paymentMethods.providerNames.${name}`)
             : name;
 }

@@ -42,7 +42,8 @@ export type MenuItemKey =
     | 'storesOverview'
     | 'storeSettingValues'
     | 'storeFreight'
-    | 'storeAccess';
+    | 'storeAccess'
+    | 'companyPayments';
 
 /**
  * Linha do menu (sufixos de `sidebar.hubs.*`). Linha com duas ou mais telas

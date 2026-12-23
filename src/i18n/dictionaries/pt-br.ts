@@ -397,6 +397,7 @@ export const ptBR = {
             storeSettingValues: 'Configurações',
             storeFreight: 'Modalidades da loja',
             storeAccess: 'Acessos por loja',
+            companyPayments: 'Meios de pagamento e custos',
             storefrontFeedbacks: 'Feedbacks',
             siteNotices: 'Avisos',
             maoVitrine: 'maoVitrine',
@@ -2784,6 +2785,66 @@ export const ptBR = {
             confirmedAt: 'Confirmada em',
         },
     },
+    paymentOverview: {
+        title: 'Meios de pagamento e custos',
+        description:
+            'Tudo que a empresa usa para receber, o que já pode ser ligado e quanto custa cada transação. Para ligar, trocar o provedor ou cadastrar taxa, abra a loja.',
+        error: 'Não foi possível carregar os meios de pagamento.',
+        forbidden: 'Só o Financeiro e o SUPERADMIN veem os custos dos meios de pagamento.',
+        compare: {
+            title: 'Custo por transação',
+            description: 'Nossa taxa de {{margin}} · CN¥ 1 = R$ {{rate}} (cotação comercial)',
+            caption: 'Custo de receber {{amount}} em cada meio, à vista',
+            amount: 'Valor do produto',
+            simulate: 'Calcular',
+            invalid: 'Use um valor de CN¥ 1 a CN¥ 100.000.',
+            estimatedNote:
+                'Estimado: o provedor não respondeu com a cotação travada, então falta a margem de câmbio dele, que também é paga pelo cliente.',
+            rule: 'Regra da loja brasileira: recebemos o valor do produto mais a nossa taxa. Processador, câmbio e IOF são somados ao total e aparecem em linhas separadas no checkout. Diferença de centavos é arredondamento.',
+        },
+        columns: {
+            method: 'Meio',
+            installments: 'Parcelas',
+            charge: 'Cliente paga',
+            processor: 'Processador',
+            fx: 'Câmbio e IOF',
+            passThrough: 'Total repassado',
+            margin: 'Nossa taxa',
+            received: 'Recebemos',
+        },
+        methods: { PIX: 'Pix', CARD: 'Cartão' },
+        status: { ACTIVE: 'Em uso', READY: 'Pronto para ligar', BLOCKED: 'Falta configurar' },
+        estimated: 'estimado',
+        unknownCost: 'Custo desconhecido: falta cadastrar taxa',
+        readyHint: 'Já pode cobrar: escolha este provedor em Meios de pagamento da loja.',
+        missingTitle: 'O que falta para ligar',
+        blockers: {
+            CREDENTIAL: 'Pôr a credencial de {{provider}} nas duas APIs.',
+            DEPLOY: 'Incluir {{provider}} em PAYMENT_PROVIDERS nas duas APIs.',
+            METHOD_SWITCH: 'Ligar este meio no ambiente (variável {{provider}}_… do meio) nas duas APIs.',
+            FEES: 'Cadastrar as taxas que faltam, em Meios de pagamento da loja:',
+        },
+        installments: 'Ver o custo de 1x a {{count}}x',
+        fees: {
+            processor: 'Processador: {{percent}} + {{fixed}}',
+            BRL: 'câmbio: {{percent}}',
+            LOCKED: 'câmbio travado, recebimento em yuan: {{percent}}',
+            iof: 'IOF: {{percent}}',
+        },
+        pilot: 'só clientes do piloto',
+        storeInactive: 'loja inativa',
+        passThrough: {
+            FULL: 'Todas as taxas vão para o cliente, descritas no checkout.',
+            INSTALLMENTS:
+                'A taxa à vista já está no preço dos produtos desta loja; só a diferença das parcelas é somada. A simulação acima não vale para ela.',
+        },
+        providerNotes: {
+            ABACATEPAY: 'Pix e cartão em até 12x. Recebe em reais no Brasil; o yuan vai pela Wise.',
+            AIRWALLEX: 'Pix e cartão à vista. Conta de Hong Kong.',
+            ANTOM: 'Pix e cartão, com parcelas se o contrato liberar. Conta de Hong Kong.',
+            STRIPE: 'Só cartão à vista: a conta de Hong Kong não tem Pix nem parcelas no Brasil.',
+        },
+    },
     paymentMethods: {
         title: 'Meios de pagamento',
         description:
@@ -2895,6 +2956,7 @@ export const ptBR = {
             ABACATEPAY: 'AbacatePay',
             AIRWALLEX: 'Airwallex',
             ANTOM: 'Antom',
+            STRIPE: 'Stripe',
         },
         store: {
             description:

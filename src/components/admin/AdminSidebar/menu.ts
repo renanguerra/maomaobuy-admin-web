@@ -98,6 +98,7 @@ const ITEMS: Readonly<Record<MenuItemKey, MenuItem>> = {
     sellers: { key: 'sellers', href: '/admin/empresa/vendedoras', icon: Landmark },
     admins: { key: 'admins', href: '/admin/empresa/administradores', icon: ShieldCheck },
     storeAccess: { key: 'storeAccess', href: '/admin/empresa/acessos', icon: KeyRound },
+    companyPayments: { key: 'companyPayments', href: '/admin/empresa/meios-de-pagamento', icon: CreditCard },
     maoVitrine: { key: 'maoVitrine', href: '/admin/empresa/maovitrine', icon: EyeOff },
     settings: {
         key: 'settings',
@@ -144,7 +145,7 @@ const COMPANY_GROUPS: readonly MenuGroup[] = [
     { key: 'companyStores', icon: Building2, members: ['storeSettings', 'sellers'] },
     { key: 'people', icon: ShieldCheck, members: ['admins', 'storeAccess'] },
     { key: 'maoVitrine', icon: EyeOff, members: ['maoVitrine'] },
-    { key: 'companySettings', icon: Settings, members: ['settings'] },
+    { key: 'companySettings', icon: Settings, members: ['settings', 'companyPayments'] },
 ];
 
 const ALL_ITEMS = Object.values(ITEMS);
