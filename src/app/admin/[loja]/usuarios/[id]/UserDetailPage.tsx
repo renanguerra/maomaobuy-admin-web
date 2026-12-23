@@ -42,6 +42,7 @@ import {
     packageStatusLabel,
     userStatusLabel,
 } from '@/types/api';
+import { BillingCard } from '@/components/admin/BillingCard';
 import { CreatePackageDialog } from './CreatePackageDialog';
 import { CustomerOverview } from './CustomerOverview';
 import { UserCoinsCard } from './UserCoinsCard';
@@ -400,6 +401,7 @@ export function UserDetailPage() {
                         content: (
                             <>
                                 <UserWalletCard openCredit={searchParams.get('acao') === 'creditar'} userId={user.id} />
+                                <BillingCard userId={user.id} />
                                 <UserCoinsCard userId={user.id} />
                             </>
                         ),

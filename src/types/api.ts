@@ -1813,6 +1813,8 @@ export interface ProfitSummary {
         optionalServicesMinor: string;
         shippingMinor: string;
         storageMinor: string;
+        /** Ausente enquanto o backend não sobe com a cobrança adicional. */
+        extraChargesMinor?: string;
         fxSpreadMinor: string;
         discountsMinor: string;
         totalMinor: string;
@@ -2051,4 +2053,35 @@ export interface Supplier {
 export interface SupplierModality {
     kind: SupplierKind;
     modality: string;
+}
+
+/** Link de pagamento ativo de uma compra, de um envio ou de uma cobrança. */
+export interface PaymentLink {
+    id: string;
+    createdAt: string;
+    expiresAt: string;
+}
+
+/** Só na criação: o endereço não é guardado. */
+export interface CreatedPaymentLink extends PaymentLink {
+    url: string;
+    amountMinor: string;
+    customerFirstName: string;
+    taxIdMissing: boolean;
+}
+
+/** Cobrança adicional: valor pendente fora do preço da compra e do frete. */
+export interface ExtraCharge {
+    id: string;
+    userId: string;
+    orderId: string | null;
+    packageId: string | null;
+    amountMinor: string;
+    currency: 'CNY';
+    description: string;
+    holdShipment: boolean;
+    status: 'OPEN' | 'PAID' | 'CANCELLED' | 'REFUNDED';
+    createdAt: string;
+    paidAt: string | null;
+    closedAt: string | null;
 }

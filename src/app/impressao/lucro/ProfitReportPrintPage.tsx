@@ -168,6 +168,7 @@ function Report({ data, from, to, generatedAt }: { data: ReportData; from: strin
                             [t('profit.revenue.optionalServices'), cny(summary.revenue.optionalServicesMinor)],
                             [t('profit.revenue.shipping'), cny(summary.revenue.shippingMinor)],
                             [t('profit.revenue.storage'), cny(summary.revenue.storageMinor)],
+                            [t('profit.revenue.extraCharges'), cny(summary.revenue.extraChargesMinor ?? '0')],
                             [t('profit.revenue.fxSpread'), cny(summary.revenue.fxSpreadMinor)],
                             [t('profit.revenue.discounts'), `− ${cny(summary.revenue.discountsMinor)}`],
                         ]}

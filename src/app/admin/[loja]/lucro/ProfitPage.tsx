@@ -333,6 +333,7 @@ function revenueRows(data: ProfitSummary, t: T) {
         { label: t('profit.revenue.optionalServices'), value: cny(data.revenue.optionalServicesMinor) },
         { label: t('profit.revenue.shipping'), value: cny(data.revenue.shippingMinor) },
         { label: t('profit.revenue.storage'), value: cny(data.revenue.storageMinor) },
+        { label: t('profit.revenue.extraCharges'), value: cny(data.revenue.extraChargesMinor ?? '0') },
         {
             label: t('profit.revenue.fxSpread'),
             value:
