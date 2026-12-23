@@ -83,6 +83,7 @@ export const STAGE_LINKS: Record<WorkQueueStageKey, string> = {
     packagesInTransit: '/admin/pacotes?fila=transit',
     ordersAwaitingCustomerApproval: '/admin/pedidos?status=AWAITING_CUSTOMER_APPROVAL',
     ordersAwaitingPayment: '/admin/pedidos?status=UNPAID',
+    preSaleBalancesDue: '/admin/pre-vendas',
     ordersUnpacked: '/admin/sem-pacote',
     packagesAwaitingFreightPayment: '/admin/pacotes?fila=freight',
 };

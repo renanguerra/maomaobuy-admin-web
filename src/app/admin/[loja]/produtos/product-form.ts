@@ -7,6 +7,10 @@ import { slugify } from '../categorias/slugify';
 /** Prazo sugerido ao marcar "sob demanda" — o mesmo padrão do backend. */
 export const DEFAULT_ON_DEMAND_LEAD_DAYS = 4;
 
+/** Sinal e limite sugeridos ao ligar o sinal numa pré-venda. */
+export const DEFAULT_DEPOSIT_PERCENT = 50;
+export const DEFAULT_DEPOSIT_UNIT_LIMIT = 2;
+
 export interface ProductFormValues {
     /** Fixo: vem da tela (criação) ou do produto (edição). */
     kind: ProductKind;
@@ -41,6 +45,10 @@ export interface ProductFormValues {
     isPreSale: boolean;
     /** `YYYY-MM-DD`, como o `<input type="date">` entrega e o backend espera. */
     releaseDate: string;
+    /** Sinal da pré-venda em % inteiro; vazio = paga tudo na reserva. */
+    depositPercent: string;
+    /** Limite por cliente; vazio = sem limite. */
+    maxUnitsPerCustomer: string;
     isOnDemand: boolean;
     /** Dias até o armazém; string porque vem de um `<input type="number">`. */
     onDemandLeadDays: string;
@@ -108,6 +116,8 @@ const EMPTY: ProductFormValues = {
     customsElectricMagnetic: '',
     isPreSale: false,
     releaseDate: '',
+    depositPercent: '',
+    maxUnitsPerCustomer: '',
     isOnDemand: false,
     onDemandLeadDays: String(DEFAULT_ON_DEMAND_LEAD_DAYS),
     coinPrice: '',
@@ -154,6 +164,8 @@ function fromProduct(product: AdminProduct): ProductFormValues {
             product.customsElectricMagnetic === true ? 'YES' : product.customsElectricMagnetic === false ? 'NO' : '',
         isPreSale: product.isPreSale,
         releaseDate: product.releaseDate ?? '',
+        depositPercent: product.depositBasisPoints ? String(product.depositBasisPoints / 100) : '',
+        maxUnitsPerCustomer: product.maxUnitsPerCustomer ? String(product.maxUnitsPerCustomer) : '',
         isOnDemand: product.isOnDemand,
         onDemandLeadDays: String(product.onDemandLeadDays ?? DEFAULT_ON_DEMAND_LEAD_DAYS),
         coinPrice: product.coinPrice ? String(product.coinPrice) : '',
@@ -292,6 +304,12 @@ export function toProductPayload(values: ProductFormValues) {
         // Fora da pré-venda a data não é enviada em branco: o backend recusa
         // string vazia e apaga a data sozinho quando a pré-venda cai.
         releaseDate: isStore && values.isPreSale ? values.releaseDate : undefined,
+        // Sinal: só pré-venda que também vende no varejo.
+        depositBasisPoints:
+            isStore && values.isPreSale && values.salesChannel !== 'WHOLESALE_ONLY' && values.depositPercent
+                ? Math.round(Number(values.depositPercent) * 100)
+                : null,
+        maxUnitsPerCustomer: isStore && values.maxUnitsPerCustomer ? Number(values.maxUnitsPerCustomer) : null,
         isOnDemand: isStore && values.isOnDemand,
         onDemandLeadDays: isStore && values.isOnDemand ? Number(values.onDemandLeadDays) : undefined,
         // Moedas só na Coin Shop; nos outros tipos `null` (o backend recusa valor).

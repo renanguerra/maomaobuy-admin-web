@@ -13,6 +13,7 @@ export type MenuItemKey =
     | 'productRequests'
     | 'b2bQuotes'
     | 'b2bReceivables'
+    | 'preSaleReceivables'
     | 'suppliers'
     | 'products'
     | 'coinShop'

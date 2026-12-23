@@ -284,6 +284,10 @@ export interface AdminProduct {
     /** Pré-venda e o dia de lançamento anunciado (`YYYY-MM-DD`), sempre juntos. */
     isPreSale: boolean;
     releaseDate: string | null;
+    /** Sinal da pré-venda em pontos-base (5000 = 50%); `null` = paga tudo na reserva. */
+    depositBasisPoints?: number | null;
+    /** Limite de unidades por cliente do varejo; `null` = sem limite. */
+    maxUnitsPerCustomer?: number | null;
     /** Sob demanda e o prazo até o armazém, em dias, sempre juntos. */
     isOnDemand: boolean;
     onDemandLeadDays: number | null;
@@ -638,6 +642,8 @@ export interface AdminOrder {
     changeLogs: AdminOrderChangeLog[];
     /** Sinal e saldo, só em pedido de proposta B2B (fase 3). */
     b2b?: AdminOrderB2b;
+    /** Só em pré-venda do varejo com sinal. */
+    deposit?: AdminOrderDeposit;
     /**
      * Só em pedido de outra loja (fase 5): total na moeda da loja e a cotação
      * CNY → moeda congelada no fechamento. Ausente na BR e em API antiga.
@@ -645,6 +651,35 @@ export interface AdminOrder {
     charge?: { currency: string; amountMinor: string; cnyRate: string };
     /** Só fora da BR: empresa vendedora da loja; `null` sem vendedora cadastrada. */
     seller?: { legalName: string; countryCode: string; email: string } | null;
+}
+
+/** Sinal e restante de uma pré-venda do varejo. */
+export interface AdminOrderDeposit {
+    depositAmountMinor: string;
+    depositPaidAt: string | null;
+    /** O que falta; `'0'` depois de quitado ou cancelado. */
+    balanceDueMinor: string;
+    /** `null` enquanto o item não chegou: o prazo abre ao liberar no armazém. */
+    balanceDueAt: string | null;
+    balanceDueDays: number;
+    overdue: boolean;
+    graceEndsAt: string | null;
+}
+
+/** Linha de `GET /orders/pre-sale-receivables`. */
+export interface PreSaleReceivable {
+    orderId: string;
+    orderStatus: string;
+    customer: { id: string; name: string; email: string };
+    productName: string;
+    quantity: number;
+    depositAmountMinor: string;
+    depositPaidAt: string | null;
+    balanceDueMinor: string;
+    balanceDueAt: string | null;
+    overdue: boolean;
+    /** A tolerância acabou: já dá para cancelar e devolver o sinal. */
+    graceEnded: boolean;
 }
 
 /** Bloco B2B do pedido no painel (fase 3). */
@@ -1632,6 +1667,7 @@ export type WorkQueueStageKey =
     | 'packagesInTransit'
     | 'ordersAwaitingCustomerApproval'
     | 'ordersAwaitingPayment'
+    | 'preSaleBalancesDue'
     | 'ordersUnpacked'
     | 'packagesAwaitingFreightPayment';
 

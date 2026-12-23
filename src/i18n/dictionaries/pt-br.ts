@@ -92,6 +92,27 @@ export const ptBR = {
         backToPackages: 'Ver pacotes da loja',
         noAccessBody: 'A loja "{{store}}" não existe ou esta conta não tem acesso a ela. Escolha uma das suas lojas:',
     },
+    preSaleReceivables: {
+        title: 'Pré-vendas a receber',
+        description:
+            'O que falta pagar das pré-vendas com sinal. O prazo do cliente começa quando você libera o item no armazém. Nada é cancelado sozinho: passada a tolerância, cancele no pedido e o sinal volta ao saldo do cliente.',
+        listTitle: 'Restantes em aberto',
+        sum: 'Total: {{amount}} · pedidos: {{count}}',
+        scopes: { all: 'Tudo', waiting: 'Esperando chegar', due: 'No prazo', overdue: 'Vencidos' },
+        columns: {
+            order: 'Pedido',
+            product: 'Produto',
+            customer: 'Cliente',
+            balance: 'Restante',
+            due: 'Vence em',
+        },
+        depositPaid: 'sinal {{amount}} em {{date}}',
+        notArrived: 'Ainda não chegou',
+        overdue: 'Vencido',
+        graceEnded: 'Pode cancelar',
+        empty: 'Nenhum restante em aberto aqui.',
+        loadError: 'Não foi possível carregar as pré-vendas a receber.',
+    },
     b2bQuotes: {
         title: 'Cotações B2B',
         description:
@@ -292,7 +313,8 @@ export const ptBR = {
         search: 'Buscar ou colar o código de um pedido, envio, cliente ou produto',
         freight: {
             title: 'Cotar frete',
-            description: 'O que cada modalidade ativa mostraria no site, com o custo. Medidas zeradas = sem volumétrico.',
+            description:
+                'O que cada modalidade ativa mostraria no site, com o custo. Medidas zeradas = sem volumétrico.',
             submit: 'Cotar',
             allLines: 'Ver todas as linhas',
             none: 'Nenhuma modalidade ativa para este volume.',
@@ -369,7 +391,8 @@ export const ptBR = {
             dashboard: 'Início',
             productRequests: 'Encomendas',
             b2bQuotes: 'Cotações de atacado',
-            b2bReceivables: 'Sinais e saldos',
+            b2bReceivables: 'Sinais do atacado',
+            preSaleReceivables: 'Pré-vendas a receber',
             storesOverview: 'Visão das lojas',
             storeSettingValues: 'Configurações',
             storeFreight: 'Modalidades da loja',
@@ -578,6 +601,7 @@ export const ptBR = {
             packagesInTransit: 'Rastreio parado',
             ordersAwaitingCustomerApproval: 'Aprovar novo valor',
             ordersAwaitingPayment: 'Pagar pedido',
+            preSaleBalancesDue: 'Pagar restante da pré-venda',
             ordersUnpacked: 'No armazém sem pacote',
             packagesAwaitingFreightPayment: 'Pagar frete',
         },
@@ -1363,6 +1387,11 @@ export const ptBR = {
                 checkboxHint: 'O cliente vê um selo "Pré-venda" no card e na página do produto.',
                 releaseDate: 'Data de lançamento',
                 releaseDateHint: 'Obrigatória em pré-venda. É a data anunciada pela marca, mostrada ao cliente.',
+                deposit: 'Aceitar sinal: o cliente paga uma parte agora e o restante quando o produto chegar',
+                depositPercent: 'Sinal (%)',
+                depositPercentHint: 'De 10 a 90. Só no varejo; o cliente também pode pagar tudo de uma vez.',
+                maxUnits: 'Limite por cliente (unidades)',
+                maxUnitsHint: 'Soma as compras dele deste produto. Só no varejo; vazio = sem limite.',
             },
             onDemand: {
                 title: 'Sob demanda',
@@ -1651,6 +1680,18 @@ export const ptBR = {
                 legalName: 'Razão social',
                 country: 'País',
                 email: 'E-mail',
+            },
+            deposit: {
+                title: 'Pré-venda com sinal',
+                amount: 'Sinal',
+                paidAt: 'Sinal pago em',
+                dueAt: 'Restante vence em',
+                dueOnArrival: '{{days}} dias depois de liberar no armazém',
+                balance: 'Restante',
+                nothingDue: 'Pago',
+                overdue:
+                    'O prazo venceu. A tolerância vai até {{date}}; depois disso, você pode cancelar e o sinal volta ao saldo do cliente.',
+                blocked: 'Os itens só entram em envio depois do restante pago. O cliente pode pagar antes da chegada.',
             },
             b2b: {
                 title: 'Sinal e saldo',
@@ -2104,7 +2145,8 @@ export const ptBR = {
                 AWAITING_FREIGHT_QUOTE: 'Definir o frete: pela tabela ou pela cotação da transportadora.',
                 AWAITING_FREIGHT_PAYMENT: 'Com o cliente: ele precisa pagar o frete. Nada a fazer por enquanto.',
                 AWAITING_FREIGHT_DIFFERENCE: 'Com o cliente: ele precisa pagar a diferença do frete.',
-                READY_FOR_DISPATCH: 'Despachar pela linha paga: criar o envio na transportadora ou informar o rastreio.',
+                READY_FOR_DISPATCH:
+                    'Despachar pela linha paga: criar o envio na transportadora ou informar o rastreio.',
                 SHIPPED: 'Com a transportadora. Acompanhar o rastreio.',
                 IN_TRANSIT: 'Com a transportadora. Acompanhar o rastreio.',
                 CUSTOMS: 'Na alfândega. Acompanhar e avisar o cliente se houver imposto a pagar.',

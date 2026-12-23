@@ -3,6 +3,7 @@ import {
     BadgePercent,
     Boxes,
     Building2,
+    CalendarClock,
     ChartColumn,
     ClipboardList,
     Coins,
@@ -88,6 +89,7 @@ const ITEMS: Readonly<Record<MenuItemKey, MenuItem>> = {
     finance: { key: 'finance', href: '/admin/financeiro', icon: Undo2, badge: 'finance' },
     topUps: { key: 'topUps', href: '/admin/recargas', icon: ArrowDownToLine },
     b2bReceivables: { key: 'b2bReceivables', href: '/admin/b2b/a-receber', icon: HandCoins },
+    preSaleReceivables: { key: 'preSaleReceivables', href: '/admin/pre-vendas', icon: CalendarClock },
     paymentMethods: { key: 'paymentMethods', href: '/admin/meios-de-pagamento', icon: CreditCard },
     storeFreight: { key: 'storeFreight', href: '/admin/ajustes/frete', icon: Truck },
     storeSettingValues: { key: 'storeSettingValues', href: '/admin/ajustes', icon: SlidersHorizontal },
@@ -126,7 +128,7 @@ const STORE_GROUPS: readonly MenuGroup[] = [
     },
     { key: 'promotion', icon: Megaphone, members: ['sale', 'siteNotices', 'storefrontFeedbacks', 'coupons'] },
     { key: 'freight', icon: Truck, members: ['freight'] },
-    { key: 'finance', icon: Wallet, members: ['profit', 'finance', 'topUps', 'b2bReceivables'] },
+    { key: 'finance', icon: Wallet, members: ['profit', 'finance', 'topUps', 'preSaleReceivables', 'b2bReceivables'] },
 ];
 
 /** Engrenagem do rodapé da loja: uma linha, telas em abas. */
@@ -185,8 +187,19 @@ const ITEM_FEATURE: Partial<Record<MenuItemKey, string>> = {
  * (`POST /orders/for-user` responde 404 nas outras lojas). Box e "Leve junto"
  * também são da BR (fase 4, A3: fora da BR só produto de loja entra em listing).
  */
-const BR_ONLY_ITEMS: ReadonlySet<MenuItemKey> = new Set<MenuItemKey>(['coupons', 'boxes', 'checkoutAddons']);
-const BR_ONLY_PATHS = ['/admin/cupons', '/admin/pedidos/novo', '/admin/boxes', '/admin/leve-junto'];
+const BR_ONLY_ITEMS: ReadonlySet<MenuItemKey> = new Set<MenuItemKey>([
+    'coupons',
+    'boxes',
+    'checkoutAddons',
+    'preSaleReceivables',
+]);
+const BR_ONLY_PATHS = [
+    '/admin/cupons',
+    '/admin/pedidos/novo',
+    '/admin/boxes',
+    '/admin/leve-junto',
+    '/admin/pre-vendas',
+];
 
 export function itemHasFeature(key: MenuItemKey, features: Record<string, boolean> | null): boolean {
     const feature = ITEM_FEATURE[key];
@@ -228,8 +241,7 @@ export function allMenuEntries(context: MenuContext): MenuEntry[] {
 /** O grupo cuja aba é esta tela exata (`/admin/produtos`, não `/admin/produtos/12`); nulo sem abas. */
 export function hubEntryOfPath(entries: readonly MenuEntry[], logicalPath: string): MenuEntry | null {
     return (
-        entries.find((entry) => entry.items.length > 1 && entry.items.some((item) => item.href === logicalPath)) ??
-        null
+        entries.find((entry) => entry.items.length > 1 && entry.items.some((item) => item.href === logicalPath)) ?? null
     );
 }
 

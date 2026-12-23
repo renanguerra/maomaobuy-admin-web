@@ -10,7 +10,13 @@ import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { cny, type AdminCategory } from '@/types/api';
-import { DEFAULT_ON_DEMAND_LEAD_DAYS, MAX_WHOLESALE_TIERS, type ProductForm } from './product-form';
+import {
+    DEFAULT_DEPOSIT_PERCENT,
+    DEFAULT_DEPOSIT_UNIT_LIMIT,
+    DEFAULT_ON_DEMAND_LEAD_DAYS,
+    MAX_WHOLESALE_TIERS,
+    type ProductForm,
+} from './product-form';
 
 export interface ProductFormFieldsProps {
     form: ProductForm;
@@ -575,7 +581,7 @@ export function ProductFormFields({
                                     isPreSale: next === 'PRESALE',
                                     isOnDemand: next === 'ON_DEMAND',
                                     // O backend apaga a data fora da pré-venda; a tela também.
-                                    ...(next === 'PRESALE' ? {} : { releaseDate: '' }),
+                                    ...(next === 'PRESALE' ? {} : { releaseDate: '', depositPercent: '' }),
                                     ...(next === 'ON_DEMAND'
                                         ? {
                                               onDemandLeadDays:
@@ -613,6 +619,52 @@ export function ProductFormFields({
                                 value={values.onDemandLeadDays}
                             />
                         )}
+                    </div>
+                    {values.isPreSale && values.salesChannel !== 'WHOLESALE_ONLY' && (
+                        <div className="mt-4">
+                            <Checkbox
+                                checked={values.depositPercent !== ''}
+                                label={t('products.new.preSale.deposit')}
+                                onChange={() =>
+                                    patch(
+                                        values.depositPercent !== ''
+                                            ? { depositPercent: '' }
+                                            : {
+                                                  depositPercent: String(DEFAULT_DEPOSIT_PERCENT),
+                                                  maxUnitsPerCustomer:
+                                                      values.maxUnitsPerCustomer || String(DEFAULT_DEPOSIT_UNIT_LIMIT),
+                                              },
+                                    )
+                                }
+                            />
+                        </div>
+                    )}
+                    <div className="mt-4 grid gap-4 md:grid-cols-2">
+                        {values.isPreSale &&
+                            values.salesChannel !== 'WHOLESALE_ONLY' &&
+                            values.depositPercent !== '' && (
+                                <Input
+                                    hint={t('products.new.preSale.depositPercentHint')}
+                                    label={t('products.new.preSale.depositPercent')}
+                                    max={90}
+                                    min={10}
+                                    onChange={(event) => patch({ depositPercent: event.target.value || '0' })}
+                                    required
+                                    step={1}
+                                    type="number"
+                                    value={values.depositPercent}
+                                />
+                            )}
+                        <Input
+                            hint={t('products.new.preSale.maxUnitsHint')}
+                            label={t('products.new.preSale.maxUnits')}
+                            max={99}
+                            min={1}
+                            onChange={(event) => patch({ maxUnitsPerCustomer: event.target.value })}
+                            step={1}
+                            type="number"
+                            value={values.maxUnitsPerCustomer}
+                        />
                     </div>
                     <p className="mt-3 mb-0 text-sm text-muted dark:text-night-muted">
                         {values.isPreSale
