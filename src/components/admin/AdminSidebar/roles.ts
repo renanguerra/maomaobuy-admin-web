@@ -33,6 +33,7 @@ const WRITE_ROLES: Partial<Record<MenuItemKey, readonly string[]>> = {
     finance: ['FINANCE'],
     topUps: ['FINANCE'],
     paymentMethods: ['FINANCE'],
+    companyPayments: ['FINANCE'],
     admins: [],
     settings: [],
     // Cadastros da empresa (fase 5): o backend é só SUPERADMIN.

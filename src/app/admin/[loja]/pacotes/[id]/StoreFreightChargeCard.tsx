@@ -158,7 +158,7 @@ function ChargeRow({
             </div>
             <p className="mt-1 mb-0 text-xs text-muted dark:text-night-muted">
                 {label('method', charge.method)} ·{' '}
-                {charge.installments > 1
+                {charge.installments > 1 || charge.installmentFeeMinor !== '0'
                     ? t('packages.detail.storeFreight.installments', {
                           count: charge.installments,
                           fee: moneyInCurrency(charge.installmentFeeMinor, charge.currency),
