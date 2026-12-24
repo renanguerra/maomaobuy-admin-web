@@ -1661,6 +1661,7 @@ export type WorkQueueStageKey =
     | 'packagesToDispatch'
     | 'packagesException'
     | 'productRequestsNew'
+    | 'customerReviewsNew'
     | 'refundRequests'
     | 'ordersWithSeller'
     | 'ordersInboundToWarehouse'

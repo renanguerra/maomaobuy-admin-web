@@ -21,6 +21,7 @@ const BADGE_STAGES = {
     orders: ['ordersToReview', 'ordersToPurchase', 'ordersInWarehouse', 'ordersRefundToConfirm'],
     packages: ['packagesDraft', 'packagesToReview', 'packagesToQuote', 'packagesToDispatch', 'packagesException'],
     productRequests: ['productRequestsNew'],
+    reviews: ['customerReviewsNew'],
     finance: ['refundRequests'],
 } as const satisfies Record<string, readonly WorkQueueStageKey[]>;
 

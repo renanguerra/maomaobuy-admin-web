@@ -37,4 +37,23 @@ export interface CategoryShortcut {
     productCount: number;
 }
 
-export type StorefrontImageTarget = 'FEEDBACK' | 'CATEGORY';
+export type CustomerReviewStatus = 'PENDING' | 'PUBLISHED' | 'HIDDEN';
+
+/** Avaliação de quem recebeu (`/customer-reviews`). */
+export interface CustomerReview {
+    id: string;
+    source: 'SITE' | 'WHATSAPP' | 'INSTAGRAM';
+    status: CustomerReviewStatus;
+    rating: number;
+    body: string;
+    displayName: string;
+    /** `AAAA-MM-DD`. */
+    receivedOn: string;
+    image: { key: string; url: string | null };
+    package: { id: string; packageCode: string } | null;
+    authorizedAt: string | null;
+    authorizationNote: string | null;
+    createdAt: string;
+}
+
+export type StorefrontImageTarget = 'FEEDBACK' | 'CATEGORY' | 'REVIEW';
