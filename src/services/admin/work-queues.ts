@@ -77,6 +77,7 @@ export const STAGE_LINKS: Record<WorkQueueStageKey, string> = {
     packagesToDispatch: '/admin/pacotes?fila=dispatch',
     packagesException: '/admin/pacotes?fila=exception',
     productRequestsNew: '/admin/pedidos-de-produto',
+    customerReviewsNew: '/admin/vitrine/feedbacks',
     refundRequests: '/admin/financeiro',
     ordersWithSeller: '/admin/pedidos?fila=seller',
     ordersInboundToWarehouse: '/admin/pedidos?fila=seller',

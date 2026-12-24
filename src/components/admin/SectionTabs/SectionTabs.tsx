@@ -66,7 +66,7 @@ export function SectionTabs({ label, tabs }: SectionTabsProps) {
                         <button
                             aria-controls={`${baseId}-panel-${tab.key}`}
                             aria-selected={selected}
-                            className={`min-h-12 shrink-0 cursor-pointer border-0 border-b-2 bg-transparent px-0 text-sm font-semibold whitespace-nowrap transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-400 ${
+                            className={`min-h-12 shrink-0 -mx-2 cursor-pointer rounded-t-md border-0 border-b-2 bg-transparent px-2 text-sm font-semibold whitespace-nowrap transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-400 ${
                                 selected
                                     ? 'border-primary text-ink dark:border-night-accent dark:text-night-text'
                                     : 'border-transparent text-muted hover:text-ink dark:text-night-muted dark:hover:text-night-text'

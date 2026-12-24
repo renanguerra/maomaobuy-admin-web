@@ -77,7 +77,12 @@ const ITEMS: Readonly<Record<MenuItemKey, MenuItem>> = {
     suppliers: { key: 'suppliers', href: '/admin/empresa/fornecedores', icon: Contact },
     sale: { key: 'sale', href: '/admin/destaques', icon: BadgePercent },
     siteNotices: { key: 'siteNotices', href: '/admin/avisos', icon: Megaphone },
-    storefrontFeedbacks: { key: 'storefrontFeedbacks', href: '/admin/vitrine/feedbacks', icon: MessageSquareQuote },
+    storefrontFeedbacks: {
+        key: 'storefrontFeedbacks',
+        href: '/admin/vitrine/feedbacks',
+        icon: MessageSquareQuote,
+        badge: 'reviews',
+    },
     coupons: { key: 'coupons', href: '/admin/cupons', icon: TicketPercent },
     freight: {
         key: 'freight',
