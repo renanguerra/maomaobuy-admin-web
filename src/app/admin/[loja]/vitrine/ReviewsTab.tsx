@@ -11,10 +11,8 @@ import { useAdminStore } from '@/components/admin/StoreContext';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
-import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
-import { Textarea } from '@/components/ui/Textarea';
 import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { refreshPendingCounts } from '@/services/admin/pending-counts';
@@ -35,15 +33,9 @@ function dayLabel(day: string) {
     return day.split('-').reverse().join('/');
 }
 
-/** Hoje no fuso de quem usa o painel, no formato do campo de data. */
-function today() {
-    const now = new Date();
-    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-}
-
 /**
  * Avaliações da home ("Chegou na mão"): aprovar as que o cliente manda pelo
- * site e cadastrar o que ele mandou por WhatsApp ou Instagram. O que o cliente
+ * site e cadastrar o print do que ele mandou por WhatsApp ou Instagram. O que o cliente
  * escreveu no site não se edita, só se publica ou oculta.
  */
 export function ReviewsTab() {
@@ -101,7 +93,9 @@ export function ReviewsTab() {
     async function remove(review: CustomerReview) {
         const confirmed = await confirm({
             title: t('storefront.reviews.removeTitle'),
-            description: t('storefront.reviews.removeConfirm', { name: review.displayName }),
+            description: review.displayName
+                ? t('storefront.reviews.removeConfirm', { name: review.displayName })
+                : t('storefront.reviews.removeImageConfirm'),
             confirmLabel: t('common.actions.delete'),
             tone: 'danger',
         });
@@ -146,22 +140,31 @@ export function ReviewsTab() {
                             <a href={review.image.url} rel="noopener noreferrer" target="_blank">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
-                                    alt={t('storefront.reviews.photoAlt', { name: review.displayName })}
-                                    className="aspect-[4/3] w-full object-cover"
+                                    alt={
+                                        review.displayName
+                                            ? t('storefront.reviews.photoAlt', { name: review.displayName })
+                                            : t('storefront.reviews.imageAlt')
+                                    }
+                                    className={`aspect-[4/3] w-full bg-surface dark:bg-night-surface ${review.body ? 'object-cover' : 'object-contain'}`}
                                     src={review.image.url}
                                 />
                             </a>
                         )}
                         <div className="flex flex-1 flex-col gap-2 p-4 text-sm">
                             <div className="flex items-center justify-between gap-2">
-                                <Stars rating={review.rating} />
+                                {review.rating !== null && <Stars rating={review.rating} />}
                                 <StatusPill tone={TONES[review.status]}>
                                     {t(`storefront.reviews.status.${review.status}`)}
                                 </StatusPill>
                             </div>
-                            <p className="m-0 break-words whitespace-pre-wrap">{review.body}</p>
+                            {review.body && <p className="m-0 break-words whitespace-pre-wrap">{review.body}</p>}
                             <p className="m-0 text-xs text-muted dark:text-night-muted">
-                                <strong>{review.displayName}</strong> · {dayLabel(review.receivedOn)} ·{' '}
+                                {review.displayName && (
+                                    <>
+                                        <strong>{review.displayName}</strong> ·{' '}
+                                    </>
+                                )}
+                                {dayLabel(review.receivedOn)} ·{' '}
                                 {review.package ? (
                                     <Link
                                         className="text-primary dark:text-night-accent"
@@ -207,7 +210,11 @@ export function ReviewsTab() {
                                     </Button>
                                 )}
                                 <Button
-                                    aria-label={t('storefront.reviews.removeAria', { name: review.displayName })}
+                                    aria-label={
+                                        review.displayName
+                                            ? t('storefront.reviews.removeAria', { name: review.displayName })
+                                            : t('storefront.reviews.removeTitle')
+                                    }
                                     className="ml-auto"
                                     disabled={busy === review.id}
                                     iconOnly
@@ -254,7 +261,11 @@ function Stars({ rating }: { rating: number }) {
     );
 }
 
-/** Cadastro à mão do que o cliente mandou por mensagem. */
+/**
+ * Cadastro à mão: só a imagem. O print já é a mensagem do cliente, então aqui não
+ * se digita texto nem se dá nota por ele. Na avaliação antiga que tem texto e nota, eles
+ * ficam como estão.
+ */
 function ReviewDialog({
     review,
     onClose,
@@ -273,7 +284,6 @@ function ReviewDialog({
         event.preventDefault();
         if (!imageKey) return setError(t('storefront.reviews.photoRequired'));
         const data = new FormData(event.currentTarget);
-        const text = (name: string) => String(data.get(name) ?? '').trim();
         const authorized = data.get('authorized') === 'on';
         setBusy(true);
         setError(undefined);
@@ -281,14 +291,9 @@ function ReviewDialog({
             const saved = await api<CustomerReview>(review ? `/customer-reviews/${review.id}` : '/customer-reviews', {
                 method: review ? 'PATCH' : 'POST',
                 body: JSON.stringify({
-                    source: text('source'),
+                    source: data.get('source'),
                     imageKey,
-                    rating: Number(text('rating')),
-                    body: text('body'),
-                    displayName: text('displayName'),
-                    receivedOn: text('receivedOn'),
                     authorized,
-                    authorizationNote: text('authorizationNote') || null,
                     // Chegou a autorização que faltava: publica no mesmo passo.
                     ...(review && authorized && !review.authorizedAt ? { status: 'PUBLISHED' } : {}),
                 }),
@@ -316,21 +321,20 @@ function ReviewDialog({
             }
             onClose={onClose}
             open
-            size="large"
             title={t(review ? 'storefront.reviews.editTitle' : 'storefront.reviews.new')}
         >
-            <form className="grid gap-4 sm:grid-cols-2" id="review-form" onSubmit={handleSubmit}>
-                <div className="sm:row-span-4">
-                    <ImageUploadField
-                        currentUrl={review?.image.url ?? null}
-                        hint={t('storefront.reviews.photoHint')}
-                        label={t('storefront.reviews.photo')}
-                        onBusyChange={setBusy}
-                        onError={setError}
-                        onUploaded={setImageKey}
-                        target="REVIEW"
-                    />
-                </div>
+            <form className="grid gap-4" id="review-form" onSubmit={handleSubmit}>
+                <ImageUploadField
+                    aspect="portrait"
+                    contain
+                    currentUrl={review?.image.url ?? null}
+                    hint={t('storefront.reviews.photoHint')}
+                    label={t('storefront.reviews.photo')}
+                    onBusyChange={setBusy}
+                    onError={setError}
+                    onUploaded={setImageKey}
+                    target="REVIEW"
+                />
                 <Select
                     defaultValue={review?.source ?? 'WHATSAPP'}
                     label={t('storefront.reviews.sourceLabel')}
@@ -340,65 +344,14 @@ function ReviewDialog({
                         label: t(`storefront.reviews.source.${value}`),
                     }))}
                 />
-                <Input
-                    defaultValue={review?.displayName ?? ''}
-                    hint={t('storefront.reviews.nameHint')}
-                    label={t('storefront.reviews.name')}
-                    maxLength={60}
-                    minLength={2}
-                    name="displayName"
-                    required
-                />
-                <Select
-                    defaultValue={review ? String(review.rating) : ''}
-                    hint={t('storefront.reviews.ratingHint')}
-                    label={t('storefront.reviews.rating')}
-                    name="rating"
-                    required
-                    options={[
-                        { value: '', label: t('storefront.reviews.ratingChoose'), disabled: true },
-                        ...[5, 4, 3, 2, 1].map((rating) => ({
-                            value: String(rating),
-                            label: t('storefront.reviews.ratingValue', { rating }),
-                        })),
-                    ]}
-                />
-                <Input
-                    defaultValue={review?.receivedOn ?? today()}
-                    hint={t('storefront.reviews.receivedOnHint')}
-                    label={t('storefront.reviews.receivedOn')}
-                    max={today()}
-                    name="receivedOn"
-                    required
-                    type="date"
-                />
-                <Textarea
-                    defaultValue={review?.body ?? ''}
-                    fieldClassName="sm:col-span-2"
-                    hint={t('storefront.reviews.bodyHint')}
-                    label={t('storefront.reviews.body')}
-                    maxLength={600}
-                    minLength={3}
-                    name="body"
-                    required
-                />
                 <Checkbox
-                    className="sm:col-span-2"
                     defaultChecked={Boolean(review?.authorizedAt)}
                     description={t('storefront.reviews.authorizedHint')}
                     label={t('storefront.reviews.authorized')}
                     name="authorized"
                 />
-                <Input
-                    defaultValue={review?.authorizationNote ?? ''}
-                    fieldClassName="sm:col-span-2"
-                    hint={t('storefront.reviews.authorizationNoteHint')}
-                    label={t('storefront.feedbacks.authorizationNote')}
-                    maxLength={300}
-                    name="authorizationNote"
-                />
                 {error && (
-                    <Alert className="sm:col-span-2" tone="danger">
+                    <Alert tone="danger">
                         <p>{error}</p>
                     </Alert>
                 )}

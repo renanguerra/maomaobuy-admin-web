@@ -21,6 +21,8 @@ interface ImageUploadFieldProps {
     /** URL da imagem já salva, para a prévia. */
     currentUrl: string | null;
     aspect?: 'square' | 'portrait' | 'wide';
+    /** Mostra a imagem inteira na prévia, para a que o site não corta. */
+    contain?: boolean;
     onUploaded: (key: string) => void;
     onError: (message: string) => void;
     onBusyChange?: (busy: boolean) => void;
@@ -37,6 +39,7 @@ export function ImageUploadField({
     hint,
     currentUrl,
     aspect = 'square',
+    contain = false,
     onUploaded,
     onError,
     onBusyChange,
@@ -90,7 +93,11 @@ export function ImageUploadField({
                 {preview ? (
                     // Prévia local (`blob:`) ou do bucket público: o otimizador do Next não serve nenhum dos dois.
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img alt="" className="h-full w-full object-cover" src={preview} />
+                    <img
+                        alt=""
+                        className={`h-full w-full ${contain ? 'object-contain' : 'object-cover'}`}
+                        src={preview}
+                    />
                 ) : (
                     <span className="grid h-full place-items-center p-3 text-center text-xs text-muted dark:text-night-muted">
                         {t('storefront.image.empty')}

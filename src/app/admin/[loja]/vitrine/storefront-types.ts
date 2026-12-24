@@ -44,9 +44,10 @@ export interface CustomerReview {
     id: string;
     source: 'SITE' | 'WHATSAPP' | 'INSTAGRAM';
     status: CustomerReviewStatus;
-    rating: number;
-    body: string;
-    displayName: string;
+    /** Nota, texto e nome: nulos quando o cadastro é só a imagem. */
+    rating: number | null;
+    body: string | null;
+    displayName: string | null;
     /** `AAAA-MM-DD`. */
     receivedOn: string;
     image: { key: string; url: string | null };
