@@ -4038,7 +4038,7 @@ export const ptBR = {
         reviews: {
             title: 'Avaliações',
             description:
-                'Bloco “Chegou na mão” da home, com as 9 mais recentes. O cliente avalia pelo envio entregue e você aprova aqui. Do WhatsApp ou Instagram, basta subir o print da mensagem.',
+                'Bloco “Quem já recebeu” da home, com as 9 mais recentes. O cliente avalia pelo envio entregue e você aprova aqui. Do WhatsApp ou Instagram, basta subir o print da mensagem.',
             new: 'Adicionar print',
             editTitle: 'Editar print',
             empty: 'Nenhuma avaliação nesta situação.',
@@ -4058,7 +4058,11 @@ export const ptBR = {
             photoHint: 'Aparece inteiro no site, sem corte. Cubra nome, telefone, endereço e CPF antes de enviar.',
             photoRequired: 'Envie a imagem.',
             ratingValue: '{{rating}} de 5 estrelas',
-            authorized: 'O cliente autorizou publicar no site',
+            package: 'Envio do cliente (opcional)',
+            packageHint: 'O site mostra só o primeiro nome, a cidade, a data de chegada e o fim do código.',
+            packagePlaceholder: 'Nome do cliente, código ou produto',
+            packageNoResults: 'Nenhum envio entregue encontrado.',
+            authorized: 'O cliente autorizou publicar no site, com o primeiro nome e a cidade',
             authorizedHint: 'Marcado, vai ao site ao salvar. Sem marcar, fica em “Para aprovar”.',
             removeTitle: 'Excluir avaliação',
             removeConfirm: 'A avaliação de {{name}} sai do site e a foto é apagada. Não dá para desfazer.',

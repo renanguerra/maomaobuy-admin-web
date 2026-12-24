@@ -48,6 +48,8 @@ export interface CustomerReview {
     rating: number | null;
     body: string | null;
     displayName: string | null;
+    /** "Fortaleza, CE", do envio vinculado. Ausente em API antiga. */
+    city?: string | null;
     /** `AAAA-MM-DD`. */
     receivedOn: string;
     image: { key: string; url: string | null };

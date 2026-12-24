@@ -3902,7 +3902,7 @@ export const zhHans: Messages = {
         reviews: {
             title: '评价',
             description:
-                '首页“Chegou na mão”区块，显示最新 9 条。客户在已送达的包裹页面评价，您在此审核。WhatsApp 或 Instagram 的反馈只需上传聊天截图。',
+                '首页“Quem já recebeu”区块，显示最新 9 条。客户在已送达的包裹页面评价，您在此审核。WhatsApp 或 Instagram 的反馈只需上传聊天截图。',
             new: '添加截图',
             editTitle: '编辑截图',
             empty: '此状态下没有评价。',
@@ -3922,7 +3922,11 @@ export const zhHans: Messages = {
             photoHint: '网站完整显示，不裁剪。上传前请遮住姓名、电话、地址和 CPF。',
             photoRequired: '请上传图片。',
             ratingValue: '{{rating}} 星（满分 5 星）',
-            authorized: '客户已授权在网站发布',
+            package: '客户的包裹（可选）',
+            packageHint: '网站只显示名字（不含姓氏）、城市、送达日期和编号末尾。',
+            packagePlaceholder: '客户姓名、编号或商品',
+            packageNoResults: '没有找到已送达的包裹。',
+            authorized: '客户已授权在网站发布，并显示名字和城市',
             authorizedHint: '勾选后保存即上线；未勾选则留在“待审核”。',
             removeTitle: '删除评价',
             removeConfirm: '{{name}} 的评价将从网站移除，照片也会删除，无法撤销。',
