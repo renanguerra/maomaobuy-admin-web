@@ -19,6 +19,7 @@ import { refreshPendingCounts } from '@/services/admin/pending-counts';
 import { storeHref } from '@/services/admin/store-paths';
 import { api } from '@/services/api';
 import { ImageUploadField } from './ImageUploadField';
+import { PackagePicker, type PickedPackage } from './PackagePicker';
 import type { CustomerReview, CustomerReviewStatus } from './storefront-types';
 
 const STATUSES: readonly CustomerReviewStatus[] = ['PENDING', 'PUBLISHED', 'HIDDEN'];
@@ -34,7 +35,7 @@ function dayLabel(day: string) {
 }
 
 /**
- * Avaliações da home ("Chegou na mão"): aprovar as que o cliente manda pelo
+ * Avaliações da home ("Quem já recebeu"): aprovar as que o cliente manda pelo
  * site e cadastrar o print do que ele mandou por WhatsApp ou Instagram. O que o cliente
  * escreveu no site não se edita, só se publica ou oculta.
  */
@@ -164,6 +165,7 @@ export function ReviewsTab() {
                                         <strong>{review.displayName}</strong> ·{' '}
                                     </>
                                 )}
+                                {review.city && <>{review.city} · </>}
                                 {dayLabel(review.receivedOn)} ·{' '}
                                 {review.package ? (
                                     <Link
@@ -262,7 +264,8 @@ function Stars({ rating }: { rating: number }) {
 }
 
 /**
- * Cadastro à mão: só a imagem. O print já é a mensagem do cliente, então aqui não
+ * Cadastro à mão: só a imagem é obrigatória. O envio, se escolhido, dá o primeiro nome,
+ * a cidade e a data. O print já é a mensagem do cliente, então aqui não
  * se digita texto nem se dá nota por ele. Na avaliação antiga que tem texto e nota, eles
  * ficam como estão.
  */
@@ -277,6 +280,7 @@ function ReviewDialog({
 }) {
     const { t } = useTranslation();
     const [imageKey, setImageKey] = useState<string | null>(review?.image.key ?? null);
+    const [pkg, setPkg] = useState<PickedPackage | null>(review?.package ?? null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
 
@@ -293,6 +297,7 @@ function ReviewDialog({
                 body: JSON.stringify({
                     source: data.get('source'),
                     imageKey,
+                    packageId: pkg?.id ?? null,
                     authorized,
                     // Chegou a autorização que faltava: publica no mesmo passo.
                     ...(review && authorized && !review.authorizedAt ? { status: 'PUBLISHED' } : {}),
@@ -335,6 +340,7 @@ function ReviewDialog({
                     onUploaded={setImageKey}
                     target="REVIEW"
                 />
+                <PackagePicker onChange={setPkg} value={pkg} />
                 <Select
                     defaultValue={review?.source ?? 'WHATSAPP'}
                     label={t('storefront.reviews.sourceLabel')}

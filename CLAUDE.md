@@ -41,7 +41,7 @@
 
 - Uma página por assunto (o hub de cada uma está em `menu.ts`):
   - **Categorias** (`/admin/categorias`, hub Produtos): o cadastro de categorias e, embaixo, foto e ordem dos atalhos da home (`CategoriesTab`).
-  - **Feedbacks** (`/admin/vitrine/feedbacks`, hub Divulgação): aba Avaliações ("Chegou na mão" da home, 24/12/2026: aprovar as do site e cadastrar o que veio por WhatsApp ou Instagram, `/customer-reviews`) e aba Posts do Instagram (fora da home desde 01/12).
+  - **Feedbacks** (`/admin/vitrine/feedbacks`, hub Divulgação): aba Avaliações ("Quem já recebeu" da home, 24/12/2026: aprovar as do site e cadastrar o que veio por WhatsApp ou Instagram, `/customer-reviews`) e aba Posts do Instagram (fora da home desde 01/12).
   - **Avisos** (`/admin/avisos`, hub Divulgação).
   Tudo fala com `/home/*` no backend.
 - Feedbacks e fotos de categoria gravam sem TOTP desde 26/11/2026 (rotina); avisos do site continuam pedindo. Imagens sobem por PUT presignado (`ImageUploadField`, alvo `BANNER`/`CATEGORY`/`FEEDBACK`) e só valem depois de salvas.

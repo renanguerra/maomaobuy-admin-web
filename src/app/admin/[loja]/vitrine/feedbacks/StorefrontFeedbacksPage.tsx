@@ -8,7 +8,7 @@ import { FeedbacksTab } from '../FeedbacksTab';
 import { ReviewsTab } from '../ReviewsTab';
 
 /**
- * O que os clientes dizem: avaliações de quem recebeu ("Chegou na mão", na
+ * O que os clientes dizem: avaliações de quem recebeu ("Quem já recebeu", na
  * home) e posts de unboxing do Instagram (fora da home desde 01/12/2026).
  */
 export function StorefrontFeedbacksPage() {
