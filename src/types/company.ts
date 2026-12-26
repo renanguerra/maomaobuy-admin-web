@@ -49,6 +49,7 @@ export const STORE_FEATURES = [
     'productRequests',
     'influencers',
     'brTaxRules',
+    'hub',
 ] as const;
 export type StoreFeature = (typeof STORE_FEATURES)[number];
 
@@ -128,6 +129,8 @@ export const BR_EDITABLE_FIELDS: ReadonlySet<keyof StoreUpdateBody> = new Set([
     'emailFrom',
     'emailReplyTo',
 ]);
+/** Recursos que a BR liga pelo painel; a API recusa os outros. */
+export const BR_EDITABLE_FEATURES: ReadonlySet<StoreFeature> = new Set(['hub'] as const);
 
 // ---------------------------------------------------------------------------
 // Identidade dos e-mails (`/stores/:slug/email-theme`, A9)

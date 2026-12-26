@@ -1439,6 +1439,17 @@ export const EMAIL_DELIVERY_STATUSES = ['PENDING', 'SENT', 'FAILED', 'SKIPPED'] 
 
 export type EmailDeliveryStatus = (typeof EMAIL_DELIVERY_STATUSES)[number];
 
+/** Interesse somado por ficha do Hub, sem as contas internas. */
+export interface AdminProductRequestDemand {
+    id: string;
+    slug: string;
+    title: string;
+    customers: number;
+    requests: number;
+    open: number;
+    units: number;
+}
+
 export interface AdminProductRequest {
     id: string;
     userId: string;
@@ -1448,6 +1459,9 @@ export interface AdminProductRequest {
     adminNote: string | null;
     /** Produto da loja que atendeu a encomenda; obrigatório para marcar como disponibilizada. */
     fulfilledProduct: { id: string; slug: string; name: string; isPublished: boolean } | null;
+    /** Ficha do Hub de onde saiu a encomenda; nula nas escritas à mão. */
+    catalogEntry?: { id: string; slug: string; title: string } | null;
+    quantity?: number | null;
     userName: string | null;
     userEmail: string | null;
     createdAt: string;

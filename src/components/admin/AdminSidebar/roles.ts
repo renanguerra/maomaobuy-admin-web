@@ -13,6 +13,8 @@ const WRITE_ROLES: Partial<Record<MenuItemKey, readonly string[]>> = {
     influencers: ['SUPPORT', 'FINANCE'],
     wholesale: ['SUPPORT'],
     siteNotices: ['SUPPORT'],
+    // Importar e editar; aprovar e publicar são do SUPERADMIN.
+    hub: ['CATALOG', 'SUPPORT'],
     // Loja à parte só por link (04/12/2026): backend é só SUPERADMIN.
     maoVitrine: [],
     suppliers: ['CATALOG', 'WAREHOUSE', 'FINANCE'],

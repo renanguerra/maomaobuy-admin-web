@@ -23,6 +23,7 @@ export type MenuItemKey =
     | 'categories'
     | 'storefrontFeedbacks'
     | 'siteNotices'
+    | 'hub'
     | 'maoVitrine'
     | 'users'
     | 'wholesale'

@@ -23,6 +23,7 @@ import {
     type Page,
     type ProductRequestStatus,
 } from '@/types/api';
+import { ProductRequestDemand } from './ProductRequestDemand';
 import { ProductRequestStatusDialog } from './ProductRequestStatusDialog';
 
 type Filter = ProductRequestStatus | 'all';
@@ -81,7 +82,9 @@ export function ProductRequestsPage() {
                     href={`/admin/pedidos-de-produto/${request.id}`}
                     title={request.description}
                 >
-                    {request.description}
+                    {request.catalogEntry
+                        ? `${request.quantity ?? 1}× ${request.catalogEntry.title}`
+                        : request.description}
                 </Link>
             ),
         },
@@ -220,6 +223,8 @@ export function ProductRequestsPage() {
                     }
                 />
             </SectionCard>
+
+            <ProductRequestDemand />
 
             <ProductRequestStatusDialog
                 onCancel={() => setEditing(undefined)}

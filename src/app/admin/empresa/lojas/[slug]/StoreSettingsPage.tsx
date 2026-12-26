@@ -18,6 +18,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
 import {
+    BR_EDITABLE_FEATURES,
     BR_EDITABLE_FIELDS,
     STORE_CURRENCIES,
     STORE_FEATURES,
@@ -34,7 +35,7 @@ import { StoreTabs } from '../StoreTabs';
 
 /**
  * Cadastro de uma loja (fase 5, A10b; `fase-5.md` §5). Antes era SQL.
- * SUPERADMIN, salvar pede TOTP. Na BR só nome, cor e remetente mudam (a API
+ * SUPERADMIN, salvar pede TOTP. Na BR só nome, cor, remetente e o Hub mudam (a API
  * recusa o resto); fora da BR a loja só liga com empresa vendedora e com a
  * identidade dos e-mails salva. O registro de lojas da API é em memória:
  * a mudança vale em até 5 minutos nos outros processos.
@@ -103,6 +104,13 @@ function changesOf(store: AdminStoreDetail, draft: Draft): StoreUpdateBody {
     if (from !== store.emailFrom) body.emailFrom = from;
     const replyTo = draft.emailReplyTo.trim() || null;
     if (replyTo !== store.emailReplyTo) body.emailReplyTo = replyTo;
+    const features = Object.fromEntries(
+        STORE_FEATURES.filter((key) => draft.features[key] !== store.features[key]).map((key) => [
+            key,
+            draft.features[key],
+        ]),
+    );
+    if (Object.keys(features).length > 0) body.features = features;
     if (store.isBr) return body;
 
     if (!sameList(draft.locales, store.locales)) body.locales = draft.locales;
@@ -115,13 +123,6 @@ function changesOf(store: AdminStoreDetail, draft: Draft): StoreUpdateBody {
     if (!sameList(countries, store.countries)) body.countries = countries;
     const sellerId = draft.sellerId || null;
     if (sellerId !== (store.seller?.id ?? null)) body.sellerId = sellerId;
-    const features = Object.fromEntries(
-        STORE_FEATURES.filter((key) => draft.features[key] !== store.features[key]).map((key) => [
-            key,
-            draft.features[key],
-        ]),
-    );
-    if (Object.keys(features).length > 0) body.features = features;
     if (draft.isActive !== store.isActive) body.isActive = draft.isActive;
     return body;
 }
@@ -382,7 +383,6 @@ function StoreSettings({ slug }: { slug: string }) {
             <SectionCard
                 title={t('company.stores.featuresTitle')}
                 description={t('company.stores.featuresDescription')}
-                action={store.isBr ? <ReadOnlyPill /> : undefined}
             >
                 <div className="grid gap-4">
                     <Checkbox
@@ -399,7 +399,7 @@ function StoreSettings({ slug }: { slug: string }) {
                                 boxed
                                 checked={draft.features[feature] === true}
                                 description={t(`company.stores.featureHints.${feature}`)}
-                                disabled={locked('features')}
+                                disabled={store.isBr && !BR_EDITABLE_FEATURES.has(feature)}
                                 key={feature}
                                 label={t(`company.stores.featureNames.${feature}`)}
                                 onChange={(event) =>
