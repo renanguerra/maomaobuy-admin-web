@@ -19,6 +19,7 @@ import {
     LayoutDashboard,
     Mail,
     Megaphone,
+    Newspaper,
     MessageSquareQuote,
     Package,
     PackageOpen,
@@ -77,6 +78,7 @@ const ITEMS: Readonly<Record<MenuItemKey, MenuItem>> = {
     suppliers: { key: 'suppliers', href: '/admin/empresa/fornecedores', icon: Contact },
     sale: { key: 'sale', href: '/admin/destaques', icon: BadgePercent },
     siteNotices: { key: 'siteNotices', href: '/admin/avisos', icon: Megaphone },
+    hub: { key: 'hub', href: '/admin/hub', icon: Newspaper },
     storefrontFeedbacks: {
         key: 'storefrontFeedbacks',
         href: '/admin/vitrine/feedbacks',
@@ -132,7 +134,7 @@ const STORE_GROUPS: readonly MenuGroup[] = [
         icon: Package,
         members: ['products', 'boxes', 'coinShop', 'checkoutAddons', 'categories', 'suppliers'],
     },
-    { key: 'promotion', icon: Megaphone, members: ['sale', 'siteNotices', 'storefrontFeedbacks', 'coupons'] },
+    { key: 'promotion', icon: Megaphone, members: ['sale', 'hub', 'siteNotices', 'storefrontFeedbacks', 'coupons'] },
     { key: 'freight', icon: Truck, members: ['freight'] },
     { key: 'finance', icon: Wallet, members: ['profit', 'finance', 'topUps', 'preSaleReceivables', 'b2bReceivables'] },
 ];
@@ -195,12 +197,14 @@ const ITEM_FEATURE: Partial<Record<MenuItemKey, string>> = {
  */
 const BR_ONLY_ITEMS: ReadonlySet<MenuItemKey> = new Set<MenuItemKey>([
     'coupons',
+    'hub',
     'boxes',
     'checkoutAddons',
     'preSaleReceivables',
 ]);
 const BR_ONLY_PATHS = [
     '/admin/cupons',
+    '/admin/hub',
     '/admin/pedidos/novo',
     '/admin/boxes',
     '/admin/leve-junto',

@@ -1,6 +1,6 @@
 'use client';
 
-import { useIsBrStore } from '@/components/admin/StoreContext';
+import { useAdminStore, useIsBrStore } from '@/components/admin/StoreContext';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -16,6 +16,7 @@ import { SummaryList } from '@/components/admin/SummaryList';
 import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { refreshPendingCounts } from '@/services/admin/pending-counts';
+import { storeHref } from '@/services/admin/store-paths';
 import { customerHref } from '@/services/admin/customer-link';
 import { api } from '@/services/api';
 import { formatDate, productRequestStatusLabel, type AdminProductRequest } from '@/types/api';
@@ -29,6 +30,7 @@ import { FulfilledProductSection } from './FulfilledProductSection';
 export function ProductRequestDetailPage() {
     const { t } = useTranslation();
     const isBr = useIsBrStore();
+    const { current } = useAdminStore();
     const { notify } = useToast();
     const params = useParams<{ id: string }>();
     const [request, setRequest] = useState<AdminProductRequest>();
@@ -163,6 +165,32 @@ export function ProductRequestDetailPage() {
                                     label: t('productRequests.detail.fields.status'),
                                     value: productRequestStatusLabel(request.status),
                                 },
+                                ...(request.quantity
+                                    ? [
+                                          {
+                                              label: t('productRequests.detail.fields.quantity'),
+                                              value: String(request.quantity),
+                                          },
+                                      ]
+                                    : []),
+                                ...(request.catalogEntry
+                                    ? [
+                                          {
+                                              label: t('productRequests.detail.fields.catalogEntry'),
+                                              value: (
+                                                  <Link
+                                                      className="text-primary dark:text-night-accent"
+                                                      href={storeHref(
+                                                          current?.slug ?? null,
+                                                          `/admin/hub/${request.catalogEntry.id}`,
+                                                      )}
+                                                  >
+                                                      {request.catalogEntry.title}
+                                                  </Link>
+                                              ),
+                                          },
+                                      ]
+                                    : []),
                                 {
                                     label: t('productRequests.detail.fields.createdAt'),
                                     value: formatDate(request.createdAt),

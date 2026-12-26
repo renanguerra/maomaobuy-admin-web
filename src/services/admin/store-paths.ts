@@ -20,6 +20,7 @@ export const STORE_SEGMENTS = [
     'destaques',
     'emails',
     'financeiro',
+    'hub',
     'influencers',
     'leve-junto',
     'lojistas',
