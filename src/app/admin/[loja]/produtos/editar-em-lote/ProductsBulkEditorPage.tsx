@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Download, FileJson, Upload, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, FileJson, FolderOpen, Upload, XCircle } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
 import { DataTable, type DataTableColumn } from '@/components/admin/DataTable';
 import { PageHeader } from '@/components/admin/PageHeader';
@@ -14,15 +14,22 @@ import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
 import type { AdminCategory, AdminProduct, Page } from '@/types/api';
 import { money } from '@/types/api';
+import { FOLDER_INPUT_PROPS, readBulkFolder, type BulkLocalFiles } from '../bulk-folder';
+import { MAX_PRODUCT_MEDIA, replaceProductCover } from '../product-cover';
+import { ProductMediaUploadError, uploadProductMediaFile } from '../upload-product-media';
 import { parseBulkEditDocument, type BulkEditProductBody, type BulkEditRow } from './bulk-product-editor-parser';
 
 const EXPORT_PAGE_LIMIT = 100;
 const STATUS_OPTIONS = ['published', 'draft'] as const;
 
+/** Produtos com a capa sendo trocada ao mesmo tempo (cada um são quatro chamadas; o painel tem limite por minuto). */
+const COVER_CONCURRENCY = 2;
+
 type RowOutcome =
     | { status: 'pending' }
-    | { status: 'success'; steps: string[] }
-    | { status: 'partial'; steps: string[]; message: string }
+    | { status: 'success'; steps: string[]; coverSent?: boolean }
+    /** `coverSent`: a foto nova já está (ou pode estar) na galeria; reenviar o item a duplicaria. */
+    | { status: 'partial'; steps: string[]; message: string; coverSent?: boolean }
     | { status: 'error'; message: string };
 
 function downloadJson(filename: string, data: unknown) {
@@ -33,6 +40,29 @@ function downloadJson(filename: string, data: unknown) {
     link.download = filename;
     link.click();
     URL.revokeObjectURL(url);
+}
+
+/** O item já mandou a capa: fica fora de um novo "Aplicar" e do arquivo de falhas. */
+function coverAlreadySent(outcome: RowOutcome | undefined): boolean {
+    return outcome !== undefined && 'coverSent' in outcome && outcome.coverSent === true;
+}
+
+/** Miniatura do arquivo local; a URL temporária é liberada ao desmontar. */
+function CoverThumbnail({ file }: { file: File }) {
+    const imageRef = useRef<HTMLImageElement>(null);
+    useEffect(() => {
+        const url = URL.createObjectURL(file);
+        if (imageRef.current) imageRef.current.src = url;
+        return () => URL.revokeObjectURL(url);
+    }, [file]);
+    return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+            alt=""
+            className="h-12 w-12 shrink-0 rounded border border-line object-cover dark:border-night-line"
+            ref={imageRef}
+        />
+    );
 }
 
 function exportRow(product: AdminProduct) {
@@ -91,7 +121,11 @@ function exportRow(product: AdminProduct) {
  * corpo que o formulário de edição já envia (`toProductPayload`). Variações
  * usam suas próprias rotas (criar/editar/remover), então cada uma é
  * comparada contra o produto retornado pelo PATCH para só mexer no que
- * mudou. Mídia fica de fora — segue sendo produto a produto, como hoje.
+ * mudou.
+ *
+ * Também aceita uma pasta, como a importação: `coverImage` cita um arquivo
+ * dela para virar a capa. Item só com `id`, `slug`, `name` e `coverImage` não
+ * recebe PATCH. As capas são a última etapa e nenhuma mídia é apagada.
  */
 export function ProductsBulkEditorPage() {
     const { t } = useTranslation();
@@ -111,6 +145,9 @@ export function ProductsBulkEditorPage() {
     const [outcomes, setOutcomes] = useState<Record<number, RowOutcome>>({});
     const [applying, setApplying] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const folderInputRef = useRef<HTMLInputElement>(null);
+    const [localFiles, setLocalFiles] = useState<BulkLocalFiles>();
+    const [folderInfo, setFolderInfo] = useState<{ name: string; json: string; images: number }>();
 
     useEffect(() => {
         api<AdminCategory[]>('/categories')
@@ -154,10 +191,10 @@ export function ProductsBulkEditorPage() {
         }
     }
 
-    function handleParse() {
+    function handleParse(text = jsonText, files = localFiles) {
         setOutcomes({});
         try {
-            const parsed = parseBulkEditDocument(jsonText, categories);
+            const parsed = parseBulkEditDocument(text, categories, files);
             setRows(parsed);
             setParseError(undefined);
         } catch (err) {
@@ -172,10 +209,67 @@ export function ProductsBulkEditorPage() {
     }
 
     function handleFile(file: File) {
+        setLocalFiles(undefined);
+        setFolderInfo(undefined);
         const reader = new FileReader();
         reader.onload = () => setJsonText(String(reader.result ?? ''));
         reader.onerror = () => setParseError(t('products.bulkEditor.fileReadError'));
         reader.readAsText(file);
+    }
+
+    async function handleFolder(fileList: FileList) {
+        const all = Array.from(fileList);
+        if (all.length === 0) return;
+        const folder = readBulkFolder(all);
+        if (!folder.ok) {
+            setParseError(t(`products.bulkImport.${folder.reason}`));
+            return;
+        }
+        try {
+            const text = await folder.json.text();
+            setJsonText(text);
+            setLocalFiles(folder.files);
+            setFolderInfo(folder.info);
+            if (categoriesState === 'ready') handleParse(text, folder.files);
+        } catch {
+            setParseError(t('products.bulkEditor.fileReadError'));
+        }
+    }
+
+    function errorReason(err: unknown): string {
+        if (err instanceof ProductMediaUploadError) return t(`products.media.${err.reason}`, { name: err.fileName });
+        return err instanceof ApiError ? err.message : t('common.errors.generic');
+    }
+
+    /** Troca a capa e devolve o resultado final do item, somado às etapas já feitas. */
+    async function applyCover(productId: string, file: File, steps: string[]): Promise<RowOutcome> {
+        const result = await replaceProductCover(file, {
+            loadMedia: async () => (await api<AdminProduct>(`/products/${productId}`)).media,
+            upload: (cover, sortOrder) => uploadProductMediaFile(productId, cover, sortOrder),
+            reorder: (mediaIds) =>
+                api(`/products/${productId}/media/order`, { method: 'PUT', body: JSON.stringify({ mediaIds }) }),
+        });
+        switch (result.status) {
+            case 'done':
+                return { status: 'success', steps: [...steps, t('products.bulkEditor.steps.cover')], coverSent: true };
+            case 'reorderFailed':
+            case 'uncertain':
+                return {
+                    status: 'partial',
+                    steps,
+                    message: t(`products.bulkEditor.coverResult.${result.status}`, {
+                        reason: errorReason(result.error),
+                    }),
+                    coverSent: true,
+                };
+            default: {
+                const message =
+                    result.status === 'galleryFull'
+                        ? t('products.bulkEditor.coverResult.galleryFull', { max: MAX_PRODUCT_MEDIA })
+                        : t('products.bulkEditor.coverResult.failed', { reason: errorReason(result.error) });
+                return steps.length > 0 ? { status: 'partial', steps, message } : { status: 'error', message };
+            }
+        }
     }
 
     async function applyRowEdit(
@@ -280,8 +374,11 @@ export function ProductsBulkEditorPage() {
         return { steps, vitrineChange };
     }
 
-    /** Produto da maoVitrine em lote: uma chamada por vitrine escolhida. */
-    async function applyVitrineChanges(changes: Map<number, { id: string; vitrineProductId: string | null }>) {
+    /** Produto da maoVitrine em lote: uma chamada por vitrine escolhida. Atualiza `results` no lugar. */
+    async function applyVitrineChanges(
+        changes: Map<number, { id: string; vitrineProductId: string | null }>,
+        results: Map<number, RowOutcome>,
+    ) {
         const groups = new Map<string, { indexes: number[]; ids: string[] }>();
         for (const [index, change] of changes) {
             const key = change.vitrineProductId ?? '';
@@ -303,42 +400,75 @@ export function ProductsBulkEditorPage() {
                 } catch (err) {
                     failure = err instanceof ApiError ? err.message : t('common.errors.generic');
                 }
-                setOutcomes((current) => {
-                    const next = { ...current };
-                    for (const index of indexes) {
-                        const outcome = next[index];
-                        if (!outcome || outcome.status === 'pending' || outcome.status === 'error') continue;
-                        next[index] = failure
+                for (const index of indexes) {
+                    const outcome = results.get(index);
+                    if (outcome?.status !== 'success') continue;
+                    results.set(
+                        index,
+                        failure
                             ? { status: 'partial', steps: outcome.steps, message: failure }
-                            : { ...outcome, steps: [...outcome.steps, t('products.bulkEditor.steps.vitrine')] };
-                    }
-                    return next;
-                });
+                            : { ...outcome, steps: [...outcome.steps, t('products.bulkEditor.steps.vitrine')] },
+                    );
+                }
             }
         }
     }
 
     async function handleApply() {
         if (!rows) return;
-        const pending = rows.filter((row) => row.result.ok);
+        const targets = rows.flatMap((row) =>
+            row.result.ok && !coverAlreadySent(outcomes[row.index]) ? [{ index: row.index, ...row.result }] : [],
+        );
+        const show = (index: number, outcome: RowOutcome) =>
+            setOutcomes((current) => ({ ...current, [index]: outcome }));
         setApplying(true);
-        setOutcomes(Object.fromEntries(pending.map((row) => [row.index, { status: 'pending' as const }])));
+        setOutcomes((current) => ({
+            ...current,
+            ...Object.fromEntries(targets.map((target) => [target.index, { status: 'pending' as const }])),
+        }));
 
+        // Quem ainda espera a vitrine ou a capa continua "Aplicando" até o fim.
+        const results = new Map<number, RowOutcome>();
         const vitrineChanges = new Map<number, { id: string; vitrineProductId: string | null }>();
-        for (const row of pending) {
-            if (!row.result.ok) continue;
-            const { steps, failedMessage, vitrineChange } = await applyRowEdit(row.result.edit);
+        for (const { index, edit, cover } of targets) {
+            if (!edit) {
+                results.set(index, { status: 'success', steps: [] });
+                continue;
+            }
+            const { steps, failedMessage, vitrineChange } = await applyRowEdit(edit);
             if (vitrineChange !== undefined && failedMessage === undefined)
-                vitrineChanges.set(row.index, { id: row.result.edit.id, vitrineProductId: vitrineChange });
+                vitrineChanges.set(index, { id: edit.id, vitrineProductId: vitrineChange });
             const outcome: RowOutcome =
                 failedMessage !== undefined
                     ? steps.length > 0
                         ? { status: 'partial', steps, message: failedMessage }
                         : { status: 'error', message: failedMessage }
                     : { status: 'success', steps };
-            setOutcomes((current) => ({ ...current, [row.index]: outcome }));
+            results.set(index, outcome);
+            if (outcome.status !== 'success' || (!cover && !vitrineChanges.has(index))) show(index, outcome);
         }
-        if (vitrineChanges.size > 0) await applyVitrineChanges(vitrineChanges);
+        if (vitrineChanges.size > 0) await applyVitrineChanges(vitrineChanges, results);
+
+        // A capa vem por último e só em item sem falha: assim o que vai para o
+        // arquivo de falhas pode ser reenviado sem subir a mesma foto de novo.
+        const queue: { index: number; id: string; file: File; steps: string[] }[] = [];
+        for (const { index, id, cover } of targets) {
+            const outcome = results.get(index);
+            if (!outcome) continue;
+            if (cover && outcome.status === 'success')
+                queue.push({ index, id, file: cover.file, steps: outcome.steps });
+            else if (cover && outcome.status === 'partial')
+                show(index, {
+                    ...outcome,
+                    message: `${outcome.message} ${t('products.bulkEditor.coverResult.skipped')}`,
+                });
+            else show(index, outcome);
+        }
+        const worker = async () => {
+            for (let next = queue.shift(); next; next = queue.shift())
+                show(next.index, await applyCover(next.id, next.file, next.steps));
+        };
+        await Promise.all(Array.from({ length: Math.min(COVER_CONCURRENCY, queue.length) }, worker));
 
         setApplying(false);
     }
@@ -350,13 +480,14 @@ export function ProductsBulkEditorPage() {
                 (row) =>
                     !row.result.ok ||
                     outcomes[row.index]?.status === 'error' ||
-                    outcomes[row.index]?.status === 'partial',
+                    (outcomes[row.index]?.status === 'partial' && !coverAlreadySent(outcomes[row.index])),
             )
             .map((row) => row.raw);
         downloadJson('produtos-com-falha.json', failedRaw);
     }
 
-    const validCount = rows?.filter((row) => row.result.ok).length ?? 0;
+    const validCount =
+        rows?.filter((row) => row.result.ok && (applying || !coverAlreadySent(outcomes[row.index]))).length ?? 0;
     const summary = useMemo(() => {
         const values = Object.values(outcomes);
         if (values.length === 0) return undefined;
@@ -368,35 +499,43 @@ export function ProductsBulkEditorPage() {
     }, [outcomes, rows]);
 
     const hasFailures =
-        Object.values(outcomes).some((item) => item.status === 'error' || item.status === 'partial') ||
+        Object.values(outcomes).some(
+            (item) => item.status === 'error' || (item.status === 'partial' && !coverAlreadySent(item)),
+        ) ||
         (rows?.some((row) => !row.result.ok) ?? false);
 
     const columns: DataTableColumn<BulkEditRow>[] = [
         {
             key: 'item',
             header: t('products.bulkEditor.columns.item'),
-            cell: (row) => <span className="font-semibold text-ink dark:text-night-text">{row.label}</span>,
+            cell: (row) => (
+                <span className="flex items-center gap-3">
+                    {row.result.ok && row.result.cover && <CoverThumbnail file={row.result.cover.file} />}
+                    <span className="font-semibold text-ink dark:text-night-text">{row.label}</span>
+                </span>
+            ),
         },
         {
             key: 'price',
             header: t('products.bulkEditor.columns.price'),
             numeric: true,
             hideBelow: 'md',
-            cell: (row) => (row.result.ok ? money(row.result.edit.sourceAmountMinor, 'CNY') : t('common.dash')),
+            cell: (row) =>
+                row.result.ok && row.result.edit ? money(row.result.edit.sourceAmountMinor, 'CNY') : t('common.dash'),
         },
         {
             key: 'stock',
             header: t('products.bulkEditor.columns.stock'),
             numeric: true,
             hideBelow: 'lg',
-            cell: (row) => (row.result.ok ? row.result.edit.stock : t('common.dash')),
+            cell: (row) => (row.result.ok && row.result.edit ? row.result.edit.stock : t('common.dash')),
         },
         {
             key: 'published',
             header: t('products.bulkEditor.columns.published'),
             hideBelow: 'lg',
             cell: (row) =>
-                row.result.ok ? (
+                row.result.ok && row.result.edit ? (
                     <StatusPill tone={publishedTone(row.result.edit.isPublished)}>
                         {row.result.edit.isPublished
                             ? t('products.list.statusPublished')
@@ -415,10 +554,30 @@ export function ProductsBulkEditorPage() {
                     return (
                         <span className="grid gap-1">
                             <StatusPill tone="danger">{t('products.bulkEditor.failedStatus')}</StatusPill>
-                            <span className="text-xs text-muted dark:text-night-muted">{row.result.error}</span>
+                            <span className="text-xs text-muted dark:text-night-muted">
+                                {'coverError' in row.result
+                                    ? t(`products.bulkEditor.coverErrors.${row.result.coverError}`, {
+                                          path: row.result.path,
+                                      })
+                                    : row.result.error}
+                            </span>
                         </span>
                     );
-                if (!outcome) return <StatusPill tone="neutral">{t('products.bulkEditor.validRow')}</StatusPill>;
+                if (!outcome)
+                    return (
+                        <span className="grid gap-1">
+                            <StatusPill tone="neutral">{t('products.bulkEditor.validRow')}</StatusPill>
+                            {row.result.cover && (
+                                <span className="text-xs text-muted dark:text-night-muted">
+                                    {t(
+                                        row.result.edit
+                                            ? 'products.bulkEditor.coverNote'
+                                            : 'products.bulkEditor.coverOnlyNote',
+                                    )}
+                                </span>
+                            )}
+                        </span>
+                    );
                 if (outcome.status === 'pending')
                     return <StatusPill tone="info">{t('products.bulkEditor.pendingStatus')}</StatusPill>;
                 if (outcome.status === 'success')
@@ -540,6 +699,28 @@ export function ProductsBulkEditorPage() {
                             ref={fileInputRef}
                             type="file"
                         />
+                        <input
+                            {...FOLDER_INPUT_PROPS}
+                            className="sr-only"
+                            multiple
+                            onChange={(event) => {
+                                const files = event.target.files;
+                                if (files) void handleFolder(files);
+                                event.target.value = '';
+                            }}
+                            ref={folderInputRef}
+                            type="file"
+                        />
+                        <Button
+                            disabled={applying}
+                            leadingIcon={<FolderOpen className="h-4 w-4" aria-hidden="true" />}
+                            onClick={() => folderInputRef.current?.click()}
+                            size="small"
+                            type="button"
+                            variant="secondary"
+                        >
+                            {t('products.bulkImport.uploadFolderButton')}
+                        </Button>
                         <Button
                             leadingIcon={<Upload className="h-4 w-4" aria-hidden="true" />}
                             onClick={() => fileInputRef.current?.click()}
@@ -563,6 +744,12 @@ export function ProductsBulkEditorPage() {
                         value={jsonText}
                     />
 
+                    {folderInfo && (
+                        <p className="text-sm text-muted dark:text-night-muted">
+                            {t('products.bulkImport.folderLoaded', folderInfo)}
+                        </p>
+                    )}
+
                     {categoriesState === 'error' && (
                         <Alert tone="danger">
                             <p>{t('products.bulkEditor.categoriesLoadError')}</p>
@@ -577,9 +764,9 @@ export function ProductsBulkEditorPage() {
 
                     <div className="flex justify-end">
                         <Button
-                            disabled={jsonText.trim().length === 0 || categoriesState !== 'ready'}
+                            disabled={jsonText.trim().length === 0 || categoriesState !== 'ready' || applying}
                             leadingIcon={<FileJson className="h-4 w-4" aria-hidden="true" />}
-                            onClick={handleParse}
+                            onClick={() => handleParse()}
                             type="button"
                         >
                             {t('products.bulkEditor.parseButton')}

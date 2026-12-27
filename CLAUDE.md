@@ -74,6 +74,7 @@
 - Composição (`components/admin/ThreeCq/DeclarationComposition.tsx`): as linhas do pedido na 3CQ. Padrão = cada produto pelo produto da maoVitrine dele, juntando o que cai no mesmo SKU. "Montar linhas" grava no pacote (`PUT /packages/:id/declaration-composition`, `null` volta ao padrão): cada linha é um produto da vitrine + quantidade declarada + quantas unidades de cada item ela cobre (dividir unidades, kit). Toda unidade do pacote em exatamente uma linha. Aparece no Definir frete (linha `WITH_FREIGHT`) e no diálogo de envio da 3CQ; composição que não bate com o pacote desliga o Salvar. Mudou depois da cotação: o backend avisa (recotar, ou a diferença de imposto fica conosco).
 - maoVitrine: seleção na lista (pôr no ar, desativar, mandar à 3CQ um por vez) e aba "Editar em lote" (exporta JSON com `id`, reenvia; só o que mudou vai no PATCH; fotos não mudam por ali).
 - Editor em lote da loja aceita `vitrineProductId` (aplicado no fim, uma chamada por vitrine: `POST /products/bulk/vitrine`).
+- Editor em lote da loja aceita pasta (27/12/2026, leitura comum em `produtos/bulk-folder.ts`): `coverImage` troca a capa pela imagem da pasta. Item só com `id`, `slug`, `name` e `coverImage` não recebe PATCH. A capa anterior vai para o fim da galeria e nada é apagado (`product-cover.ts`). Testes: `npm test`.
 
 ## Pacote pago sai pela linha paga (02/12/2026)
 

@@ -1,5 +1,6 @@
 import type { AdminCategory } from '@/types/api';
 import { slugify } from '../../categorias/slugify';
+import { findLocalFile, normalizePath, type BulkLocalFiles } from '../bulk-folder';
 import {
     assertWholesaleCategoryRules,
     inWholesaleOnlyCategory,
@@ -63,7 +64,20 @@ export interface BulkEditProductBody extends Partial<SalesChannelFields>, Invoic
     vitrineProductId?: string | null;
 }
 
-export type BulkEditRowResult = { ok: true; edit: BulkEditProductBody } | { ok: false; error: string };
+/** Capa nova, achada na pasta escolhida. */
+export interface BulkEditCover {
+    file: File;
+    path: string;
+}
+
+/** Problema com `coverImage`; a tela traduz pela chave `products.bulkEditor.coverErrors`. */
+export type BulkEditCoverErrorReason = 'invalid' | 'noFolder' | 'notImage' | 'notFound';
+
+export type BulkEditRowResult =
+    /** `edit` ausente = "só capa": o produto não recebe PATCH. */
+    | { ok: true; id: string; edit?: BulkEditProductBody; cover?: BulkEditCover }
+    | { ok: false; error: string }
+    | { ok: false; coverError: BulkEditCoverErrorReason; path: string };
 
 export interface BulkEditRow {
     index: number;
@@ -100,7 +114,38 @@ function resolveEditVariants(raw: unknown): BulkEditVariantInput[] | undefined {
     return variants.length > 0 ? variants : undefined;
 }
 
-function parseEditItem(raw: unknown, categories: readonly AdminCategory[]): BulkEditProductBody {
+class CoverImageError extends Error {
+    readonly reason: BulkEditCoverErrorReason;
+    readonly path: string;
+
+    constructor(reason: BulkEditCoverErrorReason, path: string) {
+        super(reason);
+        this.reason = reason;
+        this.path = path;
+    }
+}
+
+/** Formatos que o backend aceita como foto; GIF ele recusa. */
+const COVER_EXTENSIONS = /\.(png|jpe?g|webp|avif)$/i;
+
+/** Campos que só identificam a linha: com eles e `coverImage`, o item é "só capa". */
+const COVER_ONLY_FIELDS = new Set(['id', 'slug', 'name', 'coverImage']);
+
+function resolveCover(raw: unknown, slug: string | undefined, localFiles?: BulkLocalFiles): BulkEditCover {
+    if (typeof raw !== 'string' || !raw.trim()) throw new CoverImageError('invalid', String(raw));
+    const path = normalizePath(raw);
+    if (!localFiles) throw new CoverImageError('noFolder', path);
+    if (!COVER_EXTENSIONS.test(path)) throw new CoverImageError('notImage', path);
+    const found = findLocalFile(localFiles, path, slug);
+    if (!found) throw new CoverImageError('notFound', path);
+    return found;
+}
+
+function parseItem(
+    raw: unknown,
+    categories: readonly AdminCategory[],
+    localFiles?: BulkLocalFiles,
+): Extract<BulkEditRowResult, { ok: true }> {
     if (typeof raw !== 'object' || raw === null) throw new Error('Cada produto precisa ser um objeto JSON.');
     const record = raw as Record<string, unknown>;
 
@@ -108,6 +153,26 @@ function parseEditItem(raw: unknown, categories: readonly AdminCategory[]): Bulk
         throw new Error('Campo "id" precisa ser o UUID do produto (veja o arquivo exportado).');
     const id = record.id.trim();
 
+    const hasCover = record.coverImage !== undefined && record.coverImage !== null;
+    if (hasCover && Object.keys(record).every((field) => COVER_ONLY_FIELDS.has(field))) {
+        const slug = typeof record.slug === 'string' && record.slug.trim() ? record.slug.trim() : undefined;
+        return { ok: true, id, cover: resolveCover(record.coverImage, slug, localFiles) };
+    }
+
+    const edit = parseEditBody(id, record, categories);
+    return {
+        ok: true,
+        id,
+        edit,
+        cover: hasCover ? resolveCover(record.coverImage, edit.slug, localFiles) : undefined,
+    };
+}
+
+function parseEditBody(
+    id: string,
+    record: Record<string, unknown>,
+    categories: readonly AdminCategory[],
+): BulkEditProductBody {
     const { name, isChinaExclusive } = resolveChinaExclusive(
         toNonEmptyString(record.name, 'name', 300),
         record.isChinaExclusive,
@@ -184,8 +249,15 @@ function resolveVitrineProductId(raw: unknown): string | null | undefined {
  * tocadas; para remover uma existente, o item precisa vir com
  * `{ "externalId": "...", "remove": true }`. Erros ficam por item, igual à
  * importação: um produto inválido não impede os demais.
+ *
+ * `coverImage` cita um arquivo da pasta escolhida (`localFiles`) para virar a
+ * capa. Item só com `id`, `slug`, `name` e `coverImage` troca apenas a capa.
  */
-export function parseBulkEditDocument(text: string, categories: readonly AdminCategory[]): BulkEditRow[] {
+export function parseBulkEditDocument(
+    text: string,
+    categories: readonly AdminCategory[],
+    localFiles?: BulkLocalFiles,
+): BulkEditRow[] {
     let data: unknown;
     try {
         data = JSON.parse(text);
@@ -203,11 +275,18 @@ export function parseBulkEditDocument(text: string, categories: readonly AdminCa
                 ? ((raw as Record<string, unknown>).name as string)
                 : undefined;
         try {
-            const edit = parseEditItem(raw, categories);
-            if (seenIds.has(edit.id)) throw new Error(`Produto "${edit.id}" repetido dentro do próprio arquivo.`);
-            seenIds.add(edit.id);
-            return { index, raw, label: edit.name || fallbackLabel, result: { ok: true, edit } };
+            const result = parseItem(raw, categories, localFiles);
+            if (seenIds.has(result.id)) throw new Error(`Produto "${result.id}" repetido dentro do próprio arquivo.`);
+            seenIds.add(result.id);
+            return { index, raw, label: result.edit?.name || rawName || fallbackLabel, result };
         } catch (err) {
+            if (err instanceof CoverImageError)
+                return {
+                    index,
+                    raw,
+                    label: rawName ?? fallbackLabel,
+                    result: { ok: false, coverError: err.reason, path: err.path },
+                };
             return {
                 index,
                 raw,

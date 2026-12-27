@@ -1164,7 +1164,7 @@ export const ptBR = {
             schemaHelp: {
                 title: 'Como funciona',
                 description:
-                    'Cada produto do arquivo aceita os mesmos campos do formulário de edição, mais o "id" (não remova — é ele que diz qual produto atualizar). Categorias e subcategorias são referenciadas pelo slug, como na importação. Variações omitidas do arquivo não são alteradas; para mudar uma existente, mantenha o "externalId" e edite os outros campos; para criar uma nova, use um "externalId" novo; para remover uma existente, envie só { "externalId": "...", "remove": true }. Sem "salesChannel" no arquivo, o canal e os termos de atacado gravados não mudam. Mídia (fotos) não faz parte deste editor — continue trocando produto a produto.',
+                    'Cada produto do arquivo aceita os mesmos campos do formulário de edição, mais o "id" (não remova — é ele que diz qual produto atualizar). Categorias e subcategorias são referenciadas pelo slug, como na importação. Variações omitidas do arquivo não são alteradas; para mudar uma existente, mantenha o "externalId" e edite os outros campos; para criar uma nova, use um "externalId" novo; para remover uma existente, envie só { "externalId": "...", "remove": true }. Sem "salesChannel" no arquivo, o canal e os termos de atacado gravados não mudam. Para trocar a capa, selecione uma pasta com o produtos.json na raiz e uma subpasta por slug, e cite o arquivo em "coverImage" (ex.: "meu-produto/1-capa.webp"). Item só com "id", "slug", "name" e "coverImage" troca apenas a capa. A capa anterior vai para o fim da galeria; nenhuma foto é apagada.',
             },
             uploadButton: 'Selecionar arquivo JSON',
             textareaLabel: 'JSON dos produtos editados',
@@ -1200,6 +1200,25 @@ export const ptBR = {
                 variantUpdated: 'Variação "{{externalId}}" atualizada',
                 variantRemoved: 'Variação "{{externalId}}" removida',
                 vitrine: 'Produto da maoVitrine',
+                cover: 'Capa trocada',
+            },
+            coverNote: 'Também troca a capa.',
+            coverOnlyNote: 'Só troca a capa; os outros dados não mudam.',
+            coverErrors: {
+                invalid: 'Campo "coverImage" precisa ser o caminho de um arquivo da pasta.',
+                noFolder: 'A capa "{{path}}" é um arquivo: selecione a pasta do lote em vez de só o JSON.',
+                notImage: 'A capa "{{path}}" precisa ser PNG, JPG, WebP ou AVIF.',
+                notFound: 'A capa "{{path}}" não está na pasta.',
+            },
+            coverResult: {
+                failed: 'A capa não foi trocada: {{reason}}',
+                skipped: 'A capa não foi trocada.',
+                galleryFull:
+                    'A capa não foi trocada: o produto já tem {{max}} mídias ou mais, o máximo que a galeria consegue reordenar. Remova alguma antes.',
+                reorderFailed:
+                    'A foto nova já subiu, mas não virou a capa: {{reason}} Não reenvie este item, para não duplicar a imagem. Abra o produto e coloque a foto em primeiro.',
+                uncertain:
+                    'Não deu para confirmar se a foto nova subiu: {{reason}} Abra o produto e confira a galeria antes de reenviar, para não duplicar a imagem.',
             },
         },
         detail: {
