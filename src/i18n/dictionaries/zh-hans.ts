@@ -1134,7 +1134,7 @@ export const zhHans: Messages = {
             schemaHelp: {
                 title: '使用说明',
                 description:
-                    '每个商品接受与编辑表单相同的字段，外加「id」（不要删除——它决定要更新哪个商品）。分类和子分类同导入一样用 slug 引用。文件中省略的变体不会被修改；要修改现有变体，保留其「externalId」并编辑其他字段；要新增变体，使用一个新的「externalId」；要删除现有变体，只需发送 { "externalId": "...", "remove": true }。文件中没有「salesChannel」时，已保存的渠道和批发条款不变。素材（图片）不在此编辑器范围内，仍需逐个商品处理。',
+                    '每个商品接受与编辑表单相同的字段，外加「id」（不要删除——它决定要更新哪个商品）。分类和子分类同导入一样用 slug 引用。文件中省略的变体不会被修改；要修改现有变体，保留其「externalId」并编辑其他字段；要新增变体，使用一个新的「externalId」；要删除现有变体，只需发送 { "externalId": "...", "remove": true }。文件中没有「salesChannel」时，已保存的渠道和批发条款不变。要更换封面，请选择一个文件夹：根目录放 produtos.json，每个 slug 一个子文件夹，并在「coverImage」中填写文件路径（例如 "meu-produto/1-capa.webp"）。只包含「id」「slug」「name」「coverImage」的条目只更换封面。原封面会移到图库末尾，不会删除任何图片。',
             },
             uploadButton: '选择 JSON 文件',
             textareaLabel: '编辑后的商品 JSON',
@@ -1169,6 +1169,23 @@ export const zhHans: Messages = {
                 variantUpdated: '已更新变体 "{{externalId}}"',
                 variantRemoved: '已删除变体 "{{externalId}}"',
                 vitrine: 'maoVitrine 商品',
+                cover: '封面已更换',
+            },
+            coverNote: '同时更换封面。',
+            coverOnlyNote: '只更换封面，其他数据不变。',
+            coverErrors: {
+                invalid: '字段「coverImage」必须是文件夹中某个文件的路径。',
+                noFolder: '封面「{{path}}」是文件：请选择整个批次文件夹，而不是只选 JSON。',
+                notImage: '封面「{{path}}」必须是 PNG、JPG、WebP 或 AVIF。',
+                notFound: '文件夹中找不到封面「{{path}}」。',
+            },
+            coverResult: {
+                failed: '封面未更换：{{reason}}',
+                skipped: '封面未更换。',
+                galleryFull: '封面未更换：该商品已有 {{max}} 个或更多素材，达到图库可排序的上限。请先删除一些。',
+                reorderFailed:
+                    '新图片已上传，但未能设为封面：{{reason}} 请勿重新提交此条目，以免图片重复。请打开商品，把该图片移到第一位。',
+                uncertain: '无法确认新图片是否已上传：{{reason}} 重新提交前请打开商品检查图库，以免图片重复。',
             },
         },
         detail: {

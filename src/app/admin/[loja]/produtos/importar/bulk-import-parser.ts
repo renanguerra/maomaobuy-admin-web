@@ -1,5 +1,6 @@
 import type { AdminCategory, ProductSalesChannel } from '@/types/api';
 import { slugify } from '../../categorias/slugify';
+import { findLocalFile, IMAGE_EXTENSIONS, normalizePath, type BulkLocalFiles } from '../bulk-folder';
 import {
     assertWholesaleCategoryRules,
     inWholesaleOnlyCategory,
@@ -82,11 +83,6 @@ export interface BulkImportPayload {
 
 export type BulkImportImage = { kind: 'url'; url: string } | { kind: 'file'; file: File; path: string };
 
-/** Arquivos da pasta escolhida, pelo caminho relativo à pasta (ex.: `slug/1-vitrine.png`). */
-export type BulkImportLocalFiles = ReadonlyMap<string, File>;
-
-/** Só imagem entra pela pasta: PDF ou vídeo citado por engano não vira mídia do produto. */
-export const IMAGE_EXTENSIONS = /\.(png|jpe?g|webp|gif|avif)$/i;
 const MAX_IMAGES = 10;
 
 export type BulkImportRowResult = { ok: true; payload: BulkImportPayload } | { ok: false; error: string };
@@ -123,16 +119,12 @@ function resolveVariants(raw: unknown): BulkImportVariantInput[] | undefined {
     return variants.length > 0 ? variants : undefined;
 }
 
-function normalizePath(path: string): string {
-    return path.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '');
-}
-
 /**
  * `images` aceita URL https ou caminho de arquivo da pasta (relativo à pasta
  * ou à subpasta do produto). Sem `images` e com pasta, usa as imagens da
  * subpasta com o nome do slug, em ordem de nome (1-vitrine, 2-capa...).
  */
-function resolveImages(raw: unknown, slug: string, localFiles?: BulkImportLocalFiles): BulkImportImage[] | undefined {
+function resolveImages(raw: unknown, slug: string, localFiles?: BulkLocalFiles): BulkImportImage[] | undefined {
     if (raw === undefined || raw === null) {
         if (!localFiles) return undefined;
         const prefix = `${slug}/`;
@@ -163,20 +155,14 @@ function resolveImages(raw: unknown, slug: string, localFiles?: BulkImportLocalF
             );
         const path = normalizePath(value);
         if (!IMAGE_EXTENSIONS.test(path)) throw new Error(`Imagem "${value}" precisa ser PNG, JPG, WebP, GIF ou AVIF.`);
-        for (const candidate of [path, `${slug}/${path}`]) {
-            const file = localFiles.get(candidate);
-            if (file) return { kind: 'file', file, path: candidate };
-        }
-        throw new Error(`Imagem "${value}" não está na pasta.`);
+        const found = findLocalFile(localFiles, path, slug);
+        if (!found) throw new Error(`Imagem "${value}" não está na pasta.`);
+        return { kind: 'file', ...found };
     });
     return images.length > 0 ? images : undefined;
 }
 
-function parseItem(
-    raw: unknown,
-    categories: readonly AdminCategory[],
-    localFiles?: BulkImportLocalFiles,
-): BulkImportPayload {
+function parseItem(raw: unknown, categories: readonly AdminCategory[], localFiles?: BulkLocalFiles): BulkImportPayload {
     if (typeof raw !== 'object' || raw === null) throw new Error('Cada produto precisa ser um objeto JSON.');
     const record = raw as Record<string, unknown>;
 
@@ -235,7 +221,7 @@ function parseItem(
 export function parseBulkImportDocument(
     text: string,
     categories: readonly AdminCategory[],
-    localFiles?: BulkImportLocalFiles,
+    localFiles?: BulkLocalFiles,
 ): BulkImportRow[] {
     let data: unknown;
     try {

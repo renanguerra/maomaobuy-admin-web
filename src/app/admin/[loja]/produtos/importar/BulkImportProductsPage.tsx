@@ -15,18 +15,11 @@ import { api, ApiError } from '@/services/api';
 import type { AdminCategory, AdminProduct } from '@/types/api';
 import { money } from '@/types/api';
 import { uploadProductMediaFile } from '../upload-product-media';
-import {
-    IMAGE_EXTENSIONS,
-    parseBulkImportDocument,
-    type BulkImportLocalFiles,
-    type BulkImportRow,
-} from './bulk-import-parser';
+import { FOLDER_INPUT_PROPS, readBulkFolder, type BulkLocalFiles } from '../bulk-folder';
+import { parseBulkImportDocument, type BulkImportRow } from './bulk-import-parser';
 
 /** Produtos importados ao mesmo tempo. */
 const IMPORT_CONCURRENCY = 3;
-
-/** Atributos de escolha de pasta; o React não os tipa. */
-const FOLDER_INPUT_PROPS = { webkitdirectory: '', directory: '' } as Record<string, string>;
 
 const TEMPLATE = [
     {
@@ -121,7 +114,7 @@ export function BulkImportProductsPage() {
     const [importing, setImporting] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const folderInputRef = useRef<HTMLInputElement>(null);
-    const [localFiles, setLocalFiles] = useState<BulkImportLocalFiles>();
+    const [localFiles, setLocalFiles] = useState<BulkLocalFiles>();
     const [folderInfo, setFolderInfo] = useState<{ name: string; json: string; images: number }>();
 
     /*
@@ -172,30 +165,17 @@ export function BulkImportProductsPage() {
     async function handleFolder(fileList: FileList) {
         const all = Array.from(fileList);
         if (all.length === 0) return;
-        const relative = (file: File) => file.webkitRelativePath.split('/').slice(1).join('/');
-        const rootName = all[0].webkitRelativePath.split('/')[0] ?? '';
-        const jsons = all.filter((file) => /^[^/]+\.json$/i.test(relative(file)));
-        const json =
-            jsons.find((file) => file.name.toLowerCase() === 'produtos.json') ??
-            (jsons.length === 1 ? jsons[0] : undefined);
-        if (!json) {
-            setParseError(
-                t(jsons.length === 0 ? 'products.bulkImport.folderNoJson' : 'products.bulkImport.folderManyJson'),
-            );
+        const folder = readBulkFolder(all);
+        if (!folder.ok) {
+            setParseError(t(`products.bulkImport.${folder.reason}`));
             return;
         }
-        const files = new Map<string, File>();
-        for (const file of all) if (file !== json && !file.name.startsWith('.')) files.set(relative(file), file);
         try {
-            const text = await json.text();
+            const text = await folder.json.text();
             setJsonText(text);
-            setLocalFiles(files);
-            setFolderInfo({
-                name: rootName,
-                json: json.name,
-                images: [...files.keys()].filter((path) => IMAGE_EXTENSIONS.test(path)).length,
-            });
-            if (categoriesState === 'ready') handleParse(text, files);
+            setLocalFiles(folder.files);
+            setFolderInfo(folder.info);
+            if (categoriesState === 'ready') handleParse(text, folder.files);
         } catch {
             setParseError(t('products.bulkImport.fileReadError'));
         }
