@@ -7,6 +7,7 @@ import {
     resolveCategories,
     resolveChinaExclusive,
     resolveInvoiceFields,
+    resolvePreSale,
     resolveSalesChannel,
     type SalesChannelFields,
     toAmountMinor,
@@ -17,6 +18,7 @@ import {
     toNullableSku,
     toOptionalInt,
     type InvoiceFields,
+    type PreSaleFields,
 } from '../product-bulk-shared';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,7 +33,7 @@ export interface BulkEditVariantInput {
 }
 
 /** Corpo aceito por `PATCH /products/:id` — mesmo formato de `toProductPayload`, mais o `id` do produto a editar. */
-export interface BulkEditProductBody extends Partial<SalesChannelFields>, InvoiceFields {
+export interface BulkEditProductBody extends Partial<SalesChannelFields>, InvoiceFields, PreSaleFields {
     id: string;
     name: string;
     slug: string;
@@ -51,8 +53,6 @@ export interface BulkEditProductBody extends Partial<SalesChannelFields>, Invoic
     isPublished: boolean;
     /** `undefined` = arquivo não trouxe o campo, o valor gravado não muda. */
     isChinaExclusive?: boolean;
-    isPreSale: boolean;
-    releaseDate?: string;
     /** `undefined` = arquivo não trouxe o campo, o valor gravado não muda. */
     isOnDemand?: boolean;
     onDemandLeadDays?: number;
@@ -184,16 +184,10 @@ function parseEditBody(
 
     const description = toNonEmptyString(record.description, 'description', 20_000);
 
-    const isPreSale = Boolean(record.isPreSale);
-    let releaseDate: string | undefined;
-    if (isPreSale) {
-        if (typeof record.releaseDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(record.releaseDate))
-            throw new Error('Campo "releaseDate" (formato YYYY-MM-DD) é obrigatório quando "isPreSale" é true.');
-        releaseDate = record.releaseDate;
-    }
+    const preSale = resolvePreSale(record);
 
     const isOnDemand = record.isOnDemand === undefined ? undefined : Boolean(record.isOnDemand);
-    if (isPreSale && isOnDemand)
+    if (preSale.isPreSale && isOnDemand)
         throw new Error('Campos "isPreSale" e "isOnDemand" não podem ser true ao mesmo tempo.');
     const onDemandLeadDays = isOnDemand ? toOptionalInt(record.onDemandLeadDays, 'onDemandLeadDays', 1) : undefined;
     if (onDemandLeadDays !== undefined && onDemandLeadDays > 60)
@@ -223,8 +217,7 @@ function parseEditBody(
         ...resolveInvoiceFields(record),
         isPublished: Boolean(record.isPublished),
         isChinaExclusive,
-        isPreSale,
-        releaseDate,
+        ...preSale,
         isOnDemand,
         onDemandLeadDays,
         ...channel,

@@ -79,6 +79,11 @@ type Outcome =
     | { status: 'success'; productId: string; imagesTotal: number; imagesImported: number; publishFailed?: boolean }
     | { status: 'error'; message: string };
 
+/** `YYYY-MM-DD` como dia, sem passar por fuso (`new Date` voltaria um dia no Brasil). */
+function formatDay(value?: string) {
+    return value ? value.split('-').reverse().join('/') : '';
+}
+
 function downloadJson(filename: string, data: unknown) {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -328,6 +333,9 @@ export function BulkImportProductsPage() {
                     const { images = [] } = row.result.payload;
                     const notes = [
                         t(publish ? 'products.bulkImport.willPublish' : 'products.bulkImport.draftNote'),
+                        product.isPreSale
+                            ? t('products.bulkImport.preSaleNote', { date: formatDay(product.releaseDate) })
+                            : null,
                         images.length > 0 ? t('products.bulkImport.imagesNote', { count: images.length }) : null,
                         product.language ? t('products.bulkImport.languageNote', { code: product.language }) : null,
                     ].filter(Boolean);
