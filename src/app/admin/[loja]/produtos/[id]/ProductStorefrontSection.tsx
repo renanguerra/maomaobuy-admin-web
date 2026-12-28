@@ -20,6 +20,7 @@ import type {
     ProductOrigin,
     StoreTextLocale,
 } from '@/types/collection-curation';
+import { detailsPayload } from './storefront-details';
 
 const PRODUCT_KEYS: readonly ProductDetailKey[] = [
     'material',
@@ -58,13 +59,6 @@ const draftOf = (listing: ProductListing): Draft => ({
     attributes: listing.details?.attributes ?? [],
     variants: listing.details?.variants ?? {},
 });
-
-/** Tira idioma e linha em branco: a API recusa texto vazio. */
-const filled = (items: ProductDetailItem[]) =>
-    items.flatMap(({ key, value }) => {
-        const texts = Object.entries(value).filter(([, text]) => text.trim());
-        return texts.length ? [{ key, value: Object.fromEntries(texts) }] : [];
-    });
 
 /**
  * A peça na loja do endereço, quando não é a BR: publicação, origem, nota de
@@ -127,14 +121,10 @@ export function ProductStorefrontSection({ product }: { product: AdminProduct })
                 body: JSON.stringify({
                     origin: draft.origin || null,
                     curatorNote: draft.curatorNote,
-                    details: {
-                        attributes: filled(draft.attributes),
-                        variants: Object.fromEntries(
-                            Object.entries(draft.variants)
-                                .map(([id, items]) => [id, filled(items)] as const)
-                                .filter(([, items]) => items.length > 0),
-                        ),
-                    },
+                    details: detailsPayload(
+                        draft,
+                        product.variants.map((variant) => variant.externalId),
+                    ),
                 }),
             });
             setListing((current) => ({ ...current, ...next }));
