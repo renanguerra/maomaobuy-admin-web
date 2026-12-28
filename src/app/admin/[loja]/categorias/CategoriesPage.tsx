@@ -9,10 +9,12 @@ import { PageHeader } from '@/components/admin/PageHeader';
 import { CategoriesTab } from '../vitrine/CategoriesTab';
 import { SectionCard } from '@/components/admin/SectionCard';
 import { SkeletonCards } from '@/components/admin/Skeleton';
-import { Button } from '@/components/ui/Button';
+import { useAdminStore, useIsBrStore } from '@/components/admin/StoreContext';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/LanguageProvider';
+import { storeHref } from '@/services/admin/store-paths';
 import { api, ApiError } from '@/services/api';
 import type { AdminCategory, AdminSubcategory } from '@/types/api';
 import { CategoryFormDialog, type CategoryFormValues } from './CategoryFormDialog';
@@ -31,6 +33,8 @@ export function CategoriesPage() {
     const [categories, setCategories] = useState<AdminCategory[]>();
     const [error, setError] = useState<string>();
     const [busy, setBusy] = useState<string>();
+    const { slug } = useAdminStore();
+    const isBr = useIsBrStore();
     const [dialog, setDialog] = useState<DialogState>(null);
 
     const load = useCallback(() => {
@@ -191,6 +195,14 @@ export function CategoriesPage() {
                             title={category.name}
                             action={
                                 <>
+                                    {!isBr && category.kind === 'COLLECTION' && (
+                                        <ButtonLink
+                                            href={storeHref(slug, `/admin/categorias/${category.id}/curadoria`)}
+                                            size="small"
+                                        >
+                                            {t('curation.open')}
+                                        </ButtonLink>
+                                    )}
                                     <Button
                                         leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
                                         onClick={() => setDialog({ kind: 'create-subcategory', category })}

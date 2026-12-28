@@ -256,3 +256,11 @@ Sempre entram: título, descrição em inglês, quantidade, valor unitário, tot
 | Carimbo (`stamp`)                                                     | **ABC Leo**              |          |          | ✓       |      |
 
 Aba "Documentos" no portal (`f5-documentos`, 19/12/2026; `fase-5.md` §15.1): o lojista abre em `/compras/<id>` os mesmos comprovantes, pela rota do portal `GET /b2b/orders/:id/documents`, e baixa o invoice anexado ao pacote (o arquivo `commercial-invoice-<pacote>.xlsx` do botão "Anexar"; outro nome não aparece lá). **O portal tem cópia de `InvoiceSheet.tsx` e `payment-receipt.ts`** (`maomaobuy-b2b/src/components/documents/`): mudou a folha ou o comprovante aqui, muda lá também, e não renomeie o arquivo anexado.
+
+## Vitrine e curadoria da MaoBloom (28/12/2026)
+
+Contratos: `maomaobuy-backend/docs/b2b-multiloja/fase-6-maobloom.md` ("Curadoria das coleções"). Só fora da BR (`useIsBrStore`).
+
+- Produto → **Vitrine da loja** (`ProductStorefrontSection`): publicar nesta loja, origem, nota de curadoria e ficha técnica por idioma.
+- Categorias → **Curadoria**, nas categorias do tipo coleção (`/admin/<loja>/categorias/<id>/curadoria`): situação, abertura, ordem, protagonistas, notas, composições e link de prévia. Salva tudo de uma vez com a versão lida; 409 se outra pessoa salvou antes.
+- Lógica do rascunho em `curation-draft.ts`, testada em `tests/curation-draft.test.mjs`.

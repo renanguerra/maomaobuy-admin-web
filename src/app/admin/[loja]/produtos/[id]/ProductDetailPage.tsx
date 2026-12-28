@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/admin/PageHeader';
 import { SectionCard } from '@/components/admin/SectionCard';
 import { SkeletonCards } from '@/components/admin/Skeleton';
 import { publishedTone, StatusPill } from '@/components/admin/StatusPill';
+import { useIsBrStore } from '@/components/admin/StoreContext';
 import { Button } from '@/components/ui/Button';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
@@ -22,6 +23,7 @@ import { ProductMediaManager } from '../ProductMediaManager';
 import { productPath } from '../product-kind';
 import { invalidMinMargin, toProductPayload, useProductForm } from '../product-form';
 import { ProductVariantsManager } from './ProductVariantsManager';
+import { ProductStorefrontSection } from './ProductStorefrontSection';
 import { ProductVitrineSection } from './ProductVitrineSection';
 import { minorToAmount } from './ProductDetailPage.utils';
 
@@ -55,6 +57,7 @@ export function ProductDetailPage({ kind = 'STORE' }: { kind?: ProductKind }) {
     const [editing, setEditing] = useState(false);
     const [busy, setBusy] = useState<string>();
     const form = useProductForm(product);
+    const isBr = useIsBrStore();
 
     const load = useCallback(() => {
         api<AdminProduct>(`/products/${params.id}`)
@@ -320,6 +323,8 @@ export function ProductDetailPage({ kind = 'STORE' }: { kind?: ProductKind }) {
                         <ProductVariantsManager onChanged={load} productId={product.id} variants={product.variants} />
                     )}
                     <ProductMediaManager media={product.media} onChanged={load} productId={product.id} />
+                    {/* Na BR a vitrine é a publicação do próprio produto. */}
+                    {!isBr && product.kind === 'STORE' && <ProductStorefrontSection product={product} />}
                     {/* A box se declara pelo que vem dentro: cada produto tem o seu vínculo. */}
                     {product.kind !== 'BOX' && <ProductVitrineSection productId={product.id} />}
                 </>
