@@ -1122,7 +1122,7 @@ export const ptBR = {
             schemaHelp: {
                 title: 'Formato esperado',
                 description:
-                    'Cada produto aceita os mesmos campos do formulário de novo produto. Categorias e subcategorias são referenciadas pelo slug, não pelo ID. O campo opcional "images" aceita URLs https de fotos, baixadas e enviadas ao nosso armazenamento automaticamente. Com "Selecionar pasta", o .json da raiz traz os produtos e cada subpasta com o slug do produto traz as fotos dele, em ordem de nome; "images" também pode citar arquivos da pasta. Produtos entram como rascunho; com "isPublished": true, são publicados depois que as fotos sobem. "language" define o idioma das cartas: ZH, ZH_HANT, JA, EN, KO, PT ou MULTI. Para PJ, use "salesChannel" (RETAIL_ONLY, WHOLESALE_ONLY ou BOTH), "wholesaleAmountMinor", "wholesaleMinQuantity" (só em BOTH) e "unitsPerPackage". Produto de atacado precisa informar "salesChannel" e "weightGrams". Para o invoice, use "customsNameEn", "customsNameZh", "hsCode" (só dígitos), "customsBrand", "customsMaterial", "customsPurpose" e "customsElectricMagnetic" (true ou false).',
+                    'Cada produto aceita os mesmos campos do formulário de novo produto. Categorias e subcategorias são referenciadas pelo slug, não pelo ID. O campo opcional "images" aceita URLs https de fotos, baixadas e enviadas ao nosso armazenamento automaticamente. Com "Selecionar pasta", o .json da raiz traz os produtos e cada subpasta com o slug do produto traz as fotos dele, em ordem de nome; "images" também pode citar arquivos da pasta. Produtos entram como rascunho; com "isPublished": true, são publicados depois que as fotos sobem. "language" define o idioma das cartas: ZH, ZH_HANT, JA, EN, KO, PT ou MULTI. Para PJ, use "salesChannel" (RETAIL_ONLY, WHOLESALE_ONLY ou BOTH), "wholesaleAmountMinor", "wholesaleMinQuantity" (só em BOTH) e "unitsPerPackage". Produto de atacado precisa informar "salesChannel" e "weightGrams". Para o invoice, use "customsNameEn", "customsNameZh", "hsCode" (só dígitos), "customsBrand", "customsMaterial", "customsPurpose" e "customsElectricMagnetic" (true ou false). Para pré-venda, use "isPreSale": true e "releaseDate" (YYYY-MM-DD); "depositBasisPoints" (5000 = 50%) cobra só o sinal na reserva e "maxUnitsPerCustomer" limita as unidades por cliente.',
             },
             previewTitle: 'Produtos encontrados',
             previewCaption: 'Lista de produtos do arquivo',
@@ -1135,6 +1135,7 @@ export const ptBR = {
             validRow: 'Pronto para importar',
             willPublish: 'Será publicado',
             draftNote: 'Entra como rascunho',
+            preSaleNote: 'Pré-venda, lança em {{date}}',
             languageNote: 'Idioma: {{code}}',
             imagesStatus: '{{imported}}/{{total}} foto(s) enviada(s)',
             publishFailedStatus: 'Ficou como rascunho — não foi possível publicar',
@@ -1164,7 +1165,7 @@ export const ptBR = {
             schemaHelp: {
                 title: 'Como funciona',
                 description:
-                    'Cada produto do arquivo aceita os mesmos campos do formulário de edição, mais o "id" (não remova — é ele que diz qual produto atualizar). Categorias e subcategorias são referenciadas pelo slug, como na importação. Variações omitidas do arquivo não são alteradas; para mudar uma existente, mantenha o "externalId" e edite os outros campos; para criar uma nova, use um "externalId" novo; para remover uma existente, envie só { "externalId": "...", "remove": true }. Sem "salesChannel" no arquivo, o canal e os termos de atacado gravados não mudam. Para trocar a capa, selecione uma pasta com o produtos.json na raiz e uma subpasta por slug, e cite o arquivo em "coverImage" (ex.: "meu-produto/1-capa.webp"). Item só com "id", "slug", "name" e "coverImage" troca apenas a capa. A capa anterior vai para o fim da galeria; nenhuma foto é apagada.',
+                    'Cada produto do arquivo aceita os mesmos campos do formulário de edição, mais o "id" (não remova — é ele que diz qual produto atualizar). Categorias e subcategorias são referenciadas pelo slug, como na importação. Variações omitidas do arquivo não são alteradas; para mudar uma existente, mantenha o "externalId" e edite os outros campos; para criar uma nova, use um "externalId" novo; para remover uma existente, envie só { "externalId": "...", "remove": true }. Sem "salesChannel" no arquivo, o canal e os termos de atacado gravados não mudam. Para pré-venda, use "isPreSale": true e "releaseDate" (YYYY-MM-DD); "depositBasisPoints" (5000 = 50%) cobra só o sinal na reserva e "maxUnitsPerCustomer" limita as unidades por cliente. Sem "isPreSale": true no arquivo, o produto deixa de ser pré-venda. Para trocar a capa, selecione uma pasta com o produtos.json na raiz e uma subpasta por slug, e cite o arquivo em "coverImage" (ex.: "meu-produto/1-capa.webp"). Item só com "id", "slug", "name" e "coverImage" troca apenas a capa. A capa anterior vai para o fim da galeria; nenhuma foto é apagada.',
             },
             uploadButton: 'Selecionar arquivo JSON',
             textareaLabel: 'JSON dos produtos editados',

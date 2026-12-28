@@ -237,3 +237,54 @@ export function resolveCategories(
         subcategoryIds: subcategoryIds.length > 0 ? Array.from(new Set(subcategoryIds)) : undefined,
     };
 }
+
+/** Pré-venda nos arquivos em lote, com o nome da API. */
+export interface PreSaleFields {
+    isPreSale: boolean;
+    releaseDate?: string;
+    /** Sinal em pontos-base (5000 = 50%): ausente não mexe, `null` = paga tudo na reserva. */
+    depositBasisPoints?: number | null;
+    /** Limite por cliente do varejo: ausente não mexe, `null` = sem limite. */
+    maxUnitsPerCustomer?: number | null;
+}
+
+function toNullableIntInRange(value: unknown, field: string, min: number, max: number): number | null | undefined {
+    if (value === undefined || value === '') return undefined;
+    if (value === null) return null;
+    const num = toInt(value, field, min);
+    if (num > max) throw new Error(`Campo "${field}" precisa ficar entre ${min} e ${max}.`);
+    return num;
+}
+
+function isCalendarDate(value: unknown): value is string {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+/**
+ * Pré-venda errada vira venda de pronta entrega, então nada aqui é adivinhado:
+ * `isPreSale` só aceita true ou false, e data ou sinal sem ele são recusados.
+ */
+export function resolvePreSale(record: Record<string, unknown>): PreSaleFields {
+    const raw = record.isPreSale;
+    if (raw !== undefined && raw !== null && typeof raw !== 'boolean')
+        throw new Error('Campo "isPreSale" precisa ser true ou false.');
+    const isPreSale = raw === true;
+    const hasReleaseDate = record.releaseDate !== undefined && record.releaseDate !== null && record.releaseDate !== '';
+    const depositBasisPoints = toNullableIntInRange(record.depositBasisPoints, 'depositBasisPoints', 1000, 9000);
+
+    if (!isPreSale && hasReleaseDate) throw new Error('Campo "releaseDate" só vale com "isPreSale": true.');
+    if (!isPreSale && depositBasisPoints) throw new Error('Campo "depositBasisPoints" só vale com "isPreSale": true.');
+    if (depositBasisPoints && record.salesChannel === 'WHOLESALE_ONLY')
+        throw new Error('Campo "depositBasisPoints" não vale para produto só de atacado.');
+    if (isPreSale && !isCalendarDate(record.releaseDate))
+        throw new Error('Campo "releaseDate" (formato YYYY-MM-DD) é obrigatório quando "isPreSale" é true.');
+
+    return {
+        isPreSale,
+        releaseDate: isPreSale ? (record.releaseDate as string) : undefined,
+        depositBasisPoints,
+        maxUnitsPerCustomer: toNullableIntInRange(record.maxUnitsPerCustomer, 'maxUnitsPerCustomer', 1, 99),
+    };
+}

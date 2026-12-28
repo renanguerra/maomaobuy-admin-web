@@ -1093,7 +1093,7 @@ export const zhHans: Messages = {
             schemaHelp: {
                 title: '预期格式',
                 description:
-                    '每个商品接受与「新增商品」表单相同的字段。分类和子分类用 slug 引用，而不是 ID。可选字段「images」接受图片的 https 链接，系统会自动下载并上传到我们的存储。使用「选择文件夹」时，根目录的 .json 提供商品，以商品 slug 命名的子文件夹提供该商品的图片（按文件名排序）；「images」也可以引用文件夹中的文件。商品以草稿状态创建；若「isPublished」为 true，图片上传后会自动上架。「language」设置卡牌语言：ZH、ZH_HANT、JA、EN、KO、PT 或 MULTI。企业账户商品使用「salesChannel」（RETAIL_ONLY、WHOLESALE_ONLY 或 BOTH）、「wholesaleAmountMinor」、「wholesaleMinQuantity」（仅 BOTH）和「unitsPerPackage」。批发商品必须填写「salesChannel」和「weightGrams」。发票信息使用「customsNameEn」、「customsNameZh」、「hsCode」（仅数字）、「customsBrand」、「customsMaterial」、「customsPurpose」和「customsElectricMagnetic」（true 或 false）。',
+                    '每个商品接受与「新增商品」表单相同的字段。分类和子分类用 slug 引用，而不是 ID。可选字段「images」接受图片的 https 链接，系统会自动下载并上传到我们的存储。使用「选择文件夹」时，根目录的 .json 提供商品，以商品 slug 命名的子文件夹提供该商品的图片（按文件名排序）；「images」也可以引用文件夹中的文件。商品以草稿状态创建；若「isPublished」为 true，图片上传后会自动上架。「language」设置卡牌语言：ZH、ZH_HANT、JA、EN、KO、PT 或 MULTI。企业账户商品使用「salesChannel」（RETAIL_ONLY、WHOLESALE_ONLY 或 BOTH）、「wholesaleAmountMinor」、「wholesaleMinQuantity」（仅 BOTH）和「unitsPerPackage」。批发商品必须填写「salesChannel」和「weightGrams」。发票信息使用「customsNameEn」、「customsNameZh」、「hsCode」（仅数字）、「customsBrand」、「customsMaterial」、「customsPurpose」和「customsElectricMagnetic」（true 或 false）。预售商品使用「isPreSale」: true 和「releaseDate」（YYYY-MM-DD）；「depositBasisPoints」（5000 = 50%）表示预订时只收定金，「maxUnitsPerCustomer」限制每位客户的购买数量。',
             },
             previewTitle: '文件中的商品',
             previewCaption: '文件中的商品列表',
@@ -1106,6 +1106,7 @@ export const zhHans: Messages = {
             validRow: '可以导入',
             willPublish: '将会上架',
             draftNote: '以草稿导入',
+            preSaleNote: '预售，{{date}} 发售',
             languageNote: '语言：{{code}}',
             imagesStatus: '已上传 {{imported}}/{{total}} 张图片',
             publishFailedStatus: '已保存为草稿 — 上架失败',
@@ -1134,7 +1135,7 @@ export const zhHans: Messages = {
             schemaHelp: {
                 title: '使用说明',
                 description:
-                    '每个商品接受与编辑表单相同的字段，外加「id」（不要删除——它决定要更新哪个商品）。分类和子分类同导入一样用 slug 引用。文件中省略的变体不会被修改；要修改现有变体，保留其「externalId」并编辑其他字段；要新增变体，使用一个新的「externalId」；要删除现有变体，只需发送 { "externalId": "...", "remove": true }。文件中没有「salesChannel」时，已保存的渠道和批发条款不变。要更换封面，请选择一个文件夹：根目录放 produtos.json，每个 slug 一个子文件夹，并在「coverImage」中填写文件路径（例如 "meu-produto/1-capa.webp"）。只包含「id」「slug」「name」「coverImage」的条目只更换封面。原封面会移到图库末尾，不会删除任何图片。',
+                    '每个商品接受与编辑表单相同的字段，外加「id」（不要删除——它决定要更新哪个商品）。分类和子分类同导入一样用 slug 引用。文件中省略的变体不会被修改；要修改现有变体，保留其「externalId」并编辑其他字段；要新增变体，使用一个新的「externalId」；要删除现有变体，只需发送 { "externalId": "...", "remove": true }。文件中没有「salesChannel」时，已保存的渠道和批发条款不变。预售商品使用「isPreSale」: true 和「releaseDate」（YYYY-MM-DD）；「depositBasisPoints」（5000 = 50%）表示预订时只收定金，「maxUnitsPerCustomer」限制每位客户的购买数量。文件中没有「isPreSale」: true 时，商品将不再是预售。要更换封面，请选择一个文件夹：根目录放 produtos.json，每个 slug 一个子文件夹，并在「coverImage」中填写文件路径（例如 "meu-produto/1-capa.webp"）。只包含「id」「slug」「name」「coverImage」的条目只更换封面。原封面会移到图库末尾，不会删除任何图片。',
             },
             uploadButton: '选择 JSON 文件',
             textareaLabel: '编辑后的商品 JSON',

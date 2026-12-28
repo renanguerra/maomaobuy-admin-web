@@ -7,6 +7,7 @@ import {
     resolveCategories,
     resolveChinaExclusive,
     resolveInvoiceFields,
+    resolvePreSale,
     resolveSalesChannel,
     toAmountMinor,
     toInt,
@@ -16,6 +17,7 @@ import {
     toNullableSku,
     toOptionalInt,
     type InvoiceFields,
+    type PreSaleFields,
 } from '../product-bulk-shared';
 
 export interface BulkImportVariantInput {
@@ -26,7 +28,7 @@ export interface BulkImportVariantInput {
 }
 
 /** Corpo aceito por `POST /products` — mesmo formato de `toProductPayload`. */
-export interface BulkImportProductBody extends InvoiceFields {
+export interface BulkImportProductBody extends InvoiceFields, PreSaleFields {
     name: string;
     slug: string;
     description: string;
@@ -197,6 +199,7 @@ function parseItem(raw: unknown, categories: readonly AdminCategory[], localFile
             minMarginBp: toNullableMarginBp(record.minMarginBp),
             stock: toInt(record.stock, 'stock', 0),
             isChinaExclusive: isChinaExclusive ?? false,
+            ...resolvePreSale(record),
             weightGrams,
             lengthMm: toOptionalInt(record.lengthMm, 'lengthMm', 1),
             widthMm: toOptionalInt(record.widthMm, 'widthMm', 1),
