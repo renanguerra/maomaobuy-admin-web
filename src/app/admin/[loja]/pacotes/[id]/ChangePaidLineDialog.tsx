@@ -16,6 +16,7 @@ import { api, ApiError } from '@/services/api';
 import { cny, type AdminPackage } from '@/types/api';
 import type { DispatchLine, ShippingSimulation } from '@/types/shipping-table';
 import { FreightCarrierPanel } from './FreightCarrierPanel';
+import type { CarrierTaxBasis } from '@/types/carrier';
 
 const FORM_ID = 'change-paid-line-form';
 
@@ -69,6 +70,8 @@ function ChangePaidLineForm({
     const apiCost = useRef(false);
     const [tableAmount, setTableAmount] = useState<string | null>(null);
     const [blocking, setBlocking] = useState<string | null>(null);
+    // Base do imposto da Anjun: a planilha até a equipe escolher outra.
+    const [taxBasis, setTaxBasis] = useState<CarrierTaxBasis>('TABLE');
     // Imposto estimado da linha nova (3CQ): entra no total, como no backend.
     const [taxEstimate, setTaxEstimate] = useState<string | null>(null);
     const handleApiCost = useCallback((amountMinor: string) => {
@@ -157,6 +160,7 @@ function ChangePaidLineForm({
                     totpCode: String(data.get('totpCode') ?? ''),
                     reason: String(data.get('reason') ?? '').trim(),
                     freightRateLineId: lineId,
+                    ...(line?.integration === 'ANJUN' ? { carrierTaxBasis: taxBasis } : {}),
                     freightCostAmountMinor: cost,
                 }),
             });
@@ -215,6 +219,8 @@ function ChangePaidLineForm({
                         line={line}
                         onApiCost={handleApiCost}
                         onBlockingChange={setBlocking}
+                        onTaxBasisChange={setTaxBasis}
+                        taxBasis={taxBasis}
                         onTaxEstimate={setTaxEstimate}
                         onUseCost={handleUseCost}
                         packageId={pkg.id}
@@ -268,7 +274,13 @@ function ChangePaidLineForm({
                 )}
                 {withFreightTax && (
                     <Alert tone="info">
-                        <p>{t('packages.detail.dialogs.changeLine.withFreightTax')}</p>
+                        <p>
+                            {t(
+                                line?.integration === 'ANJUN'
+                                    ? 'packages.detail.dialogs.changeLine.withFreightTaxAnjun'
+                                    : 'packages.detail.dialogs.changeLine.withFreightTax',
+                            )}
+                        </p>
                     </Alert>
                 )}
 

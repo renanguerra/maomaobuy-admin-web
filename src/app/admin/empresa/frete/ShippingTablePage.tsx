@@ -359,7 +359,8 @@ function LineRow({
                 <Button onClick={() => onEdit({ type: 'learned', line })} size="small" variant="ghost">
                     {t('shippingTable.learned.open')}
                 </Button>
-                {canWrite && line.integration !== null && (
+                {/* LTSD e Anjun não cotam pela API: a linha vale pela tabela. */}
+                {canWrite && (line.integration === 'WESTLINK' || line.integration === '3CQ') && (
                     <Button onClick={() => onEdit({ type: 'api', line })} size="small" variant="ghost">
                         {t('shippingTable.api.check')}
                     </Button>

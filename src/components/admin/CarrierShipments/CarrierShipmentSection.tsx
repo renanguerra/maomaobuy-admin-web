@@ -235,8 +235,9 @@ export function CarrierShipmentSection({
     // O que o cliente pagou de fato: depois de uma troca de linha, o total
     // novo pode ser maior (diferença em aberto) ou o excesso já voltou ao saldo.
     const received = pkg.paidAt ? (pkg.freightPaidAmountMinor ?? pkg.totalDueAmountMinor) : null;
-    // 3CQ: o II + ICMS sai do nosso saldo lá e também é custo do frete.
-    const taxCost = threeCq?.taxCnyMinor && BigInt(threeCq.taxCnyMinor) > BigInt(0) ? threeCq.taxCnyMinor : null;
+    // 3CQ e Anjun: o II + ICMS sai do nosso saldo lá e também é custo do frete.
+    const carrierTax = active?.taxCnyMinor ?? threeCq?.taxCnyMinor ?? null;
+    const taxCost = carrierTax && BigInt(carrierTax) > BigInt(0) ? carrierTax : null;
     const result =
         received && cost
             ? (BigInt(received) - BigInt(pkg.storageFeeAmountMinor) - BigInt(cost) - BigInt(taxCost ?? 0)).toString()
@@ -619,7 +620,7 @@ export function CarrierShipmentSection({
                                 })}
                             </Pair>
                         )}
-                        {taxCost && <Pair label={t('carrier.section.threeCqTaxCost')}>−{cny(taxCost)}</Pair>}
+                        {taxCost && <Pair label={t('carrier.section.carrierTaxCost', { carrier })}>−{cny(taxCost)}</Pair>}
                         {billed && billed.currency !== 'CNY' && (
                             <Pair label={t('carrier.section.billed', { carrier })}>
                                 {carrierMoney(billed.amountMinor, billed.currency)}

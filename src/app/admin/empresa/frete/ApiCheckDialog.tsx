@@ -10,7 +10,7 @@ import { Modal } from '@/components/ui/Modal';
 import { useTranslation } from '@/i18n/LanguageProvider';
 import { api, ApiError } from '@/services/api';
 import { carrierMoney, kilograms } from '@/types/carrier';
-import { yuan, type ShippingRateLine } from '@/types/shipping-table';
+import { INTEGRATION_LABELS, yuan, type ShippingRateLine } from '@/types/shipping-table';
 
 /** Amostras padrão: finas até 2 kg (onde fica quase todo pacote), depois mais largas. */
 function defaultWeights(maxGrams: number): string {
@@ -108,7 +108,7 @@ export function ApiCheckDialog({
             size="large"
             title={t('shippingTable.api.title', {
                 code: line.code,
-                carrier: line.integration === '3CQ' ? '3CQ' : 'Westlink',
+                carrier: INTEGRATION_LABELS[line.integration ?? 'WESTLINK'],
             })}
             footer={
                 <div className="flex w-full flex-wrap justify-end gap-2">
@@ -131,7 +131,7 @@ export function ApiCheckDialog({
                     <Alert tone="warning" title={t('carrier.page.notConfiguredTitle')}>
                         <p>
                             {t('shippingTable.api.notConfigured', {
-                                carrier: line.integration === '3CQ' ? '3CQ' : 'Westlink',
+                                carrier: INTEGRATION_LABELS[line.integration ?? 'WESTLINK'],
                             })}
                         </p>
                     </Alert>

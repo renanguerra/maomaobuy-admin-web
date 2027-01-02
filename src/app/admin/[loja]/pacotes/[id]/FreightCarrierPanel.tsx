@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from '@/components/admin/Alert';
+import { AnjunPortalSession } from '@/components/admin/AnjunPortal/AnjunPortalSession';
 import { ThreeCqLinkSummary } from '@/components/admin/ThreeCq/ThreeCqLink';
 import { DeclarationComposition } from '@/components/admin/ThreeCq/DeclarationComposition';
 import { VitrineDeclaration, VitrinePicker } from '@/components/admin/ThreeCq/VitrinePicker';
@@ -16,6 +17,7 @@ import {
     type CarrierParcel,
     type CarrierQuote,
     type CarrierQuoteLine,
+    type CarrierTaxBasis,
     type CarrierTaxEstimate,
 } from '@/types/carrier';
 import type { DispatchLine } from '@/types/shipping-table';
@@ -42,12 +44,17 @@ interface FreightCarrierPanelProps {
     onBlockingChange: (reason: string | null) => void;
     /** Imposto estimado (fen) da linha que cobra junto, para a prévia de quem chama. */
     onTaxEstimate?: (amountMinor: string | null) => void;
+    /** Base do imposto escolhida (Anjun); vai no `carrierTaxBasis` ao salvar. */
+    taxBasis?: CarrierTaxBasis;
+    onTaxBasisChange?: (basis: CarrierTaxBasis) => void;
 }
 
 /**
  * Parte do "Definir frete" que fala com a transportadora (03/12/2026): a
  * cotação da API ao lado da tabela e, na linha que cobra o imposto junto
- * (3CQ), os produtos vinculados e o resumo frete + imposto = total.
+ * (3CQ, Anjun), o resumo frete + imposto = total. Só a 3CQ tem produtos
+ * vinculados; a Anjun calcula pelo preço pago, na base que a equipe escolhe, e
+ * mostra a sessão do portal dela.
  */
 export function FreightCarrierPanel({
     packageId,
@@ -59,9 +66,13 @@ export function FreightCarrierPanel({
     onUseCost,
     onBlockingChange,
     onTaxEstimate,
+    taxBasis = 'TABLE',
+    onTaxBasisChange,
 }: FreightCarrierPanelProps) {
     const { t } = useTranslation();
     const withTax = line.taxMode === 'WITH_FREIGHT';
+    const isThreeCq = withTax && line.integration === '3CQ';
+    const isAnjun = withTax && line.integration === 'ANJUN';
     const [quote, setQuote] = useState<{ key: string; value: QuoteState }>();
     const [draft, setDraft] = useState<CarrierDraft>();
     const [draftError, setDraftError] = useState<string>();
@@ -131,8 +142,8 @@ export function FreightCarrierPanel({
     }, [packageId, t]);
 
     useEffect(() => {
-        if (withTax) loadDraft();
-    }, [withTax, loadDraft]);
+        if (isThreeCq) loadDraft();
+    }, [isThreeCq, loadDraft]);
 
     const quoted = quoteState.state === 'done' ? quoteState.line : null;
     const threeCq = draft?.threeCq ?? null;
@@ -144,13 +155,16 @@ export function FreightCarrierPanel({
     const blocking =
         quoted && !quoted.table && quoted.tableRejection
             ? quoted.tableRejection
-            : withTax && composition?.problem
+            : isThreeCq && composition?.problem
               ? composition.problem
-              : withTax && threeCq && threeCq.unlinkedCount > 0
+              : isThreeCq && threeCq && threeCq.unlinkedCount > 0
               ? t('packages.detail.dialogs.shipment.carrier.blockUnlinked', { count: threeCq.unlinkedCount })
-              : withTax && missingSaleUrl > 0
+              : isThreeCq && missingSaleUrl > 0
                 ? t('packages.detail.dialogs.shipment.carrier.blockSaleUrl', { count: missingSaleUrl })
-                : null;
+                : // Sem imposto calculado o backend recusa ao salvar.
+                  isAnjun && quoted?.taxEstimate && !quoted.taxEstimate.amountMinor
+                  ? quoted.taxEstimate.reason
+                  : null;
 
     useEffect(() => {
         onBlockingChange(blocking);
@@ -164,7 +178,8 @@ export function FreightCarrierPanel({
             ? Number(quoted.customerAmountMinor) / Number(quoted.suggestedCostAmountMinor)
             : null;
     const customerFreight = markup !== null && Number(cost) > 0 ? Math.ceil(Number(cost) * markup) : null;
-    const tax = quoted?.taxEstimate ?? null;
+    const taxOptions = quoted?.taxEstimate?.options ?? [];
+    const tax = taxOptions.find((option) => option.basis === taxBasis) ?? quoted?.taxEstimate ?? null;
     const taxAmount = tax?.amountMinor ?? null;
     useEffect(() => {
         onTaxEstimate?.(taxAmount);
@@ -173,8 +188,13 @@ export function FreightCarrierPanel({
 
     return (
         <div className="grid gap-3 sm:col-span-2">
+            {line.integration === 'ANJUN' && (
+                <AnjunPortalSession onOnline={() => setReload((value) => value + 1)} refreshKey={quote?.key} />
+            )}
+
             {line.integration && (
                 <CostComparison
+                    byZone={line.integration === 'ANJUN'}
                     cost={cost}
                     onUseCost={onUseCost}
                     quoteState={quoteState}
@@ -182,7 +202,7 @@ export function FreightCarrierPanel({
                 />
             )}
 
-            {withTax && (
+            {isThreeCq && (
                 <section className="grid gap-2 rounded-lg border border-line p-3 dark:border-night-line">
                     <h3 className="m-0 text-sm font-semibold text-ink dark:text-night-text">
                         {t('packages.detail.dialogs.shipment.carrier.productsTitle')}
@@ -239,7 +259,18 @@ export function FreightCarrierPanel({
                 </Alert>
             )}
 
-            {withTax && <Summary customerFreight={customerFreight} loading={quoteState.state === 'loading'} tax={tax} />}
+            {taxOptions.length > 1 && (
+                <TaxBasisChoice onChange={onTaxBasisChange} options={taxOptions} value={taxBasis} />
+            )}
+
+            {withTax && (
+                <Summary
+                    byFormula={isAnjun}
+                    customerFreight={customerFreight}
+                    loading={quoteState.state === 'loading'}
+                    tax={tax}
+                />
+            )}
 
             {blocking && (
                 <Alert tone="danger">
@@ -252,11 +283,14 @@ export function FreightCarrierPanel({
 
 /** Tabela e API lado a lado; o custo usado é o do campo abaixo. */
 function CostComparison({
+    byZone,
     quoteState,
     tableAmountMinor,
     cost,
     onUseCost,
 }: {
+    /** Anjun: o segundo preço é o do CEP, do portal ou da conta do backend. */
+    byZone: boolean;
     quoteState: QuoteState;
     tableAmountMinor: string | null;
     cost: string;
@@ -299,7 +333,13 @@ function CostComparison({
                 />
                 <CostOption
                     active={apiAny !== null && apiAny === cost}
-                    label={t('packages.detail.dialogs.shipment.carrier.api')}
+                    label={t(
+                        !byZone
+                            ? 'packages.detail.dialogs.shipment.carrier.api'
+                            : quoted?.api?.live
+                              ? 'packages.detail.dialogs.shipment.carrier.zonePortal'
+                              : 'packages.detail.dialogs.shipment.carrier.zoneLocal',
+                    )}
                     note={
                         diff !== null
                             ? t('packages.detail.dialogs.shipment.carrier.apiDiff', {
@@ -441,12 +481,56 @@ function ProductRow({
     );
 }
 
+/** Bases do imposto da Anjun lado a lado; a escolhida entra no total e é salva. */
+function TaxBasisChoice({
+    options,
+    value,
+    onChange,
+}: {
+    options: NonNullable<CarrierTaxEstimate['options']>;
+    value: CarrierTaxBasis;
+    onChange?: (basis: CarrierTaxBasis) => void;
+}) {
+    const { t } = useTranslation();
+    return (
+        <fieldset className="m-0 grid gap-2 rounded-lg border border-line p-3 dark:border-night-line">
+            <legend className="px-1 text-sm font-semibold text-ink dark:text-night-text">
+                {t('packages.detail.dialogs.shipment.carrier.basisTitle')}
+            </legend>
+            {options.map((option) => (
+                <label className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2" key={option.basis}>
+                    <input
+                        checked={option.basis === value}
+                        name="taxBasisChoice"
+                        onChange={() => onChange?.(option.basis)}
+                        type="radio"
+                    />
+                    <span className="text-sm text-ink dark:text-night-text">
+                        {t(`packages.detail.dialogs.shipment.carrier.basis.${option.basis}`)}
+                    </span>
+                    <span className="mm-data text-right text-sm font-semibold text-ink dark:text-night-text">
+                        {option.amountMinor ? cny(option.amountMinor) : t('common.dash')}
+                    </span>
+                    <span className="col-start-2 text-xs text-muted dark:text-night-muted">
+                        {t(`packages.detail.dialogs.shipment.carrier.basisHint.${option.basis}`)}
+                        {option.basis !== 'TABLE' &&
+                            ` ${t(`packages.detail.dialogs.shipment.carrier.${option.live ? 'basisLive' : 'basisLocal'}`)}`}
+                    </span>
+                </label>
+            ))}
+        </fieldset>
+    );
+}
+
 /** Frete do cliente + imposto estimado = total, antes de salvar. */
 function Summary({
+    byFormula,
     customerFreight,
     tax,
     loading,
 }: {
+    /** Anjun: o valor da fórmula é o cobrado, com a taxa de serviço dela. */
+    byFormula: boolean;
     customerFreight: number | null;
     tax: CarrierTaxEstimate | null;
     loading: boolean;
@@ -480,7 +564,8 @@ function Summary({
                 t('packages.detail.dialogs.shipment.carrier.tax'),
                 taxMinor !== null ? `≈ ${cny(taxMinor)}` : loading ? '…' : t('common.dash'),
                 tax && tax.importTaxBrlCents !== null && tax.icmsTaxBrlCents !== null
-                    ? t('packages.detail.dialogs.shipment.carrier.taxDetail', {
+                    ? t(`packages.detail.dialogs.shipment.carrier.${byFormula ? 'taxDetailAnjun' : 'taxDetail'}`, {
+                          fee: brl(tax.serviceFeeBrlCents ?? 0),
                           ii: brl(tax.importTaxBrlCents),
                           icms: brl(tax.icmsTaxBrlCents),
                           cif: brl(tax.cifBrlCents ?? 0),
@@ -491,7 +576,7 @@ function Summary({
             {row(
                 t('packages.detail.dialogs.shipment.carrier.total'),
                 total !== null ? `≈ ${cny(total)}` : t('common.dash'),
-                t('packages.detail.dialogs.shipment.carrier.totalNote'),
+                t(`packages.detail.dialogs.shipment.carrier.${byFormula ? 'totalNoteAnjun' : 'totalNote'}`),
                 true,
             )}
         </section>

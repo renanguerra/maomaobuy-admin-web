@@ -48,7 +48,7 @@ interface Draft {
     currency: string;
     priceReference: string;
     /** Só transportadora (fornecedor de frete). */
-    integration: '' | 'WESTLINK' | 'LTSD' | '3CQ';
+    integration: '' | 'WESTLINK' | 'LTSD' | '3CQ' | 'ANJUN';
     addressRecipient: string;
     addressPhone: string;
     addressText: string;
@@ -406,6 +406,7 @@ export function SupplierEditorPage() {
                                     { value: 'WESTLINK', label: 'Westlink (ITS)' },
                                     { value: 'LTSD', label: 'LTSD' },
                                     { value: '3CQ', label: '3CQ Express' },
+                                    { value: 'ANJUN', label: 'Anjun' },
                                 ]}
                                 value={current.integration}
                             />

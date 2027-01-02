@@ -2385,6 +2385,8 @@ export const zhHans: Messages = {
                     amount: '承运商成本',
                     withFreightTax:
                         '保存时会在 3CQ 创建订单（不发货），3CQ 返回的确切税费会替换估算，计入客户应付金额。重新报价会取消原订单；7 天内未付款则取消，包裹回到报价。',
+                    withFreightTaxAnjun:
+                        '此处计算的税费会加到运费中向客户收取。保存时不会在安骏创建订单，点击“下单”后才会创建。7 天内未付款，包裹回到报价。',
                     amountHint: '表价成本，不含加价。客户支付该成本加上配置的加价。',
                     rateLine: '询价线路',
                     rateLineHint: '得出该成本所用的运费线路。用于需询价线路的估算。',
@@ -2419,8 +2421,26 @@ export const zhHans: Messages = {
                         tax: '税费（II + ICMS）',
                         taxDetail:
                             'II {{ii}} + ICMS {{icms}} · CIF {{cif}}（申报 {{declared}} + 运费）。按 3CQ 公式估算。',
+                        taxDetailAnjun:
+                            'II {{ii}} + ICMS {{icms}} + 安骏服务费 {{fee}} · CIF {{cif}}（申报 {{declared}} + 运费）。按安骏税费公式计算。',
                         total: '合计',
                         totalNote: '保存时以 3CQ 返回的确切税费计入应付金额。',
+                        totalNoteAnjun: '保存时按当时汇率重新计算税费。',
+                        zonePortal: '安骏后台（客户邮编）',
+                        zoneLocal: '按邮编分区',
+                        basisTitle: '税费计算基础',
+                        basisLive: '安骏后台实时数值。',
+                        basisLocal: '由本系统计算；登录后台可获取其数值。',
+                        basis: {
+                            TABLE: '安骏价格表',
+                            PORTAL: '后台：货值 + 运费',
+                            PORTAL_GOODS: '后台：仅货值',
+                        },
+                        basisHint: {
+                            TABLE: '全额货值加运费，对我们最稳妥。',
+                            PORTAL: '按后台试算公式，货值加运费。',
+                            PORTAL_GOODS: '按后台试算公式，不含运费。如海关计入运费，差额由我们承担。',
+                        },
                         blockUnlinked: '保存前请将 {{count}} 个商品关联到 3CQ。',
                         blockSaleUrl: '{{count}} 个 3CQ 关联缺少销售链接。',
                     },
@@ -2480,6 +2500,8 @@ export const zhHans: Messages = {
                     differenceNone: '无差价',
                     withFreightTax:
                         '该线路随运费收取税费（3CQ）：上方合计已含估算税费；保存时会在 3CQ 创建订单，以确切税费计入差价。',
+                    withFreightTaxAnjun:
+                        '该线路随运费收取税费（安骏）：上方合计已含税费，保存时重新计算。',
                     reason: '原因',
                     reasonPlaceholder: '例如：物流商拒收原报价线路。',
                     confirmLabel: '更换线路',
@@ -4827,7 +4849,7 @@ export const zhHans: Messages = {
             DDU: '到港收取（DDU）',
             DDP: '物流商垫付税费（DDP）',
             INCLUDED: '运费已含全部税费',
-            WITH_FREIGHT: '随运费收取（3CQ）',
+            WITH_FREIGHT: '随运费收取（3CQ、安骏）',
         },
         tracking: {
             TRACKED: '可追踪',
@@ -4923,6 +4945,20 @@ export const zhHans: Messages = {
         accountOk: '账户已核对：所有可用渠道都已在表中。',
     },
     carrier: {
+        anjunPortal: {
+            title: '安骏后台',
+            online: '在线',
+            offline: '需要登录',
+            notConfigured: '未配置账号密码',
+            onlineHint: '运费和税费来自安骏后台。登录有效期至 {{until}}。',
+            offlineHint: '目前运费和税费由本系统按安骏价格表计算。',
+            notConfiguredHint: '请在后台服务中填写 ANJUN_PORTAL_USERNAME 和 ANJUN_PORTAL_PASSWORD。',
+            requestCode: '短信登录',
+            codeSent: '短信验证码',
+            codeSentTo: '验证码已发送至 {{phone}}',
+            confirm: '登录',
+            resend: '重新发送',
+        },
         page: {
             title: '物流渠道',
             description:
@@ -5088,7 +5124,7 @@ export const zhHans: Messages = {
             threeCqOrder: '3CQ 订单',
             threeCqStatus: '3CQ 状态',
             trackingLink: '查看轨迹',
-            threeCqTaxCost: '3CQ 税费 · 从余额扣除',
+            carrierTaxCost: '{{carrier}} 税费 · 从余额扣除',
             carrierTaxCharged: '进口税（II R$ {{importTax}} + ICMS R$ {{icms}}）',
             reservation: '{{provider}} 预留订单',
             reservationStatus: {
@@ -5185,6 +5221,8 @@ export const zhHans: Messages = {
             declaration: '海关申报',
             reservationUsed:
                 '此次发货将使用报价时在 3CQ 创建的订单 {{number}}（II R$ {{importTax}} + ICMS R$ {{icms}}，已向客户收取）。如商品或收件人有变化，将改为新订单，税费差额由我们承担。',
+            reservationUsedAnjun:
+                '本单税费已在报价时向客户收取（II R$ {{importTax}} + ICMS R$ {{icms}}）。现在会在安骏创建订单 {{number}}。如申报有变化，税费差额由我们承担。',
             reservationOther:
                 '该包裹在报价时于 {{provider}} 预留了订单 {{number}}。使用其他线路发货会取消该订单；已向客户收取的税费不会自动退回。',
             declarationHint:
@@ -5213,6 +5251,8 @@ export const zhHans: Messages = {
                 '在 LTSD 创建订单并获取追踪号，追踪号需贴在箱子上（LTSD 不提供面单）。包裹到达 LTSD 仓库后才计费。',
             declarationHintLtsd:
                 'LTSD 要求中文品名（最多 65 字）、英文品名和 8 位 NCM 编码，每个品名每单最多 8 件。商品链接自动填写。单价以美元填写，请按售价申报——低报会被罚款。',
+            declarationHintAnjun:
+                '安骏要求中文品名、英文品名和 8 位 NCM 编码。商品链接自动填写。单价以美元填写，请按售价申报，每单最低 3 美元。',
             hasBattery: '商品内置电池',
             errorTitleLtsd: 'LTSD 未接受此订单',
         },
