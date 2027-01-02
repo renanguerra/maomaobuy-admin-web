@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { MapPin, Plus, ShieldCheck, Truck } from 'lucide-react';
 import { Alert } from '@/components/admin/Alert';
+import { AnjunPortalSession } from '@/components/admin/AnjunPortal/AnjunPortalSession';
 import { CopyButton } from '@/components/admin/CopyButton';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { FreightTabs } from '@/components/admin/FreightTabs';
@@ -175,6 +176,7 @@ function CarrierCard({
 
                 {carrier.integration === 'WESTLINK' && apiConfigured && <WestlinkAccount />}
                 {carrier.integration === '3CQ' && apiConfigured && <ThreeCqAccount />}
+                {carrier.integration === 'ANJUN' && apiConfigured && <AnjunPortalSession />}
             </div>
         </SectionCard>
     );

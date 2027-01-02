@@ -4,10 +4,10 @@
  */
 
 /** Transportadora da linha/envio. */
-export type CarrierIntegration = 'WESTLINK' | 'LTSD' | '3CQ';
+export type CarrierIntegration = 'WESTLINK' | 'LTSD' | '3CQ' | 'ANJUN';
 
 /** Nome de cada transportadora, para os textos do painel. */
-export const CARRIER_NAMES: Record<CarrierIntegration, string> = { WESTLINK: 'Westlink', LTSD: 'LTSD', '3CQ': '3CQ' };
+export const CARRIER_NAMES: Record<CarrierIntegration, string> = { WESTLINK: 'Westlink', LTSD: 'LTSD', '3CQ': '3CQ', ANJUN: 'Anjun' };
 
 export function carrierName(provider: string): string {
     return CARRIER_NAMES[provider as CarrierIntegration] ?? provider;
@@ -67,22 +67,38 @@ export interface CarrierFee {
     currency: string;
 }
 
-/** Imposto estimado pela fórmula (3CQ), antes de salvar. Valores em centavos de real; total em fen. */
+/** Imposto estimado pela fórmula (3CQ, Anjun), antes de salvar. Valores em centavos de real; total em fen. */
 export interface CarrierTaxEstimate {
     amountMinor: string | null;
     importTaxBrlCents: number | null;
     icmsTaxBrlCents: number | null;
+    /** Taxa da Anjun sobre o imposto, já em `amountMinor`. */
+    serviceFeeBrlCents?: number | null;
     declaredBrlCents: number | null;
     freightBrlCents: number | null;
     cifBrlCents: number | null;
     unlinked: string[];
     reason: string | null;
+    /** Número do portal da transportadora agora; senão, a conta do backend. */
+    live?: boolean;
+    /** Bases que a linha oferece (Anjun DDP): a equipe escolhe uma. */
+    options?: (Omit<CarrierTaxEstimate, 'options'> & { basis: CarrierTaxBasis })[];
+}
+
+/** `TABLE` = planilha; `PORTAL` = portal com o frete; `PORTAL_GOODS` = portal só com a mercadoria. */
+export type CarrierTaxBasis = 'TABLE' | 'PORTAL' | 'PORTAL_GOODS';
+
+/** Sessão do portal da Anjun (`GET /carrier-shipments/anjun-portal`). */
+export interface CarrierPortalStatus {
+    configured: boolean;
+    online: boolean;
+    expiresAt: string | null;
 }
 
 export interface CarrierQuoteLine {
     /** ID da linha na tabela de frete. */
     lineId: string;
-    /** `WITH_FREIGHT`: o imposto é cobrado junto com o frete (3CQ). */
+    /** `WITH_FREIGHT`: o imposto é cobrado junto com o frete (3CQ, Anjun). */
     taxMode?: string;
     integration: CarrierIntegration;
     channelCode: string;
@@ -98,6 +114,8 @@ export interface CarrierQuoteLine {
     api: {
         amountMinor: string;
         currency: string;
+        /** Preço do portal da transportadora agora (Anjun). */
+        live?: boolean;
         chargeableWeight: number | null;
         weightUnit: string | null;
         fees: CarrierFee[];
@@ -338,6 +356,8 @@ export interface CarrierShipment {
     trackingStatusLabel: string | null;
     trackingEvents: CarrierTrackingEvent[];
     trackingSyncedAt: string | null;
+    /** Imposto que a transportadora debita de nós (fen). Ausente em backend antigo. */
+    taxCnyMinor?: string | null;
     /** O que a transportadora disse que vai cobrar (LTSD: dólar, com impostos). */
     quoted: {
         amountMinor: string;

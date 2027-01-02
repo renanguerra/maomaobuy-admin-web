@@ -2460,6 +2460,8 @@ export const ptBR = {
                     amount: 'Custo da transportadora',
                     withFreightTax:
                         'Ao salvar, o pedido é criado na 3CQ (sem despacho) e o imposto exato da 3CQ substitui a estimativa no valor que o cliente paga. Recotar cancela o pedido anterior; sem pagamento em 7 dias, ele é cancelado e o pacote volta para cotação.',
+                    withFreightTaxAnjun:
+                        'O imposto calculado aqui é somado ao frete e cobrado do cliente. Nada é criado na Anjun ao salvar: o pedido só nasce em “Criar envio”. Sem pagamento em 7 dias, o pacote volta para cotação.',
                     amountHint: 'Valor de tabela, sem margem. O cliente paga este custo mais a margem configurada.',
                     rateLine: 'Linha consultada',
                     rateLineHint:
@@ -2496,8 +2498,26 @@ export const ptBR = {
                         tax: 'Imposto (II + ICMS)',
                         taxDetail:
                             'II {{ii}} + ICMS {{icms}} · CIF {{cif}} (declarado {{declared}} + frete). Estimativa pela fórmula da 3CQ.',
+                        taxDetailAnjun:
+                            'II {{ii}} + ICMS {{icms}} + serviço da Anjun {{fee}} · CIF {{cif}} (declarado {{declared}} + frete). Pela tabela de imposto da Anjun.',
                         total: 'Total',
                         totalNote: 'O imposto exato vem da 3CQ ao salvar e entra no valor cobrado.',
+                        totalNoteAnjun: 'O imposto é recalculado com o câmbio do momento ao salvar.',
+                        zonePortal: 'Portal da Anjun (CEP do cliente)',
+                        zoneLocal: 'Pela zona do CEP',
+                        basisTitle: 'Base do imposto',
+                        basisLive: 'Valor do portal, agora.',
+                        basisLocal: 'Calculado aqui; entre no portal para o valor dele.',
+                        basis: {
+                            TABLE: 'Planilha da Anjun',
+                            PORTAL: 'Portal, produto + frete',
+                            PORTAL_GOODS: 'Portal, só o produto',
+                        },
+                        basisHint: {
+                            TABLE: 'Valor cheio mais o frete. A mais segura para nós.',
+                            PORTAL: 'Conta do simulador da Anjun sobre produto + frete.',
+                            PORTAL_GOODS: 'Conta do simulador da Anjun, sem o frete. Se a Receita somar o frete, a diferença fica conosco.',
+                        },
                         blockUnlinked: 'Vincule {{count}} produto(s) à 3CQ antes de salvar.',
                         blockSaleUrl: 'Falta o link de venda em {{count}} vínculo(s) com a 3CQ.',
                     },
@@ -2560,6 +2580,8 @@ export const ptBR = {
                     differenceNone: 'Sem diferença',
                     withFreightTax:
                         'Esta linha cobra o imposto junto com o frete (3CQ): o total acima já soma o imposto estimado; salvar cria o pedido na 3CQ e o imposto exato substitui a estimativa na diferença.',
+                    withFreightTaxAnjun:
+                        'Esta linha cobra o imposto junto com o frete (Anjun): o total acima já soma o imposto, que é recalculado ao salvar.',
                     reason: 'Motivo',
                     reasonPlaceholder: 'Ex.: a transportadora recusou a caixa na linha cotada.',
                     confirmLabel: 'Trocar linha',
@@ -4986,7 +5008,7 @@ export const ptBR = {
             DDU: 'Cobrado na chegada (DDU)',
             DDP: 'Adiantado pela transportadora (DDP)',
             INCLUDED: 'Impostos inclusos no preço da linha',
-            WITH_FREIGHT: 'Cobrado com o frete (3CQ)',
+            WITH_FREIGHT: 'Cobrado com o frete (3CQ, Anjun)',
         },
         tracking: {
             TRACKED: 'Rastreável',
@@ -5085,6 +5107,20 @@ export const ptBR = {
         accountOk: 'Conta conferida: todos os canais liberados já estão na tabela.',
     },
     carrier: {
+        anjunPortal: {
+            title: 'Portal da Anjun',
+            online: 'Online',
+            offline: 'Precisa entrar',
+            notConfigured: 'Sem usuário e senha',
+            onlineHint: 'Frete e imposto vêm do portal. Sessão válida até {{until}}.',
+            offlineHint: 'Enquanto isso, frete e imposto são calculados aqui, pela tabela da Anjun.',
+            notConfiguredHint: 'Preencha ANJUN_PORTAL_USERNAME e ANJUN_PORTAL_PASSWORD no backend do admin.',
+            requestCode: 'Entrar por SMS',
+            codeSent: 'Código recebido por SMS',
+            codeSentTo: 'Código enviado para {{phone}}',
+            confirm: 'Entrar',
+            resend: 'Reenviar',
+        },
         page: {
             title: 'Transportadoras',
             description:
@@ -5252,7 +5288,7 @@ export const ptBR = {
             threeCqOrder: 'Pedido na 3CQ',
             threeCqStatus: 'Situação na 3CQ',
             trackingLink: 'Acompanhar',
-            threeCqTaxCost: 'Imposto da 3CQ · do saldo',
+            carrierTaxCost: 'Imposto da {{carrier}} · do saldo',
             carrierTaxCharged: 'Impostos de importação (II R$ {{importTax}} + ICMS R$ {{icms}})',
             reservation: 'Pedido reservado na {{provider}}',
             reservationStatus: {
@@ -5357,6 +5393,8 @@ export const ptBR = {
             declaration: 'Declaração aduaneira',
             reservationUsed:
                 'Este envio despacha o pedido {{number}}, criado na 3CQ na cotação (II R$ {{importTax}} + ICMS R$ {{icms}}, já cobrados do cliente). Se itens ou destinatário mudaram, ele é trocado por um novo e a diferença de imposto fica conosco.',
+            reservationUsedAnjun:
+                'O imposto deste envio já foi cobrado do cliente na cotação (II R$ {{importTax}} + ICMS R$ {{icms}}). O pedido {{number}} é criado na Anjun agora. Se a declaração mudar, a diferença de imposto fica conosco.',
             reservationOther:
                 'O pacote tem o pedido {{number}} reservado na {{provider}} na cotação. Criar o envio por outra linha cancela esse pedido; o imposto já cobrado do cliente não volta sozinho.',
             declarationHint:
@@ -5385,6 +5423,8 @@ export const ptBR = {
                 'Cria o envio na LTSD e recebe o número de rastreio, que vai colado na caixa (a LTSD não tem etiqueta própria). A LTSD só cobra quando a caixa chega ao armazém dela.',
             declarationHintLtsd:
                 'A LTSD exige nome em chinês (até 65 caracteres) e em inglês e NCM de 8 dígitos, e aceita até 8 unidades por item em cada envio. O link do produto vai sozinho. Valor por unidade em dólar: declare o preço de venda — subdeclarar gera multa.',
+            declarationHintAnjun:
+                'A Anjun exige nome em chinês e em inglês e NCM de 8 dígitos. O link do produto vai sozinho. Valor por unidade em dólar: declare o preço de venda, no mínimo US$ 3 por envio.',
             hasBattery: 'Bateria instalada no produto',
             errorTitleLtsd: 'A LTSD não aceitou o envio',
         },

@@ -2055,7 +2055,7 @@ export interface Supplier {
     currency: string | null;
     priceReference: string | null;
     /** Transportadora: API e armazém onde recebe (30/11/2026). */
-    integration: 'WESTLINK' | 'LTSD' | '3CQ' | null;
+    integration: 'WESTLINK' | 'LTSD' | '3CQ' | 'ANJUN' | null;
     receivingAddress: ReceivingAddress | null;
     rateLineCount: number;
     attachments: SupplierAttachment[];

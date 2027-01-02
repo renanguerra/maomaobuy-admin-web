@@ -16,6 +16,7 @@ import { lineSummary } from '@/services/admin/shipping-modalities';
 import type { DispatchLine, ShippingSimulation } from '@/types/shipping-table';
 import { FreightCarrierPanel } from './FreightCarrierPanel';
 import { StoreFreightQuoteNote, type StoreFreightQuoteInfo } from './StoreFreightChargeCard';
+import type { CarrierTaxBasis } from '@/types/carrier';
 
 const FORM_ID = 'freight-quote-form';
 const SIDES = ['lengthMillimeters', 'widthMillimeters', 'heightMillimeters'] as const;
@@ -106,6 +107,8 @@ function FreightQuoteForm({
     const apiCostRef = useRef(false);
     const [usingApi, setUsingApi] = useState(false);
     const [blocking, setBlocking] = useState<string | null>(null);
+    // Base do imposto da Anjun: a planilha até a equipe escolher outra.
+    const [taxBasis, setTaxBasis] = useState<CarrierTaxBasis>('TABLE');
     const [tableResult, setTableResult] = useState<{ key: string; cost: TableCost }>();
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string>();
@@ -207,6 +210,7 @@ function FreightQuoteForm({
                 ...sides,
                 freightCostAmountMinor: cost,
                 freightRateLineId: lineId,
+                ...(selectedLine?.integration === 'ANJUN' ? { carrierTaxBasis: taxBasis } : {}),
             });
         } catch (err) {
             setError(err instanceof Error ? err.message : t('actionDialog.error'));
@@ -319,6 +323,8 @@ function FreightQuoteForm({
                         line={selectedLine}
                         onApiCost={handleApiCost}
                         onBlockingChange={setBlocking}
+                        onTaxBasisChange={setTaxBasis}
+                        taxBasis={taxBasis}
                         onUseCost={handleUseCost}
                         packageId={packageId}
                         parcel={parcel}
@@ -327,7 +333,13 @@ function FreightQuoteForm({
                 )}
                 {selectedLine?.taxMode === 'WITH_FREIGHT' && (
                     <Alert className="sm:col-span-2" tone="info">
-                        <p>{t('packages.detail.dialogs.shipment.withFreightTax')}</p>
+                        <p>
+                            {t(
+                                selectedLine?.integration === 'ANJUN'
+                                    ? 'packages.detail.dialogs.shipment.withFreightTaxAnjun'
+                                    : 'packages.detail.dialogs.shipment.withFreightTax',
+                            )}
+                        </p>
                     </Alert>
                 )}
                 <CurrencyInput

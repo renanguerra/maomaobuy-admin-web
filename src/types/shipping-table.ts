@@ -70,7 +70,7 @@ export interface LearnedRate {
 
 export type RatePricingKind = RatePricing['kind'];
 /**
- * `WITH_FREIGHT`: a 3CQ — imposto exato na cotação, cobrado junto com o frete.
+ * `WITH_FREIGHT`: imposto cobrado junto com o frete — exato na cotação (3CQ) ou pela fórmula (Anjun).
  * `INCLUDED`: a LTSD — impostos já no preço da linha.
  */
 export type TaxMode = 'DDP' | 'DDU' | 'RECIPIENT' | 'INCLUDED' | 'WITH_FREIGHT';
@@ -120,7 +120,7 @@ export interface ShippingRateLine {
     modalityName: string | null;
     supplierId: string | null;
     supplierName: string | null;
-    integration: 'WESTLINK' | 'LTSD' | '3CQ' | null;
+    integration: 'WESTLINK' | 'LTSD' | '3CQ' | 'ANJUN' | null;
     /** Quem entrega no Brasil (Correios, Anjun…): vai para o pacote no despacho. */
     deliveryCarrier: string | null;
     /** Linha de antes de 30/11/2026 sem modalidade, transportadora ou entrega. */
@@ -170,7 +170,7 @@ export interface ShippingTable {
     markupBasisPoints: number;
     westlinkConfigured: boolean;
     /** Cada API de transportadora está configurada neste ambiente? */
-    apiConfigured: Record<'WESTLINK' | 'LTSD' | '3CQ', boolean>;
+    apiConfigured: Record<'WESTLINK' | 'LTSD' | '3CQ' | 'ANJUN', boolean>;
     modalities: ShippingModality[];
     lines: ShippingRateLine[];
     /** Transportadoras = fornecedores de frete. */
@@ -191,17 +191,18 @@ export function receivingAddressText(address: ReceivingAddress): string {
 }
 
 /** Nome da API para quem lê (o código WESTLINK é interno). */
-export const INTEGRATION_LABELS: Record<'WESTLINK' | 'LTSD' | '3CQ', string> = {
+export const INTEGRATION_LABELS: Record<'WESTLINK' | 'LTSD' | '3CQ' | 'ANJUN', string> = {
     WESTLINK: 'Westlink',
     LTSD: 'LTSD',
     '3CQ': '3CQ',
+    ANJUN: 'Anjun',
 };
 
 export interface ShippingCarrier {
     id: string;
     name: string;
     status: string;
-    integration: 'WESTLINK' | 'LTSD' | '3CQ' | null;
+    integration: 'WESTLINK' | 'LTSD' | '3CQ' | 'ANJUN' | null;
     receivingAddress: ReceivingAddress | null;
 }
 
@@ -251,13 +252,13 @@ export interface DispatchLine {
     modalityActive: boolean;
     carrierId: string;
     carrierName: string;
-    integration: 'WESTLINK' | 'LTSD' | '3CQ' | null;
+    integration: 'WESTLINK' | 'LTSD' | '3CQ' | 'ANJUN' | null;
     deliveryCarrier: string;
     receivingAddress: ReceivingAddress | null;
     destinationCountry: string;
     isActive: boolean;
     isPreferred: boolean;
-    /** `WITH_FREIGHT`: cotar cria o pedido na 3CQ para o imposto; `INCLUDED`: impostos no preço (LTSD). */
+    /** `WITH_FREIGHT`: imposto cobrado com o frete (3CQ, Anjun); `INCLUDED`: impostos no preço (LTSD). */
     taxMode?: TaxMode;
     onRequest: boolean;
 }
